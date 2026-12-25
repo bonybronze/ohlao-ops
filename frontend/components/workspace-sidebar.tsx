@@ -139,7 +139,7 @@ export function WorkspaceSidebar() {
               onClick={handleCheckVersion}
               disabled={checkingVersion}
               title="点击检测更新"
-              className="inline-flex cursor-pointer items-center gap-1 font-mono text-[0.65rem] font-medium leading-none text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60"
+              className="inline-flex cursor-pointer items-center gap-1 font-mono text-[0.65rem] font-medium leading-none text-muted-foreground transition-colors hover:text-foreground disabled:text-muted-foreground/65"
             >
               <span className="size-1.5 shrink-0 rounded-full bg-success" aria-hidden="true" />
               <span>

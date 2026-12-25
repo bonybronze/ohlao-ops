@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { ArrowRight } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
+import { UiGlowBorder } from "@ai-design-system/react/effects"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
@@ -63,7 +64,7 @@ export default function OverviewPage() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h2 className="sr-only">综合总览</h2>
-          <Badge variant="outline">只读</Badge>
+          <UiBadge variant="quiet">只读</UiBadge>
           <p className="text-xs text-muted-foreground">{data && `${data.start_date} 至 ${data.end_date} · `}上海时间 · USD</p>
         </div>
         <div className="flex flex-wrap items-center gap-1">
@@ -89,53 +90,72 @@ export default function OverviewPage() {
       )}
       {data && <>
         <div className="grid gap-3 sm:grid-cols-3">
-          <KpiMetricCard label="已核客户收入" value={confirmed.length ? money(revenue) : "待核"} hint={`${confirmed.length} / ${rows.length} 个主站已核实`} />
-          <KpiMetricCard label="已记录上游成本" value={costs ? money(costs.recorded) : "待核"} hint="含待分配金额，按渠道和日期去重" />
-          <KpiMetricCard
-            label="待分配成本"
-            value={costs ? money(costs.pending) : "待核"}
-            hint={costs ? `${costs.pending_days} 条渠道日账待核 · 点击去核账` : "未取得可用成本记录"}
-            tone={costs?.pending_days ? "warning" : "default"}
-            onClick={costs ? () => runViewTransition(() => navigate("/ledger"), { focusSelector: "#workspace-content" }) : undefined}
-          />
+          <UiGlowBorder intensity="vivid" trigger="always" dual frame="flush" className="ops-panel-radius h-full">
+            <KpiMetricCard className="h-full" label="已核客户收入" value={confirmed.length ? money(revenue) : "待核"} hint={`${confirmed.length} / ${rows.length} 个主站已核实`} />
+          </UiGlowBorder>
+          <UiGlowBorder intensity="standard" trigger="hover" frame="flush" className="ops-panel-radius h-full">
+            <KpiMetricCard className="h-full" label="已记录上游成本" value={costs ? money(costs.recorded) : "待核"} hint="含待分配金额，按渠道和日期去重" />
+          </UiGlowBorder>
+          <UiGlowBorder intensity="standard" trigger="hover" frame="flush" className="ops-panel-radius h-full">
+            <KpiMetricCard
+              className="h-full"
+              label="待分配成本"
+              value={costs ? money(costs.pending) : "待核"}
+              hint={costs ? `${costs.pending_days} 条渠道日账待核 · 点击去核账` : "未取得可用成本记录"}
+              tone={costs?.pending_days ? "warning" : "default"}
+              onClick={costs ? () => runViewTransition(() => navigate("/ledger"), { focusSelector: "#workspace-content" }) : undefined}
+            />
+          </UiGlowBorder>
         </div>
         <div className="grid gap-3 lg:grid-cols-2">
           {rows.map(row => (
-            <button
-              key={row.id}
-              type="button"
-              onClick={() => openInstanceWorkspace(row.id)}
-              className="group block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)] ops-panel-radius"
-            >
-              <Card className="min-w-0 shadow-none transition-colors group-hover:border-[var(--ops-state-hover-border)]">
-                <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-                  <CardTitle className="truncate text-base">{row.name}</CardTitle>
-                  <Badge variant="outline">{row.id === "main" ? "Sub2API" : "NewAPI"} · {row.revenue == null ? "收入待核" : "收入已核"}</Badge>
-                </CardHeader>
-                <CardContent>
-                  <dl className="grid grid-cols-2 gap-3 text-xs text-muted-foreground">
-                    <div><dt>客户收入</dt><dd className="mt-1 break-all text-xl font-semibold tabular-nums text-foreground">{row.revenue == null ? "—" : money(row.revenue)}</dd></div>
-                    <div><dt>已归属上游成本</dt><dd className="mt-1 break-all text-xl font-semibold tabular-nums text-foreground">{costs ? money(row.assigned_cost) : "—"}</dd></div>
-                  </dl>
-                  <div className="mt-4 flex items-center justify-between gap-2 border-t pt-3 text-xs text-muted-foreground">
-                    <span>{row.revenue == null ? "连接或数据不完整，暂未计入合计。" : `${row.requests.toLocaleString()} 次客户请求`}</span>
-                    <span className="inline-flex shrink-0 items-center gap-1 font-medium text-foreground group-hover:text-brand">
-                      进入工作区
-                      <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
-            </button>
+            <UiGlowBorder key={row.id} intensity="standard" trigger="hover" frame="flush" className="ops-panel-radius h-full">
+              <button
+                type="button"
+                onClick={() => openInstanceWorkspace(row.id)}
+                className="group block h-full w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)] ops-panel-radius"
+              >
+                <Card className="h-full min-w-0 shadow-none transition-colors group-hover:border-[var(--ops-state-hover-border)]">
+                  <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+                    <CardTitle className="truncate text-base">{row.name}</CardTitle>
+                    <UiBadge
+                      variant="compound"
+                      tone={row.revenue == null ? "warning" : "success"}
+                      prefix={row.id === "main" ? "Sub2API" : "NewAPI"}
+                    >
+                      {row.revenue == null ? "收入待核" : "收入已核"}
+                    </UiBadge>
+                  </CardHeader>
+                  <CardContent>
+                    <dl className="grid grid-cols-2 gap-3 text-xs text-muted-foreground">
+                      <div><dt>客户收入</dt><dd className="mt-1 break-all text-xl font-semibold tabular-nums text-foreground">{row.revenue == null ? "—" : money(row.revenue)}</dd></div>
+                      <div><dt>已归属上游成本</dt><dd className="mt-1 break-all text-xl font-semibold tabular-nums text-foreground">{costs ? money(row.assigned_cost) : "—"}</dd></div>
+                    </dl>
+                    <div className="mt-4 flex items-center justify-between gap-2 border-t pt-3 text-xs text-muted-foreground">
+                      <span>{row.revenue == null ? "连接或数据不完整，暂未计入合计。" : `${row.requests.toLocaleString()} 次客户请求`}</span>
+                      <span className="inline-flex shrink-0 items-center gap-1 font-medium text-foreground group-hover:text-brand">
+                        进入工作区
+                        <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+              </button>
+            </UiGlowBorder>
           ))}
         </div>
         {(crossImpact.data?.items?.length ?? 0) > 0 ? (
           <Card className="shadow-none">
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
               <CardTitle className="text-sm font-semibold">跨主站上游影响面（联合止损视图）</CardTitle>
-              <Badge variant="outline" className={(crossImpact.data?.dual_shared_count ?? 0) > 0 ? "border-warning/35 text-warning" : ""}>
-                双主站共用上游 {crossImpact.data?.dual_shared_count ?? 0} 家
-              </Badge>
+              <UiBadge
+                variant="compound"
+                mono
+                tone={(crossImpact.data?.dual_shared_count ?? 0) > 0 ? "warning" : "neutral"}
+                prefix="双主站共用上游"
+              >
+                {crossImpact.data?.dual_shared_count ?? 0} 家
+              </UiBadge>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
               {crossImpact.data!.items.slice(0, 12).map((item) => (
@@ -143,11 +163,11 @@ export default function OverviewPage() {
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-medium text-foreground">{item.channel_name}</span>
-                      <span className="font-mono ops-text-2xs text-muted-foreground">{item.host}</span>
+                      <UiBadge variant="quiet" mono>{item.host}</UiBadge>
                       {item.dual_shared ? (
-                        <Badge variant="outline" className="h-4 border-warning/40 px-1.5 text-[11px] text-warning">
+                        <UiBadge variant="dot" tone="warning">
                           双主站共用
-                        </Badge>
+                        </UiBadge>
                       ) : null}
                       {item.last_balance != null ? (
                         <span className="ops-text-2xs text-muted-foreground tabular-nums">余额 {money(item.last_balance)}</span>

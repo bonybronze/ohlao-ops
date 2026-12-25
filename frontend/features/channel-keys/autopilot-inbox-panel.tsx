@@ -18,7 +18,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { ModelSyncDialog } from "./model-sync-dialog"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { DataPagination } from "@/components/ui/data-pagination"
@@ -993,9 +993,9 @@ export function AutopilotInboxPanel({
                             </span>
                             <span className="text-sm font-medium text-foreground">{act.kind === "real_cost_surge" ? `旧口径成本记录 · ${act.account_name || act.group_name}` : act.title}</span>
                             {isHighlighted ? (
-                              <Badge variant="outline" className="ops-radius border-brand/45 bg-brand/12 px-2 py-0.5 text-xs text-brand">
+                              <UiBadge variant="dot" tone="accent">
                                 通知定位
-                              </Badge>
+                              </UiBadge>
                             ) : null}
                             <span className="text-xs text-muted-foreground" title={costHintSampleTime(act) ?? act.updated_at}>
                               {costHintSampleTime(act) ? `最新样本 ${relativeTime(costHintSampleTime(act)!)}` : `记录更新 ${relativeTime(act.updated_at)}`}
@@ -1190,13 +1190,13 @@ export function AutopilotInboxPanel({
                             <TableCell className="whitespace-normal pl-4 align-middle">
                               <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-foreground">
                                 <span className="truncate" title={row.group_name}>{row.group_name}</span>
-                                <Badge variant="outline" className="ops-radius px-2 py-0.5 text-xs font-normal">
+                                <UiBadge variant="quiet" mono>
                                   #{row.group_id} · {row.platform}
-                                </Badge>
+                                </UiBadge>
                                 {isHighlighted ? (
-                                  <Badge variant="outline" className="ops-radius border-brand/45 bg-brand/12 px-2 py-0.5 text-xs text-brand">
+                                  <UiBadge variant="dot" tone="accent">
                                     通知定位
-                                  </Badge>
+                                  </UiBadge>
                                 ) : null}
                                 {row.priority_order_locked ? (
                                   <button
@@ -1208,7 +1208,7 @@ export function AutopilotInboxPanel({
                                   >
                                     <Lock className="size-3" />
                                     编排已锁定
-                                    <Unlock className="size-3 opacity-70" />
+                                    <Unlock className="size-3 text-muted-foreground" />
                                   </button>
                                 ) : null}
                               </div>
@@ -1361,13 +1361,15 @@ export function AutopilotInboxPanel({
                     <div key={ev.id} className="flex flex-col gap-1 px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline" className="px-1.5 py-0 text-xs">故障避险 · {ev.action}</Badge>
+                          <UiBadge variant="compound" prefix="故障避险">{ev.action}</UiBadge>
                           <span className="font-medium text-foreground">{ev.account_name || `#${ev.account_id}`}</span>
                           <span className="text-muted-foreground">{relativeTime(ev.created_at)}</span>
                         </div>
                         <p className="text-muted-foreground">{ev.reason || `优先级 ${ev.previous_priority} → ${ev.target_priority}`}</p>
                       </div>
-                      <Badge variant="outline" className="shrink-0 text-xs">{ev.mode === "observe" ? "演练" : "已生效"}</Badge>
+                      <UiBadge variant="dot" tone={ev.mode === "observe" ? "neutral" : "success"}>
+                        {ev.mode === "observe" ? "演练" : "已生效"}
+                      </UiBadge>
                     </div>
                   ))}
                 </div>
@@ -1383,7 +1385,7 @@ export function AutopilotInboxPanel({
                     <div key={ev.id} className="flex flex-col gap-1 px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline" className="px-1.5 py-0 text-xs">自动调价 · {ev.action}</Badge>
+                          <UiBadge variant="compound" prefix="自动调价">{ev.action}</UiBadge>
                           <span className="font-medium text-foreground">{ev.group_name || `分组 #${ev.group_id}`}</span>
                           <span className="font-mono tabular-nums text-muted-foreground">{ev.previous_rate}× → {ev.new_rate}×</span>
                           <span className="text-muted-foreground">{relativeTime(ev.created_at)}</span>
@@ -1409,7 +1411,16 @@ export function AutopilotInboxPanel({
                     <div key={act.id} className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline" className="ops-radius px-2 py-0.5 text-xs">
+                          <UiBadge
+                            variant="dot"
+                            tone={
+                              act.status === "applying"
+                                ? "warning"
+                                : act.status === "resolved" || act.status === "auto_applied"
+                                  ? "success"
+                                  : "neutral"
+                            }
+                          >
                             {act.status === "resolved"
                               ? "已自动结案"
                               : act.status === "applying"
@@ -1421,7 +1432,7 @@ export function AutopilotInboxPanel({
                                     : act.status === "dismissed"
                                       ? "已关闭 · 记录保留"
                                       : "人工采纳"}
-                          </Badge>
+                          </UiBadge>
                           <span className="text-sm font-medium text-foreground">{act.title}</span>
                           <span className="text-xs text-muted-foreground">{relativeTime(act.updated_at)}</span>
                         </div>

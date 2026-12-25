@@ -116,7 +116,7 @@ export function ModelEditor({ rows, canEdit, canApply, update, onDiscover, disco
               const hasAlias = aliasSourceSet.has(name)
               const disabled = hasAlias || !canApply || (!canEdit && checked && !rows.some(r => r.draft.get(name)?.upstream))
               return <button type="button" key={name} aria-pressed={checked} disabled={disabled}
-                className="flex w-full cursor-pointer items-center gap-2 rounded p-1.5 text-left text-xs hover:bg-[var(--ops-state-hover)] disabled:cursor-default disabled:opacity-60"
+                className="flex w-full cursor-pointer items-center gap-2 rounded p-1.5 text-left text-xs hover:bg-[var(--ops-state-hover)] disabled:cursor-default disabled:text-muted-foreground/65 disabled:hover:bg-transparent"
                 onClick={() => update((draft, account) => {
                   if (checked) {
                     const value = draft.get(name)

@@ -17,7 +17,7 @@ const ChannelFormDialog = lazy(() =>
     default: m.ChannelFormDialog,
   })),
 )
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { DataPagination } from "@/components/ui/data-pagination"
@@ -269,16 +269,16 @@ export function RealModelPricingPage() {
                 { to: "/channels/pricing", label: "实扣成本核验", icon: Coins },
               ]}
             />
-            <Badge variant="outline" className="font-mono text-xs tabular-nums">
+            <UiBadge variant="quiet" mono>
               最新倍率 · 每组近 {sampleLimit} 次
-            </Badge>
-            <Badge variant="outline" className="font-mono text-xs">
+            </UiBadge>
+            <UiBadge variant="quiet" mono>
               {`默认 1 刀 = ¥${decimal(exchangeRates?.default_quota_cny_rate ?? 1, 2)}`}
-            </Badge>
+            </UiBadge>
             {isPreviewActive ? (
-              <Badge variant="outline" className="border-warning/35 bg-warning/15 text-warning">
+              <UiBadge variant="dot" tone="warning">
                 试算中
-              </Badge>
+              </UiBadge>
             ) : null}
           </div>
         }

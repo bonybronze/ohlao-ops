@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Server } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { AutoRefreshCountdown } from "@/components/ui/countdown-timer"
 import { PageHeader } from "@/components/ui/page-header"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
@@ -120,21 +120,21 @@ export default function GroupStatusPage() {
               </span>
             ) : null}
             {groupStatuses.error ? (
-              <Badge variant="outline" className="whitespace-nowrap border-warning/40 bg-warning/10 text-warning" title={groupStatuses.error}>
+              <UiBadge variant="dot" tone="warning" title={groupStatuses.error}>
                 时段条暂不可用
-              </Badge>
+              </UiBadge>
             ) : null}
-            <Badge variant="outline" className={`whitespace-nowrap ${sourceOK ? "border-success/30 text-success" : "border-danger/30 text-danger"}`}>
+            <UiBadge variant="dot" tone={sourceOK ? "success" : "danger"}>
               {sourceOK ? "数据源正常" : "数据源异常"}
-            </Badge>
-            <Badge variant="outline" className="whitespace-nowrap border-border bg-muted/20 text-xs tabular-nums text-muted-foreground">
+            </UiBadge>
+            <UiBadge variant="quiet" mono>
               <AutoRefreshCountdown
                 intervalSeconds={15}
                 resetKey={countdownResetKey}
                 onTrigger={handleAutoRefresh}
                 suffix=" 秒自动刷新"
               />
-            </Badge>
+            </UiBadge>
           </>
         }
         onRefresh={() => void triggerRefresh()}

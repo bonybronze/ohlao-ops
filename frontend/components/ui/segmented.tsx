@@ -132,7 +132,7 @@ export function Segmented<T extends string = string>({
               active
                 ? "bg-[var(--ops-surface-panel)] font-semibold text-[var(--ops-text-strong)] shadow-[var(--ui-control-thumb-shadow)] hover:bg-[var(--ops-surface-panel)] dark:bg-white/[0.11] dark:hover:bg-white/[0.11]"
                 : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-[var(--ops-text-strong)] dark:hover:bg-white/[0.05]",
-              option.count === 0 && !active && "opacity-55",
+              option.count === 0 && !active && "text-muted-foreground/75",
             )}
           >
             {option.alert && (option.count ?? 0) > 0 ? (
@@ -145,7 +145,7 @@ export function Segmented<T extends string = string>({
                 className={cn(
                   "rounded-[var(--ops-badge-radius,999px)] px-1.5 py-px text-[11px] leading-4 font-medium tabular-nums",
                   active ? "bg-foreground/[0.07] text-foreground/70" : "bg-foreground/[0.055] text-muted-foreground",
-                  option.count === 0 && "opacity-60",
+                  option.count === 0 && "text-muted-foreground/75",
                 )}
               >
                 {option.count}
@@ -171,7 +171,7 @@ export function Segmented<T extends string = string>({
               )}
             >
               <span>{overflowActive ? overflowActive.label : "更多"}</span>
-              <ChevronDown className="size-3.5 shrink-0 opacity-70" />
+              <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-36">

@@ -350,8 +350,8 @@ function CompactProportionTile({
                 key={s.name}
                 onPointerEnter={() => setHovered(s.name)}
                 className={cn(
-                  "flex items-center justify-between gap-2 text-[11.5px] transition-opacity duration-[var(--ops-dur-fast)]",
-                  hovered && hovered !== s.name && "opacity-40",
+                  "flex items-center justify-between gap-2 text-[11.5px] transition-colors duration-[var(--ops-dur-fast)]",
+                  hovered && hovered !== s.name && "text-muted-foreground/65",
                 )}
               >
                 <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">

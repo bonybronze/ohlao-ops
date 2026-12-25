@@ -163,7 +163,7 @@ export function UpstreamActivityCard({
               type="button"
               variant="ghost"
               size="icon"
-              className="size-6 text-muted-foreground opacity-70 hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100"
+              className="size-6 text-muted-foreground/75 hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100"
               title="关闭这条公告"
               onClick={(event) => {
                 event.stopPropagation()

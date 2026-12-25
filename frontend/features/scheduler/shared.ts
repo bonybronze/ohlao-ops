@@ -467,6 +467,12 @@ export function adaptiveModeTone(mode?: AdaptiveDispatchMode) {
   return "text-muted-foreground"
 }
 
+export function adaptiveModeUiTone(mode?: AdaptiveDispatchMode): "danger" | "warning" | "neutral" {
+  if (mode === "full") return "danger"
+  if (mode === "priority") return "warning"
+  return "neutral"
+}
+
 export function rateGuardScheduleLabel(cron?: string) {
   const value = cron?.trim()
   if (!value) return "未启用"

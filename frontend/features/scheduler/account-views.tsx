@@ -9,7 +9,7 @@ import {
   Trash2,
   type LucideIcon,
 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -89,9 +89,9 @@ export function GroupAccountCheckDialog({
         </DialogHeader>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">账号 {state.total}</Badge>
-          <Badge variant="outline" className="border-success/30 text-success">可用 {state.healthy}</Badge>
-          <Badge variant="outline" className={state.failed > 0 ? "border-danger/30 text-danger" : ""}>异常 {state.failed}</Badge>
+          <UiBadge variant="compound" mono prefix="账号">{state.total}</UiBadge>
+          <UiBadge variant="compound" tone="success" mono prefix="可用">{state.healthy}</UiBadge>
+          <UiBadge variant="compound" tone={state.failed > 0 ? "danger" : "neutral"} mono prefix="异常">{state.failed}</UiBadge>
           <span className="text-xs text-muted-foreground">进度 {state.completed}/{state.total}</span>
           <Button
             type="button"
@@ -228,9 +228,9 @@ function AccountRateMarginBadge({ entry }: { entry?: OHLaoRateMonitorEntry }) {
   if (!entry) return null
   if (entry.rate_guard_exempt) {
     return (
-      <Badge variant="outline" className="border-border bg-muted/40 px-1.5 py-0 font-mono text-xs text-muted-foreground">
+      <UiBadge variant="quiet">
         已豁免
-      </Badge>
+      </UiBadge>
     )
   }
   const margin = entry.effective_margin ?? entry.margin
@@ -239,20 +239,15 @@ function AccountRateMarginBadge({ entry }: { entry?: OHLaoRateMonitorEntry }) {
   const inverted = margin < -0.01
   const sign = margin > 0 ? "+" : ""
   return (
-    <Badge
-      variant="outline"
-      className={cn(
-        "px-1.5 py-0 font-mono text-xs tabular-nums",
-        inverted
-          ? "border-danger/45 bg-danger/10 text-danger"
-          : margin >= 0.01
-            ? "border-success/30 bg-success/5 text-success"
-            : "border-border text-muted-foreground",
-      )}
+    <UiBadge
+      variant="compound"
+      mono
+      tone={inverted ? "danger" : margin >= 0.01 ? "success" : "neutral"}
+      prefix={inverted ? "倒挂成本" : "成本"}
       title={`我方 ${entry.local_ratio}× · 上游 ${entry.upstream_group || "-"} 折后 ${Number(cost.toFixed(4))}× · 差额 ${sign}${Number(margin.toFixed(4))}×`}
     >
-      {inverted ? "倒挂 " : ""}成本 {Number(cost.toFixed(4))}× · {sign}{Number(margin.toFixed(4))}×
-    </Badge>
+      {Number(cost.toFixed(4))}× · {sign}{Number(margin.toFixed(4))}×
+    </UiBadge>
   )
 }
 
@@ -269,36 +264,34 @@ function UpstreamHealthNote({ account }: { account: OHLaoSchedulerAccount }) {
           : account.upstream_group_status === "unknown"
             ? "上游分组待校验"
             : ""
-  const groupTone =
+  const groupTone: "danger" | "warning" | "success" =
     account.upstream_group_status === "removed"
-      ? "border-danger/30 text-danger"
-      : account.upstream_group_status === "renamed"
-        ? "border-warning/40 text-warning"
-        : account.upstream_group_status === "exists"
-          ? "border-success/30 text-success"
-          : "border-warning/30 text-warning"
+      ? "danger"
+      : account.upstream_group_status === "exists"
+        ? "success"
+        : "warning"
   return (
     <div className="mt-1 space-y-1 rounded-md bg-muted/30 px-2 py-1 text-[0.72rem] leading-4">
-      <div className="flex flex-wrap items-center gap-1">
+      <div className="flex flex-wrap items-center gap-2">
         {groupLabel ? (
-          <Badge variant="outline" className={cn("px-1.5 py-0 text-[0.68rem]", groupTone)}>
+          <UiBadge variant="dot" tone={groupTone}>
             {groupLabel}
-          </Badge>
+          </UiBadge>
         ) : null}
         {account.error_title && account.upstream_group_status !== "renamed" ? (
-          <Badge variant="outline" className="border-warning/40 px-1.5 py-0 text-[0.68rem] text-warning" title={account.error_advice}>
+          <UiBadge variant="quiet" tone="warning" title={account.error_advice}>
             {account.error_title}
-          </Badge>
+          </UiBadge>
         ) : null}
         {account.recommended_action === "cleanup" ? (
-          <Badge variant="outline" className="border-danger/30 px-1.5 py-0 text-[0.68rem] text-danger">
+          <UiBadge variant="dot" tone="danger">
             建议清理
-          </Badge>
+          </UiBadge>
         ) : null}
         {account.recommended_action === "retain_wait_upstream" ? (
-          <Badge variant="outline" className="border-muted-foreground/30 px-1.5 py-0 text-[0.68rem] text-muted-foreground">
+          <UiBadge variant="quiet">
             保留等修复
-          </Badge>
+          </UiBadge>
         ) : null}
       </div>
       {account.upstream_channel_name || account.upstream_group ? (
@@ -449,8 +442,8 @@ export const AccountCards = memo(function AccountCards({
               deleting={deletingAccountID === account.id}
               onDelete={onDeleteAccount}
             />
-            {isCoolingAccount(account) ? <Badge variant="outline" className="border-warning/30 text-warning">冷却中</Badge> : null}
-            {account.status && account.status !== "active" ? <Badge variant="outline" className="border-danger/30 text-danger">{account.status}</Badge> : null}
+            {isCoolingAccount(account) ? <UiBadge variant="dot" tone="warning">冷却中</UiBadge> : null}
+            {account.status && account.status !== "active" ? <UiBadge variant="quiet" tone="danger" mono>{account.status}</UiBadge> : null}
           </div>
           {account.latest_error_message ? (
             <p className="mt-1 truncate rounded-md bg-danger/5 px-2 py-1 text-xs leading-4 text-muted-foreground" title={account.latest_error_message}>
@@ -537,15 +530,15 @@ export const AccountTable = memo(function AccountTable({
               <TableCell className="whitespace-normal">
                 <div className="flex flex-wrap gap-1">
                   {relatedNames(account, mode).slice(0, 4).map((name) => (
-                    <Badge key={name} variant="outline" className="max-w-full truncate text-xs">{name}</Badge>
+                    <UiBadge key={name} variant="quiet" className="max-w-full truncate">{name}</UiBadge>
                   ))}
                 </div>
               </TableCell>
               <TableCell className="whitespace-normal">
-                <div className="flex flex-wrap items-center gap-1">
-                  <Badge variant="outline" className={!isActiveStatus(account) ? "border-danger/30 text-danger" : account.schedulable ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <UiBadge variant="dot" tone={!isActiveStatus(account) ? "danger" : account.schedulable ? "success" : "warning"}>
                     {!isActiveStatus(account) ? "账号已停用" : account.schedulable ? "可调度" : "已暂停"}
-                  </Badge>
+                  </UiBadge>
                   <AccountPoolBadge account={account} />
                   {isSlowAccount(account) ? <SlowSourceBadge account={account} /> : null}
                   <AccountRateMarginBadge entry={lookupAccountRate(rateByKey, account.id, section.group?.name ?? section.name)} />
@@ -607,9 +600,9 @@ export const AccountTable = memo(function AccountTable({
                 <div className="max-w-80 text-xs">
                   <div className="flex items-center gap-2">
                     {account.latest_error_status ? (
-                      <Badge variant="outline" className="border-danger/30 text-danger">
+                      <UiBadge variant="quiet" tone="danger" mono>
                         {account.latest_error_status}
-                      </Badge>
+                      </UiBadge>
                     ) : null}
                     <span className="truncate text-muted-foreground">{account.latest_error_type || "无"}</span>
                   </div>
@@ -767,7 +760,7 @@ export function AccountPriorityControl({
         className={cn(
           "h-7 border-border/70 bg-background/70 px-2 text-xs shadow-none",
           compact ? "w-[104px]" : "w-[124px]",
-          saving && "opacity-70",
+          saving && "bg-muted/50 text-muted-foreground",
         )}
         aria-label={`${account.name} 优先级`}
       >
@@ -786,13 +779,13 @@ export function AccountPriorityControl({
 
 export function AccountScheduleState({ account }: { account: OHLaoSchedulerAccount }) {
   if (!isActiveStatus(account)) {
-    return <Badge variant="outline" className="border-danger/30 text-danger">账号已停用</Badge>
+    return <UiBadge variant="dot" tone="danger">账号已停用</UiBadge>
   }
   const cooling = isCoolingAccount(account)
   return (
-    <Badge variant="outline" className={account.schedulable && !cooling ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
+    <UiBadge variant="dot" tone={account.schedulable && !cooling ? "success" : "warning"}>
       {cooling ? "冷却中" : account.schedulable ? "参与调度" : "已关闭"}
-    </Badge>
+    </UiBadge>
   )
 }
 
@@ -824,7 +817,7 @@ export function AccountActiveToggle({
         "h-7 gap-1 px-2 text-xs shadow-none",
         compact ? "px-1.5" : "",
         active ? "text-warning hover:text-warning" : "text-success hover:text-success",
-        saving && "opacity-70",
+        saving && "text-muted-foreground",
       )}
     >
       <Icon className={cn("size-3.5", saving && "animate-spin motion-reduce:animate-none")} />
@@ -855,7 +848,7 @@ export function AccountRateGuardControl({
         "flex h-7 items-center gap-1.5 ops-radius border border-border/70 bg-background/70 px-2.5 text-xs",
         compact && "px-1.5",
         account.rate_guard_exempt ? "border-primary/35 text-primary" : "text-muted-foreground",
-        (disabled || saving) && "opacity-60",
+        (disabled || saving) && "bg-muted/45 text-muted-foreground/75",
       )}
       title={`${label}；不影响健康检查、优先级或手动暂停`}
     >
@@ -900,7 +893,7 @@ export function AccountScheduleToggle({
         "h-7 gap-1 px-2 text-xs shadow-none",
         compact ? "px-1.5" : "",
         willPause ? "text-warning hover:text-warning" : "text-success hover:text-success",
-        saving && "opacity-70",
+        saving && "text-muted-foreground",
       )}
     >
       <Icon className={cn("size-3.5", saving && "animate-spin motion-reduce:animate-none")} />
@@ -911,19 +904,19 @@ export function AccountScheduleToggle({
 
 export function AccountPoolBadge({ account }: { account: OHLaoSchedulerAccount }) {
   if (isMainCandidate(account)) {
-    return <Badge variant="outline" className="border-success/30 text-success transition-colors duration-[var(--ops-dur-normal)]">主池</Badge>
+    return <UiBadge variant="dot" tone="success">主池</UiBadge>
   }
   if (isReserveCandidate(account)) {
-    return <Badge variant="outline" className="border-warning/30 text-warning transition-colors duration-[var(--ops-dur-normal)]">观察保底</Badge>
+    return <UiBadge variant="dot" tone="warning">观察保底</UiBadge>
   }
-  return <Badge variant="outline" className="border-muted-foreground/30 text-muted-foreground transition-colors duration-[var(--ops-dur-normal)]">暂停冷却</Badge>
+  return <UiBadge variant="dot" tone="neutral">暂停冷却</UiBadge>
 }
 
 export function SlowSourceBadge({ account }: { account: OHLaoSchedulerAccount }) {
   return (
-    <Badge variant="outline" className="border-danger/30 text-danger transition-colors duration-[var(--ops-dur-normal)]">
-      慢源 · {ms(account.ttft_p90_ms)}
-    </Badge>
+    <UiBadge variant="compound" tone="danger" mono prefix="慢源">
+      {ms(account.ttft_p90_ms)}
+    </UiBadge>
   )
 }
 

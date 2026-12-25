@@ -1480,7 +1480,7 @@ export function MediaPricingCalculatorDialog({
                             disabled={!hasWithVideo}
                             title={hasWithVideo ? undefined : "当前档位未配置含输入视频的官方价"}
                             className={cn(
-                              "rounded px-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+                              "rounded px-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:bg-muted/35 disabled:text-muted-foreground/60",
                               quoteInputs.withVideo
                                 ? "bg-background text-foreground shadow-sm"
                                 : "text-muted-foreground hover:text-foreground",

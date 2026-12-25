@@ -568,7 +568,7 @@ export function ModelPricingSyncDialog({
                     <TableRow
                       key={item.model_name}
                       className={cn(
-                        item.status === "skipped" && "opacity-60",
+                        item.status === "skipped" && "bg-muted/25 text-muted-foreground",
                         item.mismatch_or_missing && canSelect && "bg-danger/[0.03]",
                       )}
                     >

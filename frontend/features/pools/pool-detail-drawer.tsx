@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { ChevronDown, RefreshCw, Server } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { AutoRefreshCountdown } from "@/components/ui/countdown-timer"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -66,17 +66,19 @@ export function AccountPoolPanel({
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {source && <Badge variant="outline" className={sourceOK ? "border-success/30 text-success" : "border-danger/30 text-danger"}>
-            {sourceOK ? "数据源正常" : "数据源异常"}
-          </Badge>}
-          <Badge variant="outline" className="border-border bg-muted/20 text-xs tabular-nums text-muted-foreground">
+          {source && (
+            <UiBadge variant="dot" tone={sourceOK ? "success" : "danger"}>
+              {sourceOK ? "数据源正常" : "数据源异常"}
+            </UiBadge>
+          )}
+          <UiBadge variant="quiet" mono>
             <AutoRefreshCountdown
               intervalSeconds={15}
               resetKey={countdownResetKey}
               onTrigger={() => onAutoRefresh?.()}
               suffix=" 秒自动刷新"
             />
-          </Badge>
+          </UiBadge>
         </div>
       </CardHeader>
       <CardContent>
@@ -101,7 +103,7 @@ export function AccountPoolPanel({
                 <p className="mt-0.5 text-xs text-muted-foreground">显示号池账号明细与当前主站匹配的客户扣费。</p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <Badge variant="outline" className="text-muted-foreground">{accountPoolSites.length} 个号池</Badge>
+                <UiBadge variant="quiet" mono>{accountPoolSites.length} 个号池</UiBadge>
                 <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
               </div>
             </summary>
@@ -118,7 +120,7 @@ export function AccountPoolPanel({
                 <p className="text-sm font-semibold">开源号池入口明细</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">全部纳管入口在此维护。</p>
               </div>
-              <Badge variant="outline" className="w-fit text-muted-foreground">{accountPoolSites.length} 个号池入口</Badge>
+              <UiBadge variant="quiet" mono>{accountPoolSites.length} 个号池入口</UiBadge>
             </div>
             {accountPoolSites.length > 0 ? (
               <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -193,7 +195,7 @@ export function AccountLedgerSiteSection({ site }: { site: OwnedSite }) {
             <p className="text-sm font-semibold text-foreground">{site.name}</p>
           <p className="mt-1 text-xs text-muted-foreground">采集器未启用，暂无法同步总账。</p>
           </div>
-          <Badge variant="outline" className="w-fit border-warning/30 text-warning">未启用</Badge>
+          <UiBadge variant="dot" tone="warning">未启用</UiBadge>
         </div>
       </div>
     )
@@ -230,12 +232,12 @@ export function AccountLedgerSiteSection({ site }: { site: OwnedSite }) {
         <div className="min-w-0">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <p className="truncate text-sm font-semibold text-foreground">{site.name}</p>
-            <Badge variant="outline" className="border-border bg-muted/30 text-xs text-muted-foreground">
+            <UiBadge variant="quiet">
               {accountPoolTypeLabel(site)}
-            </Badge>
-            <Badge variant="outline" className={data?.source?.connected ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
+            </UiBadge>
+            <UiBadge variant="dot" tone={data?.source?.connected ? "success" : "warning"}>
               {ledger.loading && !data ? "读取中" : data?.source?.connected ? "已同步" : "待同步"}
-            </Badge>
+            </UiBadge>
           </div>
           <p className="mt-1 truncate text-xs text-muted-foreground">
             {site.collector_url || site.url}
@@ -265,9 +267,9 @@ export function AccountLedgerSiteSection({ site }: { site: OwnedSite }) {
         <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/10 px-3 py-2 text-xs text-muted-foreground">
           {data?.summary?.gateway_source ? (
             <>
-              <Badge variant="outline" className="border-success/30 text-success">
-                来源 {data.summary.gateway_source.toUpperCase()}
-              </Badge>
+              <UiBadge variant="compound" tone="success" mono prefix="来源">
+                {data.summary.gateway_source.toUpperCase()}
+              </UiBadge>
               <span>今日客户扣费 {money(data.summary.gateway_billed_cost, { precise: true })}</span>
               <span>匹配 {data.summary.gateway_account_count || 0} 个{data.summary.gateway_range_only ? "渠道" : "账号"}</span>
               {data.summary.gateway_account_names?.length ? (
@@ -335,7 +337,7 @@ export function LedgerAccountGroup({
       {title ? (
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-semibold text-foreground">{title}</p>
-          <Badge variant="outline" className="border-border bg-muted/30 text-xs text-muted-foreground">{items.length} 个</Badge>
+          <UiBadge variant="quiet" mono>{items.length} 个</UiBadge>
         </div>
       ) : null}
       <div className={cn("grid grid-cols-1 gap-2", compact ? "xl:grid-cols-2" : "2xl:grid-cols-2")}>
@@ -363,18 +365,18 @@ export function LedgerAccountCard({
         <div className="min-w-0">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <p className="max-w-[22rem] truncate text-sm font-semibold text-foreground" title={item.name}>{item.name}</p>
-            <Badge variant="outline" className="border-border bg-background px-1.5 py-0 text-xs text-muted-foreground">
+            <UiBadge variant="quiet">
               {item.account_kind || "oauth"}
-            </Badge>
+            </UiBadge>
             {item.plan_type ? (
-              <Badge variant="outline" className="border-brand/25 bg-brand/10 px-1.5 py-0 text-xs text-brand">
+              <UiBadge variant="quiet" tone="accent">
                 {item.plan_type}
-              </Badge>
+              </UiBadge>
             ) : null}
             {item.disabled || item.deleted ? (
-              <Badge variant="outline" className="border-warning/30 bg-warning/10 px-1.5 py-0 text-xs text-warning">
+              <UiBadge variant="dot" tone="warning">
                 {item.deleted ? "已删除" : "已关闭"}
-              </Badge>
+              </UiBadge>
             ) : null}
           </div>
           <p className="mt-1 truncate text-xs text-muted-foreground" title={item.file_name || item.id}>

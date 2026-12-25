@@ -4,7 +4,6 @@ import { deferredDelete } from "@/lib/undo-stack"
 import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { CheckCircle2, Database, Layers3, Plus, SlidersHorizontal } from "lucide-react"
-import { badgeVariants } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { useConfirm } from "@/components/ui/confirm-dialog"
@@ -182,7 +181,12 @@ export default function AccountPoolsPage() {
               <button
                 type="button"
                 aria-pressed={kindFilter === "all"}
-                className={cn(badgeVariants({ variant: kindFilter === "all" ? "default" : "outline" }), "cursor-pointer text-xs")}
+                className={cn(
+                  "ops-radius cursor-pointer border px-2.5 py-0.5 text-xs font-medium transition-colors",
+                  kindFilter === "all"
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-muted/25 text-muted-foreground hover:text-foreground",
+                )}
                 onClick={() => setKindFilter("all")}
               >
                 全部 ({accountPoolSites.length})
@@ -192,7 +196,12 @@ export default function AccountPoolsPage() {
                   key={label}
                   type="button"
                   aria-pressed={kindFilter === label}
-                  className={cn(badgeVariants({ variant: kindFilter === label ? "default" : "outline" }), "cursor-pointer text-xs")}
+                  className={cn(
+                    "ops-radius cursor-pointer border px-2.5 py-0.5 text-xs font-medium transition-colors",
+                    kindFilter === label
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-muted/25 text-muted-foreground hover:text-foreground",
+                  )}
                   onClick={() => setKindFilter((prev) => (prev === label ? "all" : label))}
                 >
                   {label} {cnt}

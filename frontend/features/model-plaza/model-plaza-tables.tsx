@@ -4,7 +4,6 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   Calculator,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
   Coins,
@@ -17,7 +16,7 @@ import {
   Trash2,
 } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
 import { RouterSafeLink } from "@/components/ui/router-safe-link"
@@ -103,12 +102,9 @@ function StandardPriceBlock({ offer }: { offer: EnrichedUpstreamModelOffer }) {
     <div className="space-y-0.5">
       <div className="flex flex-wrap items-center gap-1.5">
         {std.isDefaultOfficial ? (
-          <Badge
-            variant="outline"
-            className="ops-radius border-border bg-muted/50 px-2 py-0.5 text-xs font-medium text-foreground"
-          >
+          <UiBadge variant="quiet">
             默认官价
-          </Badge>
+          </UiBadge>
         ) : (
           <span
             className={cn(
@@ -130,13 +126,14 @@ function StandardPriceBlock({ offer }: { offer: EnrichedUpstreamModelOffer }) {
         ) : std.isPeakValley ? (
           <Tooltip>
             <TooltipTrigger asChild>
-              <Badge
-                variant="outline"
-                className="cursor-help ops-radius border-info/35 bg-info/10 px-1.5 py-0 text-[0.68rem] font-medium text-info"
+              <UiBadge
+                variant="quiet"
+                tone="info"
+                className="cursor-help"
                 title={offer.price_vs_official_note || "主站合法峰谷官价档"}
               >
                 {std.peakValleyLabel ?? "峰谷官价"}
-              </Badge>
+              </UiBadge>
             </TooltipTrigger>
             <TooltipContent className="max-w-xs">
               {offer.price_vs_official_note || "该价格命中主站配置的合法峰谷官价档，不视为偏离官价"}
@@ -145,13 +142,14 @@ function StandardPriceBlock({ offer }: { offer: EnrichedUpstreamModelOffer }) {
         ) : std.cnTag ? (
           <Tooltip>
             <TooltipTrigger asChild>
-              <Badge
-                variant="outline"
-                className="cursor-help ops-radius border-brand/25 bg-brand/6 px-1.5 py-0 text-[0.68rem] font-normal text-brand"
+              <UiBadge
+                variant="quiet"
+                tone="accent"
+                className="cursor-help"
                 title={CN_MODEL_1TO1_HINT}
               >
                 {std.cnTag}
-              </Badge>
+              </UiBadge>
             </TooltipTrigger>
             <TooltipContent className="max-w-xs">{CN_MODEL_1TO1_HINT}</TooltipContent>
           </Tooltip>
@@ -240,15 +238,14 @@ function OfferLinkageBadge({
 
   if (offer.key_status === "linked") {
     return (
-      <div className="flex flex-wrap items-center gap-1.5" title={keyTooltip}>
-        <span className="inline-flex items-center gap-1 ops-radius border border-success/35 bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
-          <CheckCircle2 className="size-3 shrink-0" />
+      <div className="flex flex-wrap items-center gap-2" title={keyTooltip}>
+        <UiBadge variant="dot" tone="success">
           已接入 {offer.linked_account_count} {unitLabel}
-        </span>
+        </UiBadge>
         {offer.standby_count > 0 ? (
-          <Badge variant="outline" className="ops-radius border-brand/35 bg-brand/10 px-1.5 py-0.5 text-[0.7rem] text-brand">
-            预备 {offer.standby_count}
-          </Badge>
+          <UiBadge variant="compound" tone="accent" mono prefix="预备">
+            {offer.standby_count}
+          </UiBadge>
         ) : null}
         {healthBadge}
       </div>
@@ -257,20 +254,19 @@ function OfferLinkageBadge({
 
   if (offer.key_status === "has_key") {
     return (
-      <div className="flex flex-wrap items-center gap-1.5" title={keyTooltip}>
-        <span className="inline-flex items-center gap-1 ops-radius border border-warning/35 bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning">
-          <KeyRound className="size-3 shrink-0" />
+      <div className="flex flex-wrap items-center gap-2" title={keyTooltip}>
+        <UiBadge variant="dot" tone="warning">
           {offer.key_count} 把 Key 未接入
-        </span>
+        </UiBadge>
         {healthBadge}
       </div>
     )
   }
 
   return (
-    <span className="inline-flex items-center gap-1 ops-radius border border-border/70 bg-muted/40 px-2 py-0.5 text-xs text-muted-foreground">
+    <UiBadge variant="dot" tone="neutral">
       未建该组 Key
-    </span>
+    </UiBadge>
   )
 }
 
@@ -454,27 +450,28 @@ export function AggregatedModelsTable({
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-6">
                       {item.vendor ? (
-                        <Badge variant="outline" className="ops-radius px-1.5 py-0 text-[0.7rem] font-normal">
+                        <UiBadge variant="quiet">
                           {item.vendor}
-                        </Badge>
+                        </UiBadge>
                       ) : null}
-                      <Badge
-                        variant={item.category === "video" || item.category === "image" ? "default" : "secondary"}
-                        className="ops-radius px-1.5 py-0 text-[0.7rem] font-normal"
+                      <UiBadge
+                        variant="quiet"
+                        tone={item.category === "video" || item.category === "image" ? "accent" : "neutral"}
                       >
                         {CATEGORY_LABELS[item.category] ?? item.category ?? "文本"}
-                      </Badge>
+                      </UiBadge>
                       {item.is_cn_model ? (
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <Badge
-                              variant="outline"
-                              className="cursor-help ops-radius border-brand/25 bg-brand/6 px-1.5 py-0 text-[0.68rem] font-normal text-brand"
+                            <UiBadge
+                              variant="quiet"
+                              tone="accent"
+                              className="cursor-help"
                               title={CN_MODEL_1TO1_HINT}
                               onClick={(e) => e.stopPropagation()}
                             >
                               国模 1:1
-                            </Badge>
+                            </UiBadge>
                           </TooltipTrigger>
                           <TooltipContent className="max-w-xs">{CN_MODEL_1TO1_HINT}</TooltipContent>
                         </Tooltip>
@@ -511,15 +508,11 @@ export function AggregatedModelsTable({
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-1">
                       {(item.channels ?? []).slice(0, 3).map((chName) => (
-                        <Badge
+                        <UiBadge
                           key={chName}
-                          variant="outline"
-                          className={cn(
-                            "max-w-[92px] truncate ops-radius px-1.5 py-0 text-[0.7rem] font-normal",
-                            item.mismatch_channels?.includes(chName)
-                              ? "border-danger/40 bg-danger/8 text-danger"
-                              : "text-muted-foreground",
-                          )}
+                          variant="quiet"
+                          tone={item.mismatch_channels?.includes(chName) ? "danger" : "neutral"}
+                          className="max-w-[92px] truncate"
                           title={
                             item.mismatch_channels?.includes(chName)
                               ? `${chName}（标准价偏离官价）`
@@ -527,7 +520,7 @@ export function AggregatedModelsTable({
                           }
                         >
                           {chName}
-                        </Badge>
+                        </UiBadge>
                       ))}
                       {(item.channels?.length ?? 0) > 3 ? (
                         <span className="text-[0.7rem] text-muted-foreground">+{(item.channels?.length ?? 0) - 3}</span>
@@ -550,13 +543,15 @@ export function AggregatedModelsTable({
                                 : "—"}
                           </span>
                           {item.price_spread_ratio >= 1.25 ? (
-                            <Badge
-                              variant="outline"
-                              className="ops-radius border-brand/30 bg-brand/8 px-1.5 py-0 text-[0.68rem] font-medium text-brand"
+                            <UiBadge
+                              variant="compound"
+                              tone="accent"
+                              mono
+                              prefix="价差"
                               title={`同模型跨渠道最高等效倍率为最低的 ${item.price_spread_ratio.toFixed(1)} 倍`}
                             >
-                              价差 {item.price_spread_ratio.toFixed(1)}×
-                            </Badge>
+                              {item.price_spread_ratio.toFixed(1)}×
+                            </UiBadge>
                           ) : null}
                         </div>
                         <div
@@ -579,19 +574,17 @@ export function AggregatedModelsTable({
                   <TableCell className="whitespace-normal align-middle">
                     <div className="flex flex-col items-start gap-1">
                       {item.linkage_status === "linked" ? (
-                        <span className="inline-flex items-center gap-1 ops-radius border border-success/35 bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
-                          <CheckCircle2 className="size-3 shrink-0" />
+                        <UiBadge variant="dot" tone="success" mono>
                           已接入 {item.linked_offer_count}/{item.offer_count}
-                        </span>
+                        </UiBadge>
                       ) : item.linkage_status === "has_key" ? (
-                        <span className="inline-flex items-center gap-1 ops-radius border border-warning/35 bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning">
-                          <KeyRound className="size-3 shrink-0" />
+                        <UiBadge variant="dot" tone="warning">
                           有 Key 未接入
-                        </span>
+                        </UiBadge>
                       ) : (
-                        <span className="inline-flex items-center ops-radius border border-border/70 bg-muted/40 px-2 py-0.5 text-xs text-muted-foreground">
+                        <UiBadge variant="dot" tone="neutral">
                           未接入
-                        </span>
+                        </UiBadge>
                       )}
                       {item.best_offer_unlinked ? (
                         <span className="inline-flex items-center gap-1 text-[0.72rem] font-medium text-brand">
@@ -682,9 +675,9 @@ export function AggregatedModelsTable({
                                           {offer.ChannelName}
                                         </span>
                                         {offer.is_cheapest ? (
-                                          <Badge className="shrink-0 ops-radius border border-success/35 bg-success/15 px-1.5 py-0 text-[0.68rem] font-semibold text-success shadow-none hover:bg-success/15">
+                                          <UiBadge variant="quiet" tone="success" className="shrink-0 font-semibold">
                                             最低
-                                          </Badge>
+                                          </UiBadge>
                                         ) : null}
                                       </div>
                                       <div className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">
@@ -697,9 +690,9 @@ export function AggregatedModelsTable({
 
                                     <TableCell className="whitespace-normal align-middle">
                                       <div className="flex flex-wrap items-center gap-1">
-                                        <Badge variant="secondary" className="max-w-full truncate ops-radius px-2 py-0.5 text-xs font-normal" title={offer.GroupName}>
+                                        <UiBadge variant="quiet" className="max-w-full truncate" title={offer.GroupName}>
                                           {offer.GroupName || "默认分组"}
-                                        </Badge>
+                                        </UiBadge>
                                         {offer.ChangeStatus ? (
                                           <ChangeBadge status={offer.ChangeStatus} summary={offer.ChangeSummary} />
                                         ) : null}
@@ -814,9 +807,9 @@ export function DetailOffersTable({
                   </div>
                 </TableCell>
                 <TableCell className="whitespace-normal align-middle">
-                  <Badge variant="secondary" className="max-w-full truncate ops-radius px-2 py-0.5 text-xs font-normal" title={row.GroupName}>
+                  <UiBadge variant="quiet" className="max-w-full truncate" title={row.GroupName}>
                     {row.GroupName || "默认分组"}
-                  </Badge>
+                  </UiBadge>
                   {row.Description ? (
                     <div className="mt-0.5 line-clamp-1 text-xs text-muted-foreground" title={row.Description}>
                       {row.Description}

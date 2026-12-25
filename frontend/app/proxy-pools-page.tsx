@@ -4,7 +4,7 @@ import { deferredDelete } from "@/lib/undo-stack"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { Pencil, Plus, RefreshCw, Router, Trash2, Wifi } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useConfirm } from "@/components/ui/confirm-dialog"
@@ -310,9 +310,9 @@ function PoolCard({
             <p className="truncate text-sm font-semibold text-foreground" title={pool.name}>{pool.name}</p>
             <p className="mt-0.5 text-xs text-muted-foreground">{providerLabel(pool.provider)}</p>
           </div>
-          <Badge variant="outline" className={pool.enabled ? "border-success/30 text-success" : "border-muted-foreground/30 text-muted-foreground"}>
+          <UiBadge variant="dot" tone={pool.enabled ? "success" : "neutral"}>
             {pool.enabled ? "启用" : "停用"}
-          </Badge>
+          </UiBadge>
         </div>
         {pool.description ? (
           <p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground" title={pool.description}>
@@ -413,9 +413,9 @@ function OutletCard({
             {outlet.protocol}://{outlet.username ? `${outlet.username}@` : ""}{outlet.host}:{outlet.port}
           </p>
         </div>
-        <Badge variant="outline" className={outlet.enabled ? "border-success/30 text-success" : "border-muted-foreground/30 text-muted-foreground"}>
+        <UiBadge variant="dot" tone={outlet.enabled ? "success" : "neutral"}>
           {outlet.enabled ? "启用" : "停用"}
-        </Badge>
+        </UiBadge>
       </div>
 
       <div className="mt-2.5 grid grid-cols-3 gap-2">
@@ -446,7 +446,7 @@ function OutletCard({
       {outlet.tags ? (
         <div className="mt-2 flex flex-wrap gap-1">
           {outlet.tags.split(/[,，\s]+/).filter(Boolean).slice(0, 6).map((tag) => (
-            <span key={tag} className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">{tag}</span>
+            <UiBadge key={tag} variant="quiet">{tag}</UiBadge>
           ))}
         </div>
       ) : null}

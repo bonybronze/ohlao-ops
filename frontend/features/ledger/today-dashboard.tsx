@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { ChevronDown, RefreshCw } from "lucide-react"
-import { UiCraftCard } from "@ai-design-system/react/core"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge, UiCraftCard } from "@ai-design-system/react/core"
+import { UiGlowBorder } from "@ai-design-system/react/effects"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { RefreshActionButton } from "@/components/ui/refresh-button"
@@ -284,7 +284,7 @@ export function OwnedPoolFinanceSiteCard({
             <p className="text-sm font-semibold">{site.name}</p>
             <p className="mt-1 text-xs text-muted-foreground">采集器未启用，暂无法同步明细。</p>
           </div>
-          <Badge variant="outline" className="border-warning/30 text-warning">未启用</Badge>
+          <UiBadge variant="dot" tone="warning">未启用</UiBadge>
         </div>
       </div>
     )
@@ -342,12 +342,12 @@ export function OwnedPoolFinanceSiteCard({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <p className="truncate text-sm font-semibold text-foreground">{site.name}</p>
-            <Badge variant="outline" className="border-border bg-muted/30 text-xs text-muted-foreground">
+            <UiBadge variant="quiet">
               {ownedPoolKindLabel(site)}
-            </Badge>
-            <Badge variant="outline" className={data?.source?.connected ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
+            </UiBadge>
+            <UiBadge variant="dot" tone={data?.source?.connected ? "success" : "warning"}>
               {ledger.loading && !data ? "读取中" : data?.source?.connected ? "已同步" : "待同步"}
-            </Badge>
+            </UiBadge>
           </div>
           <p className="mt-1 truncate text-xs text-muted-foreground">{site.collector_url || site.url}</p>
         </div>
@@ -371,7 +371,7 @@ export function OwnedPoolFinanceSiteCard({
         <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/10 px-3 py-2 text-xs text-muted-foreground">
           {data.summary?.gateway_source ? (
             <>
-          <Badge variant="outline" className="border-success/30 text-success">来源 {data.summary.gateway_source.toUpperCase()}</Badge>
+          <UiBadge variant="compound" tone="success" mono prefix="来源">{data.summary.gateway_source.toUpperCase()}</UiBadge>
               <span>匹配 {data.summary?.gateway_account_count || 0} 个{rangeOnly ? "渠道" : "账号"}</span>
               {data.summary?.gateway_account_names?.length ? <span className="truncate">{rangeOnly ? "渠道" : "账号"} {data.summary.gateway_account_names.join(" / ")}</span> : null}
             </>
@@ -424,9 +424,9 @@ export function OwnedPoolFinanceAccountTable({
           <p className="mt-0.5 text-xs text-muted-foreground">扣费、利润、Token、录入成本。</p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="outline" className="border-success/30 text-success">启用 {activeCount}</Badge>
-          {disabledCount > 0 ? <Badge variant="outline" className="border-warning/30 text-warning">关闭 {disabledCount}</Badge> : null}
-          {deletedCount > 0 ? <Badge variant="outline" className="border-muted-foreground/30 text-muted-foreground">删除 {deletedCount}</Badge> : null}
+          <UiBadge variant="compound" tone="success" mono prefix="启用">{activeCount}</UiBadge>
+          {disabledCount > 0 ? <UiBadge variant="compound" tone="warning" mono prefix="关闭">{disabledCount}</UiBadge> : null}
+          {deletedCount > 0 ? <UiBadge variant="compound" tone="neutral" mono prefix="删除">{deletedCount}</UiBadge> : null}
         </div>
       </div>
       <div className="max-h-[560px] overflow-auto">
@@ -483,36 +483,32 @@ export function OwnedPoolFinanceAccountRow({
   }, [item.id, item.manual_cost, item.note])
 
   const status = item.deleted ? "已删除" : item.disabled ? "已关闭" : "启用"
-  const statusClass = item.deleted
-    ? "border-muted-foreground/30 text-muted-foreground"
-    : item.disabled
-      ? "border-warning/30 text-warning"
-      : "border-success/30 text-success"
+  const statusTone = item.deleted ? "neutral" : item.disabled ? "warning" : "success"
   const profit = canCompare && item.gateway_billing_allocated && item.manual_cost > 0 ? item.gateway_billed_cost - item.manual_cost : null
 
   return (
-    <TableRow className={cn("border-border/60 hover:bg-[var(--ops-state-hover)]", item.deleted ? "opacity-60" : item.disabled ? "bg-warning/5" : "")}>
+    <TableRow className={cn("border-border/60 hover:bg-[var(--ops-state-hover)]", item.deleted ? "bg-muted/25 text-muted-foreground" : item.disabled ? "bg-warning/5" : "")}>
       <TableCell className="pl-3 align-top">
-        <Badge variant="outline" className={cn("px-1.5 py-0 text-xs", statusClass)}>
+        <UiBadge variant="dot" tone={statusTone}>
           {status}
-        </Badge>
+        </UiBadge>
       </TableCell>
       <TableCell className="align-top">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <p className="max-w-[240px] truncate text-sm font-medium" title={item.display_name || item.name}>{item.display_name || item.name}</p>
-            <Badge variant="outline" className="border-border bg-muted/30 px-1.5 py-0 text-xs text-muted-foreground">
+            <UiBadge variant="quiet">
               {item.account_kind || "oauth"}
-            </Badge>
+            </UiBadge>
             {item.provider ? (
-              <Badge variant="outline" className="border-border bg-muted/30 px-1.5 py-0 text-xs text-muted-foreground">
+              <UiBadge variant="quiet">
                 {item.provider}
-              </Badge>
+              </UiBadge>
             ) : null}
             {item.plan_type ? (
-              <Badge variant="outline" className="border-brand/20 bg-brand/5 px-1.5 py-0 text-xs text-brand">
+              <UiBadge variant="quiet" tone="accent">
                 {item.plan_type}
-              </Badge>
+              </UiBadge>
             ) : null}
           </div>
           <p className="mt-1 max-w-[320px] truncate text-xs text-muted-foreground" title={item.file_name || item.id}>
@@ -640,8 +636,9 @@ export function TodayOperationsDashboard({
 
   return (
     <div className="space-y-3.5">
-      {/* 次级果冻双层经营口径摘要条：采用 OHLao Craft UI v1.28.0 UiCraftCard (gelatin) */}
-      <UiCraftCard surface="gelatin" feel="fluid">
+      {/* 次级果冻双层经营口径摘要条：采用 OHLao Craft UI v1.28.0 UiCraftCard (gelatin) + v1.40 L2 UiGlowBorder */}
+      <UiGlowBorder intensity="standard" trigger="hover" frame="flush" className="ops-panel-radius">
+        <UiCraftCard surface="gelatin" feel="fluid">
         <div className="grid grid-cols-2 divide-x divide-y divide-border/65 lg:grid-cols-3 xl:grid-cols-5 xl:divide-y-0">
           {[...metrics].sort((a, b) => {
             const ia = metricOrder.indexOf(a.label); const ib = metricOrder.indexOf(b.label)
@@ -662,7 +659,7 @@ export function TodayOperationsDashboard({
                 try { localStorage.setItem("ohlao-ops:today-metric-order", JSON.stringify(labels)) } catch { /* ignore */ }
                 setDragMetric(null)
               }}
-              className={cn("cursor-grab px-4 py-2.5 active:cursor-grabbing", dragMetric === metric.label && "opacity-40")}>
+              className={cn("cursor-grab px-4 py-2.5 active:cursor-grabbing", dragMetric === metric.label && "bg-muted/45 text-muted-foreground")}>
               <p className="ops-text-2xs text-muted-foreground">{metric.label}</p>
               <p
                 className={cn(
@@ -679,7 +676,8 @@ export function TodayOperationsDashboard({
             </div>
           ))}
         </div>
-      </UiCraftCard>
+        </UiCraftCard>
+      </UiGlowBorder>
 
       <div className="ops-analysis-charts grid grid-cols-1 items-stretch gap-3 lg:grid-cols-12">
         <div className="ops-channel-compare flex min-w-0 lg:col-span-7 [&>*]:h-full [&>*]:w-full">

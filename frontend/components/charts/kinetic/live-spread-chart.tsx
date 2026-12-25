@@ -680,7 +680,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
                     "ops-tactile-chip inline-flex items-center gap-1 ops-radius border px-2 py-0.5 ops-text-2xs transition-colors",
                     showRibbon
                       ? "border-border/80 bg-muted/45 text-foreground"
-                      : "border-border/60 bg-transparent text-muted-foreground opacity-60 hover:opacity-100",
+                      : "border-border/50 bg-transparent text-muted-foreground/75 hover:border-border/80 hover:text-foreground",
                   )}
                 >
                   <span className="size-1.5 rounded-full bg-success/80" aria-hidden="true" />
@@ -695,7 +695,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
                   "ops-tactile-chip inline-flex items-center gap-1 ops-radius border px-2 py-0.5 ops-text-2xs transition-colors",
                   showSecondary
                     ? "border-border/80 bg-muted/45 text-foreground"
-                    : "border-border/60 bg-transparent text-muted-foreground opacity-60 hover:opacity-100",
+                    : "border-border/50 bg-transparent text-muted-foreground/75 hover:border-border/80 hover:text-foreground",
                 )}
               >
                 <span

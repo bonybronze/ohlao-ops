@@ -13,7 +13,7 @@ import {
   Sparkles,
   Target,
 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { useConfirm } from "@/components/ui/confirm-dialog"
 import { PageHeader } from "@/components/ui/page-header"
@@ -51,7 +51,7 @@ import type {
 } from "@/lib/api-types"
 import {
   adaptiveModeLabel,
-  adaptiveModeTone,
+  adaptiveModeUiTone,
   formatOptionalNumber,
   groupAccounts,
   isBlockedAccount,
@@ -588,24 +588,29 @@ export default function SchedulerPage() {
         status={
           <>
             {!snapshot.data?.source?.connected ? (
-              <Badge
-                variant="outline"
-                className="border-danger/30 text-danger"
+              <UiBadge
+                variant="dot"
+                tone="danger"
                 title={`高级调度：${strategy?.advanced_enabled ? "已开启" : "未开启"} · sticky：${strategy?.sticky_weighted_enabled ? "开" : "关"} · TopK ${formatOptionalNumber(strategy?.lb_top_k)}`}
               >
                 数据源未连接
-              </Badge>
+              </UiBadge>
             ) : null}
-            <Badge
-              variant="outline"
-              className={rgActive ? "border-success/30 text-success" : "border-warning/35 text-warning"}
+            <UiBadge
+              variant="compound"
+              tone={rgActive ? "success" : "warning"}
+              prefix="倍率守卫"
               title={rateGuard.data?.write_disabled_reason || (rgActive ? "倒挂账号将按规则自动移出对应分组" : "当前仅观测，不自动移出")}
             >
-              倍率守卫 {rateGuard.data ? (rgActive ? "生效中" : "仅观测") : "读取中"}
-            </Badge>
-            <Badge variant="outline" className={adaptive.data?.config?.mode ? adaptiveModeTone(adaptive.data.config.mode) : "text-muted-foreground"}>
-              故障避险 {adaptive.data?.config?.mode ? adaptiveModeLabel(adaptive.data.config.mode) : "读取中"}
-            </Badge>
+              {rateGuard.data ? (rgActive ? "生效中" : "仅观测") : "读取中"}
+            </UiBadge>
+            <UiBadge
+              variant="compound"
+              tone={adaptiveModeUiTone(adaptive.data?.config?.mode)}
+              prefix="故障避险"
+            >
+              {adaptive.data?.config?.mode ? adaptiveModeLabel(adaptive.data.config.mode) : "读取中"}
+            </UiBadge>
           </>
         }
         actions={

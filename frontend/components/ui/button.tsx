@@ -5,20 +5,20 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  "ops-button-motion inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium tracking-[-0.005em] transition-[color,background-color,border-color,box-shadow,opacity,transform] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-[var(--ops-state-focus)] focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+  "ops-button-motion inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium tracking-[-0.005em] transition-[color,background-color,border-color,box-shadow,opacity,transform] disabled:pointer-events-none disabled:cursor-not-allowed disabled:shadow-none [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-[var(--ops-state-focus)] focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/92',
+        default: 'bg-primary text-primary-foreground hover:bg-primary/92 disabled:bg-primary/45 disabled:text-primary-foreground/75',
         destructive:
-          'bg-destructive text-white hover:bg-destructive/92 focus-visible:ring-destructive/25 dark:focus-visible:ring-destructive/40 dark:bg-destructive/85',
+          'bg-destructive text-white hover:bg-destructive/92 focus-visible:ring-destructive/25 dark:focus-visible:ring-destructive/40 dark:bg-destructive/85 disabled:bg-destructive/45 disabled:text-white/75',
         outline:
-          'border border-[color-mix(in_srgb,var(--ops-text-default)_20%,transparent)] bg-[var(--ops-surface-raised)] font-semibold text-[var(--ops-text-strong)] shadow-[var(--ops-shadow-control)] hover:border-[color-mix(in_srgb,var(--ops-text-default)_32%,transparent)] hover:bg-[color-mix(in_srgb,var(--ops-surface-raised)_86%,var(--ui-accent)_14%)] dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:border-white/[0.15] dark:hover:bg-white/[0.09]',
+          'border border-[color-mix(in_srgb,var(--ops-text-default)_20%,transparent)] bg-[var(--ops-surface-raised)] font-semibold text-[var(--ops-text-strong)] shadow-[var(--ops-shadow-control)] hover:border-[color-mix(in_srgb,var(--ops-text-default)_32%,transparent)] hover:bg-[color-mix(in_srgb,var(--ops-surface-raised)_86%,var(--ui-accent)_14%)] disabled:border-border/60 disabled:bg-muted/45 disabled:text-muted-foreground/75 dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:border-white/[0.15] dark:hover:bg-white/[0.09]',
         secondary:
-          'border border-[color-mix(in_srgb,var(--ops-text-default)_16%,transparent)] bg-[var(--ops-surface-raised)] font-semibold text-[var(--ops-text-strong)] shadow-[var(--ops-shadow-control)] hover:bg-[color-mix(in_srgb,var(--ops-surface-raised)_86%,var(--ui-accent)_14%)] dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14] dark:hover:bg-white/[0.09]',
+          'border border-[color-mix(in_srgb,var(--ops-text-default)_16%,transparent)] bg-[var(--ops-surface-raised)] font-semibold text-[var(--ops-text-strong)] shadow-[var(--ops-shadow-control)] hover:bg-[color-mix(in_srgb,var(--ops-surface-raised)_86%,var(--ui-accent)_14%)] disabled:border-border/60 disabled:bg-muted/45 disabled:text-muted-foreground/75 dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14] dark:hover:bg-white/[0.09]',
         ghost:
-          'hover:bg-[var(--ops-state-hover)] hover:text-foreground dark:hover:bg-[var(--ops-state-hover)]',
-        link: 'text-primary underline-offset-4 hover:underline',
+          'hover:bg-[var(--ops-state-hover)] hover:text-foreground disabled:text-muted-foreground/65 dark:hover:bg-[var(--ops-state-hover)]',
+        link: 'text-primary underline-offset-4 hover:underline disabled:text-muted-foreground/65',
       },
       size: {
         default: 'h-9 px-4 py-2 has-[>svg]:px-3',

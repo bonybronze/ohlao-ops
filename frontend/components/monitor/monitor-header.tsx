@@ -22,7 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -615,9 +615,9 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
             <div className="grid gap-2">
               <div className="flex items-center justify-between gap-3">
                 <Label htmlFor="main-instance-admin-key">Sub2API Admin API Key（写通道 · 推送 Key / 分组管理）</Label>
-                <Badge variant="outline" className={mainInstanceConfig.data?.admin_api_key_configured ? "border-success/30 text-success" : "text-muted-foreground"}>
+                <UiBadge variant="dot" tone={mainInstanceConfig.data?.admin_api_key_configured ? "success" : "neutral"}>
                   {mainInstanceConfig.data?.admin_api_key_configured ? "已配置" : "未配置"}
-                </Badge>
+                </UiBadge>
               </div>
               <Input
                 id="main-instance-admin-key"
@@ -648,14 +648,14 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
             <div className="grid gap-2">
               <div className="flex items-center justify-between gap-3">
                 <Label htmlFor="main-instance-dsn">PostgreSQL 只读连接串（读通道 · 实时监控 / 日结账务）</Label>
-                <Badge
-                  variant="outline"
-                  className={
+                <UiBadge
+                  variant="dot"
+                  tone={
                     mainInstanceConfig.data?.database_dsn_configured
-                      ? "border-success/30 text-success"
+                      ? "success"
                       : mainInstanceConfig.data?.database_dsn_from_env
-                        ? "border-brand/30 text-brand"
-                        : "text-muted-foreground"
+                        ? "accent"
+                        : "neutral"
                   }
                 >
                   {mainInstanceConfig.data?.database_dsn_configured
@@ -663,7 +663,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                     : mainInstanceConfig.data?.database_dsn_from_env
                       ? "使用环境变量"
                       : "未配置"}
-                </Badge>
+                </UiBadge>
               </div>
               <Input
                 id="main-instance-dsn"
@@ -763,28 +763,22 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                         : mainInstanceTestResult.api_error || "鉴权失败"}
                     </p>
                     {mainInstanceTestResult.capabilities ? (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5 ops-text-2xs">
-                        <Badge variant="outline" className="h-5 px-1.5 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5 ops-text-2xs">
+                        <UiBadge variant="quiet">
                           {mainInstanceTestResult.capabilities.scoped_key ? "受限 Scope Key" : "全局 Admin Key"}
-                        </Badge>
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            "h-5 px-1.5 text-[11px]",
-                            mainInstanceTestResult.capabilities.accounts_read ? "border-success/35 text-success" : "text-muted-foreground",
-                          )}
+                        </UiBadge>
+                        <UiBadge
+                          variant="dot"
+                          tone={mainInstanceTestResult.capabilities.accounts_read ? "success" : "neutral"}
                         >
                           账号读写 {mainInstanceTestResult.capabilities.accounts_read ? "✓" : "—"}
-                        </Badge>
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            "h-5 px-1.5 text-[11px]",
-                            mainInstanceTestResult.capabilities.account_health_read ? "border-success/35 text-success" : "border-warning/35 text-warning",
-                          )}
+                        </UiBadge>
+                        <UiBadge
+                          variant="dot"
+                          tone={mainInstanceTestResult.capabilities.account_health_read ? "success" : "warning"}
                         >
                           健康分/防封体检 {mainInstanceTestResult.capabilities.account_health_read ? "✓" : "受限/未开启"}
-                        </Badge>
+                        </UiBadge>
                         {mainInstanceTestResult.capabilities.summary ? (
                           <p className="w-full ops-text-2xs text-muted-foreground">{mainInstanceTestResult.capabilities.summary}</p>
                         ) : null}

@@ -1,7 +1,7 @@
 "use client"
 
 import { Activity, ChevronRight, Layers3, LayoutGrid, List, ListChecks, Lock, Search, Unlock, UserPlus } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { PlatformBadge } from "@/components/ui/platform-badge"
@@ -270,15 +270,14 @@ export function SchedulerGroupSectionsPanel({
                           <PlatformBadge platform={section.group.platform} compact />
                         ) : null}
                       </div>
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "shrink-0 px-1.5 py-0 text-xs tabular-nums",
-                          section.errors > 0 ? "border-danger/30 text-danger" : "border-success/30 text-success",
-                        )}
+                      <UiBadge
+                        variant="compound"
+                        tone={section.errors > 0 ? "danger" : "success"}
+                        mono
+                        prefix="请求"
                       >
-                        请求 {section.requests}
-                      </Badge>
+                        {section.requests}
+                      </UiBadge>
                     </div>
 
                     <div className="grid grid-cols-4 gap-1.5 rounded-md border border-border/70 bg-background/55 px-2 py-1.5 text-center">
@@ -394,51 +393,44 @@ export function SchedulerGroupSectionsPanel({
                           <PlatformBadge platform={section.group.platform} compact />
                         ) : null}
                         {econ ? (
-                          <Badge variant="outline" className="px-1.5 py-0 font-mono text-xs tabular-nums text-foreground">
+                          <UiBadge variant="quiet" mono>
                             卖价 {Number(econ.sell_rate.toFixed(4))}× · 成本 {Number(econ.min_cost.toFixed(3))}~{Number(econ.max_cost.toFixed(3))}×
-                          </Badge>
+                          </UiBadge>
                         ) : null}
                         {invertedCount > 0 ? (
-                          <Badge variant="outline" className="border-danger/40 bg-danger/10 px-1.5 py-0 text-xs text-danger">
-                            倒挂 {invertedCount}
-                          </Badge>
+                          <UiBadge variant="compound" tone="danger" mono prefix="倒挂">
+                            {invertedCount}
+                          </UiBadge>
                         ) : null}
                         {econ ? (
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              "px-1.5 py-0 font-mono text-xs tabular-nums",
-                              econ.single_provider_risk
-                                ? "border-warning/40 bg-warning/10 text-warning"
-                                : "border-success/30 text-success",
-                            )}
+                          <UiBadge
+                            variant="dot"
+                            mono
+                            tone={econ.single_provider_risk ? "warning" : "success"}
                           >
                             {econ.single_provider_risk ? `单点 ${econ.unique_providers}/${econ.min_unique_providers}家` : `${econ.unique_providers}家上游`}
-                          </Badge>
+                          </UiBadge>
                         ) : null}
                         {groupMode === "group" && section.group?.available_balance_usd != null ? (
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              "px-1.5 py-0 font-mono text-xs tabular-nums",
-                              (section.group.low_balance_channel_count ?? 0) > 0
-                                ? "border-warning/35 bg-warning/10 text-warning"
-                                : "border-success/30 bg-success/10 text-success",
-                            )}
+                          <UiBadge
+                            variant="compound"
+                            mono
+                            tone={(section.group.low_balance_channel_count ?? 0) > 0 ? "warning" : "success"}
+                            prefix="可用总额"
                           >
-                            可用总额 {money(section.group.available_balance_usd)} · {section.group.balance_channel_count ?? 0} 渠道
-                          </Badge>
+                            {money(section.group.available_balance_usd)} · {section.group.balance_channel_count ?? 0} 渠道
+                          </UiBadge>
                         ) : null}
                         {groupMode === "group" && section.group?.avg_quota_remaining_pct != null ? (
-                          <Badge variant="outline" className="border-brand/30 bg-brand/10 px-1.5 py-0 font-mono text-xs text-brand tabular-nums">
-                            OAuth 余量 {section.group.avg_quota_remaining_pct.toFixed(0)}%
-                          </Badge>
+                          <UiBadge variant="compound" mono tone="accent" prefix="OAuth 余量">
+                            {section.group.avg_quota_remaining_pct.toFixed(0)}%
+                          </UiBadge>
                         ) : null}
                         {groupMode === "group" && section.group?.priority_min != null && section.group?.priority_max != null ? (
-                          <span className="rounded bg-muted px-1.5 py-px font-mono text-xs text-muted-foreground tabular-nums">
+                          <UiBadge variant="quiet" mono>
                             P{section.group.priority_min}–P{section.group.priority_max}
                             {section.group.scheduling_mode === "weighted_lb" ? " · 加权LB" : ""}
-                          </span>
+                          </UiBadge>
                         ) : null}
                       </div>
                       <p className="text-xs text-muted-foreground">
@@ -464,9 +456,14 @@ export function SchedulerGroupSectionsPanel({
                         {econ.priority_order_locked ? "顺位已锁" : "锁定顺位"}
                       </Button>
                     ) : null}
-                    <Badge variant="outline" className={section.errors > 0 ? "border-danger/30 text-danger" : "border-success/30 text-success"}>
-                      请求 {section.requests}
-                    </Badge>
+                    <UiBadge
+                      variant="compound"
+                      tone={section.errors > 0 ? "danger" : "success"}
+                      mono
+                      prefix="请求"
+                    >
+                      {section.requests}
+                    </UiBadge>
                     {groupMode === "group" && section.group ? (
                       <>
                         {onManageGroupAccounts ? (

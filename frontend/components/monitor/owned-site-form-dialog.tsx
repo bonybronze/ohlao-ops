@@ -563,7 +563,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                         : "border-border/80 bg-muted/40 text-muted-foreground"
                     }`}
                   >
-                    {cap.active ? <CheckCircle2 className="size-3" /> : <XCircle className="size-3 opacity-60" />}
+                    {cap.active ? <CheckCircle2 className="size-3" /> : <XCircle className="size-3 text-muted-foreground/75" />}
                     {cap.label}
                   </span>
                 ))}

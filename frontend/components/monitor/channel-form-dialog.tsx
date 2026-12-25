@@ -924,11 +924,11 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                   }
                   onClick={() => setForm({ ...form, credential_mode: "password" })}
                   className={cn(
-                    "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-3 py-1.5 text-xs font-medium transition-all",
+                    "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-3 py-1.5 text-xs font-medium transition-[border-color,background-color,color,box-shadow]",
                     !isTokenMode
                       ? "border-border/75 bg-card font-semibold text-foreground ops-shadow-control dark:border-white/10 dark:bg-popover"
                       : "border-transparent text-muted-foreground hover:text-foreground",
-                    isTokenOnlyType && "cursor-not-allowed text-muted-foreground/75 opacity-60 hover:text-muted-foreground/75",
+                    isTokenOnlyType && "cursor-not-allowed bg-muted/35 text-muted-foreground/75 hover:text-muted-foreground/75",
                   )}
                 >
                   账号密码
@@ -938,7 +938,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                   disabled={submitting}
                   onClick={() => setForm({ ...form, credential_mode: "token" })}
                   className={cn(
-                    "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-3 py-1.5 text-xs font-medium transition-all",
+                    "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-3 py-1.5 text-xs font-medium transition-[border-color,background-color,color,box-shadow]",
                     isTokenMode
                       ? "border-border/75 bg-card font-semibold text-foreground ops-shadow-control dark:border-white/10 dark:bg-popover"
                       : "border-transparent text-muted-foreground hover:text-foreground",
@@ -1011,7 +1011,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                           disabled={submitting}
                           onClick={() => setForm({ ...form, newapi_token_kind: "api_key" })}
                           className={cn(
-                            "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2 py-1.5 text-xs font-medium transition-all",
+                            "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2 py-1.5 text-xs font-medium transition-[border-color,background-color,color,box-shadow]",
                             form.newapi_token_kind === "api_key"
                               ? "border-border/75 bg-card font-semibold text-foreground ops-shadow-control dark:border-white/10 dark:bg-popover"
                               : "border-transparent text-muted-foreground hover:text-foreground",
@@ -1024,7 +1024,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                           disabled={submitting}
                           onClick={() => setForm({ ...form, newapi_token_kind: "access_token" })}
                           className={cn(
-                            "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2 py-1.5 text-xs font-medium transition-all",
+                            "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2 py-1.5 text-xs font-medium transition-[border-color,background-color,color,box-shadow]",
                             form.newapi_token_kind === "access_token"
                               ? "border-border/75 bg-card font-semibold text-foreground ops-shadow-control dark:border-white/10 dark:bg-popover"
                               : "border-transparent text-muted-foreground hover:text-foreground",
@@ -1037,7 +1037,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                           disabled={submitting}
                           onClick={() => setForm({ ...form, newapi_token_kind: "cookie" })}
                           className={cn(
-                            "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2 py-1.5 text-xs font-medium transition-all",
+                            "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2 py-1.5 text-xs font-medium transition-[border-color,background-color,color,box-shadow]",
                             form.newapi_token_kind === "cookie"
                               ? "border-border/75 bg-card font-semibold text-foreground ops-shadow-control dark:border-white/10 dark:bg-popover"
                               : "border-transparent text-muted-foreground hover:text-foreground",
@@ -1056,7 +1056,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                           disabled={submitting}
                           onClick={() => setForm({ ...form, sub2api_token_kind: "api_key" })}
                           className={cn(
-                            "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2.5 py-1.5 text-xs font-medium transition-all",
+                            "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2.5 py-1.5 text-xs font-medium transition-[border-color,background-color,color,box-shadow]",
                             form.sub2api_token_kind === "api_key"
                               ? "border-border/75 bg-card font-semibold text-foreground ops-shadow-control dark:border-white/10 dark:bg-popover"
                               : "border-transparent text-muted-foreground hover:text-foreground",
@@ -1069,7 +1069,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                           disabled={submitting}
                           onClick={() => setForm({ ...form, sub2api_token_kind: "access_token" })}
                           className={cn(
-                            "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2.5 py-1.5 text-xs font-medium transition-all",
+                            "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2.5 py-1.5 text-xs font-medium transition-[border-color,background-color,color,box-shadow]",
                             form.sub2api_token_kind === "access_token"
                               ? "border-border/75 bg-card font-semibold text-foreground ops-shadow-control dark:border-white/10 dark:bg-popover"
                               : "border-transparent text-muted-foreground hover:text-foreground",

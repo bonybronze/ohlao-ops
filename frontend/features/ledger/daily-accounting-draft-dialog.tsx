@@ -299,7 +299,7 @@ export function DailyAccountingDraftDialog({
                     onChange={(event) => onDraftChange({ ...draft, note: event.target.value })}
                     disabled={inputDisabled}
                     placeholder="记录人工补正或核对依据"
-                    className="min-h-16 resize-y ops-radius border border-input bg-background px-2 py-2 text-sm disabled:opacity-70"
+                    className="min-h-16 resize-y ops-radius border border-input bg-background px-2 py-2 text-sm disabled:bg-muted/50 disabled:text-muted-foreground"
                   />
                 </label>
 
@@ -354,7 +354,7 @@ function AmountField({
         onWheel={(event) => event.currentTarget.blur()}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
-        className="h-9 ops-radius border border-input bg-background px-2 font-mono text-sm text-foreground disabled:opacity-70"
+        className="h-9 ops-radius border border-input bg-background px-2 font-mono text-sm text-foreground disabled:bg-muted/50 disabled:text-muted-foreground"
       />
     </label>
   )

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { AlertTriangle, ArrowUpRight, CheckCircle2, CircleAlert, History, ListChecks, RefreshCw, WalletCards } from "lucide-react"
 import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -52,11 +52,14 @@ function rangeDates(key: RangeKey, customStart: string, customEnd: string) {
   }
 }
 
-function kindMeta(item: OHLaoRechargeLedgerItem) {
+function kindMeta(item: OHLaoRechargeLedgerItem): {
+  label: string
+  tone: "success" | "warning" | "accent"
+} {
   switch (item.kind) {
-    case "recharge": return { label: "新增充值", className: "border-success/30 bg-success/5 text-success" }
-    case "correction": return { label: "累计修正", className: "border-warning/30 bg-warning/5 text-warning" }
-    default: return { label: "累计基线", className: "border-brand/30 bg-brand/5 text-brand" }
+    case "recharge": return { label: "新增充值", tone: "success" }
+    case "correction": return { label: "累计修正", tone: "warning" }
+    default: return { label: "累计基线", tone: "accent" }
   }
 }
 
@@ -379,9 +382,9 @@ export function RechargeLedgerView({
           </>
         )}
         status={(
-          <Badge variant="outline" className="w-fit shrink-0 border-success/30 text-success">
+          <UiBadge variant="dot" tone="success">
             自动同步已启用
-          </Badge>
+          </UiBadge>
         )}
         actions={(
           view === "summary" ? (
@@ -535,9 +538,15 @@ export function RechargeLedgerView({
                 <CardTitle className="text-sm font-semibold">渠道期间资金核对</CardTitle>
                 <p className="mt-1 text-xs text-muted-foreground">区间充值−消耗；默认仅活跃渠道。</p>
               </div>
-              <Badge variant="outline" className={attentionRows.length > 0 ? "shrink-0 border-warning/30 text-warning" : "shrink-0 border-success/30 text-success"}>
-                {attentionRows.length > 0 ? `待处理 ${attentionRows.length}` : "全部正常"}
-              </Badge>
+              {attentionRows.length > 0 ? (
+                <UiBadge variant="compound" tone="warning" mono prefix="待处理">
+                  {attentionRows.length}
+                </UiBadge>
+              ) : (
+                <UiBadge variant="dot" tone="success">
+                  全部正常
+                </UiBadge>
+              )}
             </CardHeader>
             <CardContent className="px-0 pb-0">
               <div className="overflow-x-auto">
@@ -608,10 +617,10 @@ export function RechargeLedgerView({
                               ) : (
                                 <span className="truncate">{item.channel_name || `渠道 #${item.channel_id}`}</span>
                               )}
-                              {item.archived ? <Badge variant="outline" className="text-xs text-muted-foreground">已归档</Badge> : null}
-                              <Badge variant="outline" className={cn("text-xs", negative ? "border-danger/35 text-danger" : attention ? "border-warning/35 text-warning" : "border-success/30 text-success")}>
-                                {negative ? <><AlertTriangle className="size-3" />余额倒挂</> : pending ? <><AlertTriangle className="size-3" />待同步</> : pendingConsumption ? <><AlertTriangle className="size-3" />消耗待核对</> : <><CheckCircle2 className="size-3" />正常</>}
-                              </Badge>
+                              {item.archived ? <UiBadge variant="quiet">已归档</UiBadge> : null}
+                              <UiBadge variant="dot" tone={negative ? "danger" : attention ? "warning" : "success"}>
+                                {negative ? "余额倒挂" : pending ? "待同步" : pendingConsumption ? "消耗待核对" : "正常"}
+                              </UiBadge>
                             </div>
                             <p className="mt-1 text-xs text-muted-foreground tabular-nums">累计充值 {money(item.total_amount, { precise: true })} · {item.completed_orders ?? 0} 笔上游订单</p>
                           </TableCell>
@@ -676,10 +685,10 @@ export function RechargeLedgerView({
               <p className="mt-1 text-xs text-muted-foreground">只显示当前范围内发生变化的充值记录；首次采集的累计基线不占用列表。</p>
             </div>
             <div className="flex items-center gap-2">
-              <Badge variant="outline" className="shrink-0 font-mono text-xs text-success">
-                合计 {filteredEventDeltaTotal >= 0 ? "+" : ""}{money(filteredEventDeltaTotal, { precise: true })}
-              </Badge>
-              <Badge variant="outline" className="shrink-0 text-muted-foreground">{filteredEventItems.length} 条</Badge>
+              <UiBadge variant="compound" tone="success" mono prefix="合计">
+                {filteredEventDeltaTotal >= 0 ? "+" : ""}{money(filteredEventDeltaTotal, { precise: true })}
+              </UiBadge>
+              <UiBadge variant="quiet" mono>{filteredEventItems.length} 条</UiBadge>
             </div>
           </CardHeader>
           <CardContent className="px-0 pb-0">
@@ -713,7 +722,7 @@ export function RechargeLedgerView({
                       <TableRow key={item.id}>
                         <TableCell className="truncate pl-4 text-xs text-muted-foreground tabular-nums" title={sampledText}>{sampledText}</TableCell>
                         <TableCell className="truncate text-sm font-medium text-foreground" title={item.channel_name || `渠道 #${item.channel_id}`}>{item.channel_name || `渠道 #${item.channel_id}`}</TableCell>
-                        <TableCell><Badge variant="outline" className={cn("text-xs", meta.className)}>{meta.label}</Badge></TableCell>
+                        <TableCell><UiBadge variant="dot" tone={meta.tone}>{meta.label}</UiBadge></TableCell>
                         <TableCell className={cn("text-right font-mono text-sm font-semibold tabular-nums", item.delta_amount > 0 ? "text-success" : "text-danger")}>
                           {item.delta_amount > 0 ? "+" : ""}{money(item.delta_amount, { precise: true })}
                         </TableCell>

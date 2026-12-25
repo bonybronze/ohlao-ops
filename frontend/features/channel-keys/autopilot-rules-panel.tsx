@@ -16,7 +16,7 @@ import {
   Sparkles,
   TrendingUp,
 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useConfirm } from "@/components/ui/confirm-dialog"
@@ -47,7 +47,7 @@ import type {
   OHLaoAutoPricingOverview,
   OHLaoAutopilotPolicy,
 } from "@/lib/api-types"
-import { adaptiveModeLabel, adaptiveModeTone } from "@/features/scheduler/shared"
+import { adaptiveModeLabel, adaptiveModeUiTone } from "@/features/scheduler/shared"
 
 const AdaptiveDispatchPanel = lazy(() =>
   import("@/features/scheduler/adaptive-dispatch-panel").then((m) => ({
@@ -515,17 +515,12 @@ export function AutopilotRulesPanel({
                   <ShieldCheck className="size-4 text-brand" />
                   <span className="text-xs font-semibold text-foreground">① 倒挂止损与自动调价</span>
                 </div>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    "px-1.5 py-0 text-xs",
-                    rgEnabled && !writeDisabled
-                      ? "border-success/35 text-success"
-                      : "text-muted-foreground",
-                  )}
+                <UiBadge
+                  variant="dot"
+                  tone={rgEnabled && !writeDisabled ? "success" : "neutral"}
                 >
                   {rgEnabled && !writeDisabled ? "移出生效中" : "移出已关闭"}
-                </Badge>
+                </UiBadge>
               </div>
               <p className="text-xs text-muted-foreground">
                 倒挂移出亏损号；缺号加价保供。
@@ -639,9 +634,9 @@ export function AutopilotRulesPanel({
                   <Activity className="size-4 text-brand" />
                   <span className="text-xs font-semibold text-foreground">② 故障避险（健康调度）</span>
                 </div>
-                <Badge variant="outline" className={cn("px-1.5 py-0 text-xs", adaptiveModeTone(adaptiveMode))}>
+                <UiBadge variant="dot" tone={adaptiveModeUiTone(adaptiveMode)}>
                   {adaptiveModeLabel(adaptiveMode)}
-                </Badge>
+                </UiBadge>
               </div>
               <p className="text-xs text-muted-foreground">
                 报错/慢首字自动降权临停，恢复回池。
@@ -709,9 +704,9 @@ export function AutopilotRulesPanel({
                   <Coins className="size-4 text-brand" />
                   <span className="text-xs font-semibold text-foreground">③ 成本提权与样本监测</span>
                 </div>
-                <Badge variant="outline" className="px-1.5 py-0 text-xs text-muted-foreground">
+                <UiBadge variant="dot" tone={policyDraft.auto_rebalance_priority ? "success" : "neutral"}>
                   {policyDraft.auto_rebalance_priority ? "自动重排已开" : "仅进待办箱"}
-                </Badge>
+                </UiBadge>
               </div>
               <p className="text-xs text-muted-foreground">
                 便宜号优先（尊重人工锁），监控毛利。
@@ -768,9 +763,9 @@ export function AutopilotRulesPanel({
                   <Sparkles className="size-4 text-brand" />
                   <span className="text-xs font-semibold text-foreground">④ 容灾补位与按需 AI 诊断</span>
                 </div>
-                <Badge variant="outline" className="px-1.5 py-0 text-xs tabular-nums text-muted-foreground">
+                <UiBadge variant="quiet" mono>
                   厂商≥{policyDraft.min_unique_providers} · 10m熔断≤{policyDraft.blast_radius_max_per_10m}
-                </Badge>
+                </UiBadge>
               </div>
               <p className="text-xs text-muted-foreground">
                 防单点断流；限制自动写入频次。

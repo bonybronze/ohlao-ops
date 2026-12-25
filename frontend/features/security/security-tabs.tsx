@@ -279,7 +279,7 @@ export function SecurityDetailTabs({
                         aria-label={`移除白名单 ${tip}`}
                         disabled={updatingTrustedIP === tip}
                         onClick={() => onRemoveTrustedIP(tip)}
-                        className="rounded p-0.5 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-danger disabled:opacity-50"
+                        className="rounded p-0.5 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-danger disabled:text-muted-foreground/60"
                       >
                         <X className="size-3" />
                       </button>
@@ -405,7 +405,7 @@ export function SecurityDetailTabs({
       <TabsContent value="finance" className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <Card className="ops-surface ops-panel-radius border shadow-none">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold">资金与额度异动（调账 / 兑换 / 高耗 / 渠道耗尽）</CardTitle>
+            <CardTitle className="text-sm font-semibold">资金与额度异动（调账 / 兑换 / 高耗）</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {(data?.fund_anomalies ?? []).length === 0 ? (

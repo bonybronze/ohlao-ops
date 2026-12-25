@@ -817,7 +817,7 @@ export function ChannelKeysTableCard({
                                   item.suggested_newapi_channel &&
                                   onQuickClaimNewAPI?.(item, item.suggested_newapi_channel.id)
                                 }
-                                className="inline-flex items-center gap-1 ops-badge-radius border border-brand/35 bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand transition-colors hover:bg-brand/15 disabled:opacity-60"
+                                className="inline-flex items-center gap-1 ops-badge-radius border border-brand/35 bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand transition-colors hover:bg-brand/15 disabled:border-border/60 disabled:bg-muted/40 disabled:text-muted-foreground"
                               >
                                 {claimingNewAPIKeyID === item.id ? (
                                   <Loader2 className="size-2.5 animate-spin" />

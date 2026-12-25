@@ -837,7 +837,7 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
               <span className={cn("size-1.5 shrink-0 rounded-full", toneDotClass(card.tone))} />
               {card.statusLabel}
             </span>
-            <ChevronRight className="size-3.5 text-muted-foreground opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
+            <ChevronRight className="size-3.5 text-muted-foreground/70 transition-[transform,color] group-hover:translate-x-0.5 group-hover:text-foreground" />
           </div>
         </div>
 

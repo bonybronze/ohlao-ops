@@ -737,14 +737,14 @@ export default function AnalysisPage() {
               })()}
               <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 font-mono ops-text-2xs text-muted-foreground tabular-nums">
                 <span className="whitespace-nowrap">在线支付 {money(onlineRevenue)}（{onlineOrders} 笔）</span>
-                <span className={cn("whitespace-nowrap", cashflowInclusions.includeCDK ? "text-foreground" : "opacity-55")}>
+                <span className={cn("whitespace-nowrap", cashflowInclusions.includeCDK ? "text-foreground" : "text-muted-foreground/75")}>
                   CDK 兑换 {money(cdkRevenue)}（{cdkOrders} 笔）{cashflowInclusions.includeCDK ? "" : "未计入"}
                 </span>
-                <span className={cn("whitespace-nowrap", cashflowInclusions.includeAdminManual ? "text-foreground" : "opacity-55")}>
+                <span className={cn("whitespace-nowrap", cashflowInclusions.includeAdminManual ? "text-foreground" : "text-muted-foreground/75")}>
                   管理员手动 {money(adminManualRevenue)}（{adminManualOrders} 笔）{cashflowInclusions.includeAdminManual ? "" : "未计入"}
                 </span>
                 <span
-                  className={cn("whitespace-nowrap", cashflowInclusions.includeBonus ? "text-foreground" : "opacity-70")}
+                  className={cn("whitespace-nowrap", cashflowInclusions.includeBonus ? "text-foreground" : "text-muted-foreground/75")}
                   title={`含返现转入 ${money(cashIn?.affiliate_transfer_amount ?? 0)}、满赠 ${money(cashIn?.order_bonus_amount ?? 0)}、优惠码 ${money(cashIn?.promo_bonus_amount ?? 0)}`}
                 >
                   赠金 {money(bonusCreditTotal)}（{bonusCreditRecords} 笔）{cashflowInclusions.includeBonus ? "已计入" : "仅展示"}

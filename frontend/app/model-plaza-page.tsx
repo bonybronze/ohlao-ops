@@ -22,7 +22,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DataPagination } from "@/components/ui/data-pagination"
@@ -730,9 +730,9 @@ export function ModelPlazaPage() {
             <p className="text-muted-foreground">以下上游未暴露模型广场接口，巡检时自动跳过且不计入失败：</p>
             <div className="flex flex-wrap gap-1">
               {autoSync.notEnabledChannels.map((name) => (
-                <Badge key={name} variant="secondary" className="ops-radius text-[0.7rem] font-normal">
+                <UiBadge key={name} variant="quiet">
                   {name}
-                </Badge>
+                </UiBadge>
               ))}
             </div>
           </PopoverContent>
@@ -1254,12 +1254,9 @@ export function ModelPlazaPage() {
                       <SlidersHorizontal className="size-3.5" />
                       更多筛选
                       {secondaryFilterCount > 0 ? (
-                        <Badge
-                          variant="default"
-                          className="h-4 min-w-4 ops-badge-radius px-1 ops-text-2xs leading-none"
-                        >
+                        <UiBadge tone="accent" mono>
                           {secondaryFilterCount}
-                        </Badge>
+                        </UiBadge>
                       ) : null}
                     </Button>
                   </PopoverTrigger>
@@ -1431,7 +1428,7 @@ export function ModelPlazaPage() {
                 }
               />
             ) : (
-              <div className={cn("transition-opacity duration-[var(--ops-dur-fast)]", isRevalidating && "pointer-events-none opacity-60")}>
+              <div className={cn("transition-[opacity,filter] duration-[var(--ops-dur-fast)]", isRevalidating && "pointer-events-none opacity-80")}>
                 <AggregatedModelsTable
                   items={aggRows}
                   expandedKeys={expandedKeys}
@@ -1471,7 +1468,7 @@ export function ModelPlazaPage() {
                 }
               />
             ) : (
-              <div className={cn("transition-opacity duration-[var(--ops-dur-fast)]", isRevalidating && "pointer-events-none opacity-60")}>
+              <div className={cn("transition-[opacity,filter] duration-[var(--ops-dur-fast)]", isRevalidating && "pointer-events-none opacity-80")}>
                 <DetailOffersTable
                   items={detailRows}
                   onOpenCalculator={openCalculator}
@@ -1516,7 +1513,7 @@ export function ModelPlazaPage() {
               }
             />
           ) : (
-            <div className={cn("transition-opacity duration-[var(--ops-dur-fast)]", isRevalidating && "pointer-events-none opacity-60")}>
+            <div className={cn("transition-[opacity,filter] duration-[var(--ops-dur-fast)]", isRevalidating && "pointer-events-none opacity-80")}>
               <RecentChangesTable items={changeRows} onInspectModel={inspectModelFromChange} />
               <DataPagination
                 page={page}

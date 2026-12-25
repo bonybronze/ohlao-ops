@@ -455,7 +455,7 @@ export function ChannelGroupSyncDialog({
                         title="点击移除该已保存分组名"
                       >
                         <span>{name}</span>
-                        <span className="text-[11px] opacity-70">×</span>
+                        <span className="text-[11px] text-brand/75">×</span>
                       </button>
                     ))}
                   </div>

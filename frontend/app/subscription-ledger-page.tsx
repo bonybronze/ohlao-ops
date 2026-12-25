@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { PackageCheck } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DateRangePickerPopover } from "@/components/ui/date-picker"
@@ -191,13 +191,13 @@ export default function SubscriptionLedgerPage() {
                   ? "按日套餐汇总"
                   : "在线成功付款明细"}
             </CardTitle>
-            <Badge variant="outline" className="font-mono ops-text-2xs tabular-nums">
+            <UiBadge variant="quiet" mono>
               {tableView === "active"
                 ? `${activeSubscriptionCount} 个生效`
                 : tableView === "days"
                   ? `${ledger.data?.days?.length ?? 0} 天`
                   : `${orderCount} 笔`}
-            </Badge>
+            </UiBadge>
           </div>
           <Segmented
             ariaLabel="套餐账本明细视图"
@@ -273,7 +273,7 @@ export default function SubscriptionLedgerPage() {
                     <TableCell className="truncate pl-4 text-sm font-medium text-foreground" title={sub.user_email || `用户 #${sub.id}`}>
                       {sub.user_email || `用户 #${sub.id}`}
                     </TableCell>
-                    <TableCell><Badge variant="outline" className="text-xs">{sub.group_name || "默认组"}</Badge></TableCell>
+                    <TableCell><UiBadge variant="quiet">{sub.group_name || "默认组"}</UiBadge></TableCell>
                     <TableCell className="text-right font-mono text-sm tabular-nums">{money(sub.daily_usage_usd, { precise: true })}</TableCell>
                     <TableCell className="text-right font-mono text-sm tabular-nums">{money(sub.weekly_usage_usd, { precise: true })}</TableCell>
                     <TableCell className="text-right font-mono text-sm tabular-nums">

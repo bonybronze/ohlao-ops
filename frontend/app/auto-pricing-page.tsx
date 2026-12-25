@@ -11,7 +11,7 @@ import {
   SlidersHorizontal,
   TrendingUp,
 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useConfirm } from "@/components/ui/confirm-dialog"
@@ -70,22 +70,25 @@ function fmtRatio(v?: number | null) {
   return Number(v.toFixed(4)).toString()
 }
 
-function statusBadgeMeta(status: OHLaoAutoPricingGroupEvaluation["status"]) {
+function statusBadgeMeta(status: OHLaoAutoPricingGroupEvaluation["status"]): {
+  label: string
+  tone: "warning" | "danger" | "accent" | "neutral" | "success"
+} {
   switch (status) {
     case "recommend_raise":
-      return { label: "建议加价保供", cls: "border-warning/40 bg-warning/10 text-warning" }
+      return { label: "建议加价保供", tone: "warning" }
     case "capped_blocked":
-      return { label: "受封顶限制", cls: "border-danger/40 bg-danger/10 text-danger" }
+      return { label: "受封顶限制", tone: "danger" }
     case "no_candidate":
-      return { label: "无后备号源", cls: "border-danger/40 bg-danger/10 text-danger" }
+      return { label: "无后备号源", tone: "danger" }
     case "recommend_restore":
-      return { label: "可回落原价", cls: "border-brand/40 bg-brand/10 text-brand" }
+      return { label: "可回落原价", tone: "accent" }
     case "elevated_holding":
-      return { label: "保供溢价中", cls: "border-brand/30 bg-brand/5 text-brand" }
+      return { label: "保供溢价中", tone: "accent" }
     case "disabled":
-      return { label: "规则已停用", cls: "border-border bg-muted/40 text-muted-foreground" }
+      return { label: "规则已停用", tone: "neutral" }
     default:
-      return { label: "可用充足", cls: "border-success/40 bg-success/10 text-success" }
+      return { label: "可用充足", tone: "success" }
   }
 }
 
@@ -580,14 +583,14 @@ export function AutoPricingPage({ embedded = false }: { embedded?: boolean } = {
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="text-sm font-semibold text-foreground">{g.group_name}</span>
                             {g.platform ? (
-                              <Badge variant="outline" className="text-xs font-normal">
+                              <UiBadge variant="quiet">
                                 {g.platform}
-                              </Badge>
+                              </UiBadge>
                             ) : null}
                             {g.has_custom_rule ? (
-                              <Badge variant="outline" className="border-brand/35 bg-brand/5 text-xs text-brand">
+                              <UiBadge variant="quiet" tone="accent">
                                 独立规则
-                              </Badge>
+                              </UiBadge>
                             ) : null}
                           </div>
                           <p className="mt-1 text-xs text-muted-foreground tabular-nums">
@@ -629,14 +632,14 @@ export function AutoPricingPage({ embedded = false }: { embedded?: boolean } = {
                           ) : null}
                         </TableCell>
                         <TableCell className="whitespace-normal align-top">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge variant="outline" className={cn("text-xs", meta.cls)}>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <UiBadge variant="dot" tone={meta.tone}>
                               {meta.label}
-                            </Badge>
+                            </UiBadge>
                             {g.cooldown_active ? (
-                              <Badge variant="outline" className="text-xs text-muted-foreground tabular-nums">
+                              <UiBadge variant="quiet" mono>
                                 冷却 {g.cooldown_remaining_sec}s
-                              </Badge>
+                              </UiBadge>
                             ) : null}
                           </div>
                           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{g.reason}</p>
@@ -851,9 +854,9 @@ export function AutoPricingPage({ embedded = false }: { embedded?: boolean } = {
                         {ev.group_name}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-xs">
+                        <UiBadge variant="quiet">
                           {actionLabel(ev.action)}
-                        </Badge>
+                        </UiBadge>
                       </TableCell>
                       <TableCell className="font-mono text-sm tabular-nums">
                         ×{fmtRatio(ev.previous_rate)} → <span className="font-semibold text-foreground">×{fmtRatio(ev.new_rate)}</span>
