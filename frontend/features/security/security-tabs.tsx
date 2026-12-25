@@ -12,6 +12,7 @@ import {
   Wallet,
   X,
 } from "lucide-react"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -27,7 +28,7 @@ import type {
   SecurityOverviewResponse,
   SecurityThreatAlert,
 } from "@/lib/api-types"
-import { severityBadgeClass, severityLabel } from "@/features/security/shared"
+import { severityLabel, severityTone } from "@/features/security/shared"
 
 export function SecurityDetailTabs({
   activeTab,
@@ -153,18 +154,15 @@ export function SecurityDetailTabs({
                 <CardContent className="space-y-2.5 p-4">
                   <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
                     <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="outline" className={cn("shrink-0 whitespace-nowrap text-xs", severityBadgeClass(item.severity))}>
-                          {severityLabel(item.severity)}
-                        </Badge>
-                        <Badge variant="outline" className="shrink-0 whitespace-nowrap border-border bg-background/70 text-xs">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <UiBadge tone={severityTone(item.severity)} prefix={severityLabel(item.severity)}>
                           {item.category_label}
-                        </Badge>
+                        </UiBadge>
                         <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
                         {item.acknowledged ? (
-                          <Badge variant="outline" className="border-success/30 bg-success/10 text-xs text-success">
+                          <UiBadge variant="dot" tone="success">
                             已处理
-                          </Badge>
+                          </UiBadge>
                         ) : null}
                       </div>
                       <p className="text-xs text-muted-foreground">{item.summary}</p>
@@ -205,36 +203,30 @@ export function SecurityDetailTabs({
                         const isMuted = acc.includes("不存在") || acc.includes("已禁用") || acc.includes("已删除")
                         const isKnownClientAlert = item.fingerprint.startsWith("sub2_known_client_key_burst:")
                         return (
-                          <Badge
+                          <UiBadge
                             key={acc}
-                            variant="outline"
-                            className={cn(
-                              "font-mono text-xs",
-                              isMuted
-                                ? "border-border bg-muted/40 text-muted-foreground"
-                                : isKnownClientAlert
-                                  ? "border-success/35 bg-success/10 text-success"
-                                  : "border-danger/35 bg-danger/10 text-danger",
-                            )}
+                            variant="quiet"
+                            mono
+                            tone={isMuted ? "neutral" : isKnownClientAlert ? "success" : "danger"}
                           >
-                            {isKnownClientAlert && !isMuted ? "关联用户" : "目标"}: {acc}
-                          </Badge>
+                            {isKnownClientAlert && !isMuted ? "关联用户" : "目标"} {acc}
+                          </UiBadge>
                         )
                       })}
                       {item.sample_path ? (
-                        <Badge variant="outline" className="border-border bg-background/70 font-mono text-xs text-muted-foreground">
-                          接口: {item.sample_path}
-                        </Badge>
+                        <UiBadge variant="quiet" mono>
+                          {item.sample_path}
+                        </UiBadge>
                       ) : null}
                       {item.sample_user_agent ? (
-                        <Badge variant="outline" className="border-border bg-background/70 font-mono text-xs text-muted-foreground">
-                          客户端: {item.sample_user_agent}
-                        </Badge>
+                        <UiBadge variant="quiet" mono>
+                          {item.sample_user_agent}
+                        </UiBadge>
                       ) : null}
                       {(item.source_ips ?? []).slice(0, 4).map((sip) => (
-                        <Badge key={sip} variant="outline" className="border-border/70 bg-muted/25 font-mono text-xs text-muted-foreground">
-                          IP: {sip}
-                        </Badge>
+                        <UiBadge key={sip} variant="quiet" mono>
+                          IP {sip}
+                        </UiBadge>
                       ))}
                     </div>
                   ) : null}
@@ -257,9 +249,9 @@ export function SecurityDetailTabs({
             <div className="flex flex-wrap items-center gap-2">
               <CardTitle className="text-sm font-semibold">可疑来源 IP（点击复制 Nginx 封禁）</CardTitle>
               {(data?.policy?.trusted_ips ?? []).length > 0 ? (
-                <Badge variant="outline" className="border-success/35 bg-success/10 text-xs text-success">
+                <UiBadge variant="dot" tone="success">
                   白名单 {(data?.policy?.trusted_ips ?? []).length} 项
-                </Badge>
+                </UiBadge>
               ) : null}
             </div>
             <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={onOpenPolicyDialog}>
@@ -304,63 +296,64 @@ export function SecurityDetailTabs({
                   key={ip.client_ip}
                   className="flex flex-col justify-between gap-3 rounded-lg border border-border/70 bg-background/60 p-3 md:flex-row md:items-center"
                 >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-sm font-semibold text-foreground">{ip.client_ip}</span>
-                      <Badge variant="outline" className={cn("text-xs", severityBadgeClass(ip.risk_level))}>
-                        {severityLabel(ip.risk_level)}
-                      </Badge>
+                  <div className="min-w-0 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                      <span className="font-mono text-sm font-semibold text-foreground tabular-nums">{ip.client_ip}</span>
                       {ip.status_label ? (
-                        <Badge variant="outline" className="border-brand/40 bg-brand/10 text-xs text-brand">
+                        <UiBadge tone={severityTone(ip.risk_level)} prefix={severityLabel(ip.risk_level)}>
                           {ip.status_label}
-                        </Badge>
-                      ) : null}
+                        </UiBadge>
+                      ) : (
+                        <UiBadge variant="dot" tone={severityTone(ip.risk_level)}>
+                          {severityLabel(ip.risk_level)}
+                        </UiBadge>
+                      )}
                       {ip.ops_blocked ? (
-                        <Badge variant="outline" className="border-danger/40 bg-danger/10 text-xs text-danger">
+                        <UiBadge variant="dot" tone="danger">
                           OPS 已 429 封锁
-                        </Badge>
+                        </UiBadge>
                       ) : null}
-                      {(ip.reasons ?? []).map((r) => (
-                        <Badge key={r} variant="outline" className="border-border bg-muted/30 text-xs">
-                          {r}
-                        </Badge>
-                      ))}
+                      {(ip.reasons ?? []).length > 0 ? (
+                        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs font-medium text-foreground/85 tabular-nums">
+                          {(ip.reasons ?? []).map((r, rIdx) => (
+                            <span key={r} className="inline-flex items-center gap-2">
+                              {rIdx > 0 ? <span className="inline-block h-3 w-px bg-border" aria-hidden="true" /> : null}
+                              <span>{r}</span>
+                            </span>
+                          ))}
+                        </span>
+                      ) : null}
                     </div>
                     <p className="text-xs text-muted-foreground">{ip.plain_hint}</p>
                     {(ip.known_audit_users?.length || ip.target_accounts?.length || ip.sample_path || ip.sample_user_agent) ? (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 text-xs">
                         {(ip.known_audit_users ?? []).map((ku) => (
-                          <Badge
-                            key={`known-${ku}`}
-                            variant="outline"
-                            className="border-success/35 bg-success/10 font-mono text-xs text-success"
-                          >
-                            关联活跃用户: {ku}
-                          </Badge>
+                          <UiBadge key={`known-${ku}`} variant="quiet" mono tone="success">
+                            关联用户 {ku}
+                          </UiBadge>
                         ))}
-                        {(ip.target_accounts ?? []).map((acc) => (
-                          <Badge
-                            key={acc}
-                            variant="outline"
-                            className={cn(
-                              "font-mono text-xs",
-                              acc.includes("不存在") || acc.includes("已禁用") || acc.includes("已删除")
-                                ? "border-border bg-muted/35 text-muted-foreground"
-                                : "border-danger/35 bg-danger/10 text-danger",
-                            )}
-                          >
-                            目标: {acc}
-                          </Badge>
-                        ))}
+                        {(ip.target_accounts ?? []).map((acc) => {
+                          const isMuted = acc.includes("不存在") || acc.includes("已禁用") || acc.includes("已删除")
+                          return (
+                            <UiBadge
+                              key={acc}
+                              variant="quiet"
+                              mono
+                              tone={isMuted ? "neutral" : "danger"}
+                            >
+                              目标 {acc}
+                            </UiBadge>
+                          )
+                        })}
                         {ip.sample_path ? (
-                          <Badge variant="outline" className="border-border bg-background/70 font-mono text-xs text-muted-foreground">
-                            接口: {ip.sample_path}
-                          </Badge>
+                          <UiBadge variant="quiet" mono>
+                            {ip.sample_path}
+                          </UiBadge>
                         ) : null}
                         {ip.sample_user_agent ? (
-                          <Badge variant="outline" className="border-border bg-background/70 font-mono text-xs text-muted-foreground">
-                            UA: {ip.sample_user_agent}
-                          </Badge>
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {ip.sample_user_agent}
+                          </span>
                         ) : null}
                       </div>
                     ) : null}
@@ -421,10 +414,10 @@ export function SecurityDetailTabs({
               (data?.fund_anomalies ?? []).map((item, idx) => (
                 <div key={`${item.kind}-${idx}`} className="rounded-lg border border-border/70 bg-background/60 p-3 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className={severityBadgeClass(item.severity)}>
+                    <div className="flex items-center gap-2.5">
+                      <UiBadge variant="dot" tone={severityTone(item.severity)}>
                         {severityLabel(item.severity)}
-                      </Badge>
+                      </UiBadge>
                       <span className="font-semibold text-foreground">{item.subject}</span>
                     </div>
                     <span className="font-mono font-semibold text-foreground tabular-nums">{money(item.amount_usd)}</span>
@@ -448,10 +441,10 @@ export function SecurityDetailTabs({
               (data?.payment_anomalies ?? []).map((item, idx) => (
                 <div key={`${item.kind}-${item.order_id ?? idx}`} className="rounded-lg border border-border/70 bg-background/60 p-3 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="outline" className={severityBadgeClass(item.severity)}>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <UiBadge variant="dot" tone={severityTone(item.severity)}>
                         {item.status}
-                      </Badge>
+                      </UiBadge>
                       {item.order_id ? <span className="font-mono font-semibold">订单 #{item.order_id}</span> : null}
                       {item.client_ip ? <span className="font-mono text-muted-foreground">{item.client_ip}</span> : null}
                     </div>
@@ -479,9 +472,9 @@ export function SecurityDetailTabs({
               <div key={`${cl.cluster_type}-${cl.pattern}`} className="rounded-lg border border-warning/35 bg-warning/5 p-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono font-semibold text-foreground">{cl.pattern}</span>
-                  <Badge variant="outline" className={severityBadgeClass(cl.severity)}>
-                    批量注册 {cl.account_count} 个
-                  </Badge>
+                  <UiBadge tone={severityTone(cl.severity)} prefix="批量注册" mono>
+                    {cl.account_count} 个
+                  </UiBadge>
                 </div>
                 <p className="mt-1 text-muted-foreground">{cl.plain_explain}</p>
                 {cl.sample_emails && cl.sample_emails.length > 0 ? (
@@ -498,9 +491,9 @@ export function SecurityDetailTabs({
                     {k.api_key_name ? ` (${k.api_key_name})` : ""}
                     （{k.user_email ? `${k.user_email} · #${k.user_id}` : `用户 #${k.user_id}`}）
                   </span>
-                  <Badge variant="outline" className="border-warning/40 bg-warning/10 text-warning tabular-nums">
-                    {k.distinct_ips} 个并发 IP · {money(k.actual_cost_usd)}
-                  </Badge>
+                  <UiBadge tone="warning" prefix={`${k.distinct_ips} 并发 IP`} mono>
+                    {money(k.actual_cost_usd)}
+                  </UiBadge>
                 </div>
                 <p className="mt-1 text-muted-foreground">{k.plain_explain}</p>
               </div>
@@ -556,19 +549,12 @@ export function SecurityDetailTabs({
               <div key={chk.key} className="rounded-lg border border-border/70 bg-background/60 p-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-foreground">{chk.title}</span>
-                  <Badge
-                    variant="outline"
-                    className={cn(
-                      "text-xs",
-                      chk.status === "pass"
-                        ? "border-success/40 bg-success/10 text-success"
-                        : chk.status === "warn"
-                          ? "border-warning/40 bg-warning/10 text-warning"
-                          : "border-danger/40 bg-danger/10 text-danger",
-                    )}
+                  <UiBadge
+                    variant="dot"
+                    tone={chk.status === "pass" ? "success" : chk.status === "warn" ? "warning" : "danger"}
                   >
                     {chk.status === "pass" ? "已达标" : chk.status === "warn" ? "建议优化" : "亟待修复"}
-                  </Badge>
+                  </UiBadge>
                 </div>
                 <p className="mt-1 text-foreground/90">{chk.summary}</p>
                 <p className="mt-1 text-xs text-muted-foreground">操作指引：{chk.beginner_tip}</p>
@@ -638,9 +624,9 @@ export function SecurityDetailTabs({
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-mono font-semibold text-foreground">{g.term}</span>
-                        <Badge variant="outline" className="border-border bg-muted/30 text-xs">
+                        <UiBadge variant="quiet">
                           {g.category}
-                        </Badge>
+                        </UiBadge>
                       </div>
                       <p className="mt-1 font-medium text-foreground">{g.plain_title}</p>
                       <p className="mt-1 leading-5 text-muted-foreground">{g.explanation}</p>

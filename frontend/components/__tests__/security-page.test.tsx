@@ -205,9 +205,9 @@ describe('SecurityPage', () => {
     expect(lastRequestedWindow).toBe('24h')
     expect(screen.getByRole('button', { name: '7 天' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '更多选项' })).toBeInTheDocument()
-    expect(screen.getByText('目标: admin@sub2api.local (不存在 ×120)')).toBeInTheDocument()
-    expect(screen.getByText('接口: /api/v1/auth/login')).toBeInTheDocument()
-    expect(screen.getByText('客户端: Go-http-client/2.0')).toBeInTheDocument()
+    expect(screen.getByText('目标 admin@sub2api.local (不存在 ×120)')).toBeInTheDocument()
+    expect(screen.getByText('/api/v1/auth/login')).toBeInTheDocument()
+    expect(screen.getByText('Go-http-client/2.0')).toBeInTheDocument()
     const criticalDefenseCard = screen.getByRole('button', { name: /字典爆破/ })
     expect(criticalDefenseCard).toHaveClass('ops-card-breathe-danger')
     const healthyDefenseCard = screen.getByRole('button', { name: /CC 刷量防护/ })
@@ -223,7 +223,7 @@ describe('SecurityPage', () => {
     fireEvent.mouseDown(screen.getByRole('tab', { name: /可疑攻击 IP 榜/ }))
     fireEvent.click(screen.getByRole('tab', { name: /可疑攻击 IP 榜/ }))
     expect(screen.getByText('deny 198.51.100.20;')).toBeInTheDocument()
-    expect(screen.getByText('关联活跃用户: vip@example.com (#772)')).toBeInTheDocument()
+    expect(screen.getByText('关联用户 vip@example.com (#772)')).toBeInTheDocument()
 
     // 切到新手体检与 Sub2API 白话百科
     fireEvent.mouseDown(screen.getByRole('tab', { name: /新手体检与 Sub2API 白话百科/ }))

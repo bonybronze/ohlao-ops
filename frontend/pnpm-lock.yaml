@@ -5,31 +5,31 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@ai-design-system/effects': file:vendor/ai-design-system-effects-1.39.0.tgz
-  '@ai-design-system/react': file:vendor/ai-design-system-react-1.39.0.tgz
-  '@ai-design-system/stream': file:vendor/ai-design-system-stream-1.39.0.tgz
-  '@ai-design-system/styles': file:vendor/ai-design-system-styles-1.39.0.tgz
-  '@ai-design-system/tokens': file:vendor/ai-design-system-tokens-1.39.0.tgz
+  '@ai-design-system/effects': file:vendor/ai-design-system-effects-1.40.0.tgz
+  '@ai-design-system/react': file:vendor/ai-design-system-react-1.40.0.tgz
+  '@ai-design-system/stream': file:vendor/ai-design-system-stream-1.40.0.tgz
+  '@ai-design-system/styles': file:vendor/ai-design-system-styles-1.40.0.tgz
+  '@ai-design-system/tokens': file:vendor/ai-design-system-tokens-1.40.0.tgz
 
 importers:
 
   .:
     dependencies:
       '@ai-design-system/effects':
-        specifier: file:vendor/ai-design-system-effects-1.39.0.tgz
-        version: file:vendor/ai-design-system-effects-1.39.0.tgz
+        specifier: file:vendor/ai-design-system-effects-1.40.0.tgz
+        version: file:vendor/ai-design-system-effects-1.40.0.tgz
       '@ai-design-system/react':
-        specifier: file:vendor/ai-design-system-react-1.39.0.tgz
-        version: file:vendor/ai-design-system-react-1.39.0.tgz(@types/react@19.2.15)(react@19.2.6)
+        specifier: file:vendor/ai-design-system-react-1.40.0.tgz
+        version: file:vendor/ai-design-system-react-1.40.0.tgz(@types/react@19.2.15)(react@19.2.6)
       '@ai-design-system/stream':
-        specifier: file:vendor/ai-design-system-stream-1.39.0.tgz
-        version: file:vendor/ai-design-system-stream-1.39.0.tgz
+        specifier: file:vendor/ai-design-system-stream-1.40.0.tgz
+        version: file:vendor/ai-design-system-stream-1.40.0.tgz
       '@ai-design-system/styles':
-        specifier: file:vendor/ai-design-system-styles-1.39.0.tgz
-        version: file:vendor/ai-design-system-styles-1.39.0.tgz
+        specifier: file:vendor/ai-design-system-styles-1.40.0.tgz
+        version: file:vendor/ai-design-system-styles-1.40.0.tgz
       '@ai-design-system/tokens':
-        specifier: file:vendor/ai-design-system-tokens-1.39.0.tgz
-        version: file:vendor/ai-design-system-tokens-1.39.0.tgz
+        specifier: file:vendor/ai-design-system-tokens-1.40.0.tgz
+        version: file:vendor/ai-design-system-tokens-1.40.0.tgz
       '@fontsource-variable/geist':
         specifier: ^5.1.0
         version: 5.2.9
@@ -166,27 +166,27 @@ packages:
   '@adobe/css-tools@4.5.0':
     resolution: {integrity: sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q==}
 
-  '@ai-design-system/effects@file:vendor/ai-design-system-effects-1.39.0.tgz':
-    resolution: {integrity: sha512-bzyR5+eRZQtkmj+/SEyPSaPCuKh24J5ZQl2YsFDC2Zdkqh6ZhRGuCvSs8pZdDMiFZhMTnws8DBaYux3aHobpPA==, tarball: file:vendor/ai-design-system-effects-1.39.0.tgz}
-    version: 1.39.0
+  '@ai-design-system/effects@file:vendor/ai-design-system-effects-1.40.0.tgz':
+    resolution: {integrity: sha512-uLxkuY7uQsM/kDgFyB//Q+b+Qup3cL2DqDEIVj1EK/UNfP+80h3mjj5FtRmYLBtMTfYB2J2DcRwQOTzsLmrdcA==, tarball: file:vendor/ai-design-system-effects-1.40.0.tgz}
+    version: 1.40.0
 
-  '@ai-design-system/react@file:vendor/ai-design-system-react-1.39.0.tgz':
-    resolution: {integrity: sha512-CDTVF7FpCd3BNGGyER/fgwVmAuI5bCMob6pOiLJhXbEVyqB9IsvjCgmnJMT+tHF9VGMlzJ7/zrhUrZneudin7w==, tarball: file:vendor/ai-design-system-react-1.39.0.tgz}
-    version: 1.39.0
+  '@ai-design-system/react@file:vendor/ai-design-system-react-1.40.0.tgz':
+    resolution: {integrity: sha512-OOR9NiXAZ47MLewazUflTAJjaOBQVMqwj5eDoe1M76N1EnetsB/i1HiRNshUjhOh1UAPRvDVeHlh+TpAQ8zXCQ==, tarball: file:vendor/ai-design-system-react-1.40.0.tgz}
+    version: 1.40.0
     peerDependencies:
       react: ^18.3.0 || ^19.0.0
 
-  '@ai-design-system/stream@file:vendor/ai-design-system-stream-1.39.0.tgz':
-    resolution: {integrity: sha512-Gb4L0hGuxdsKwE8A7sD8GFoisggrS2Lgly+Qw8K1sYqFVwG2VELh1jGLIOWLDZ2SgjM5lbVREJwE/A0UTB2JQg==, tarball: file:vendor/ai-design-system-stream-1.39.0.tgz}
-    version: 1.39.0
+  '@ai-design-system/stream@file:vendor/ai-design-system-stream-1.40.0.tgz':
+    resolution: {integrity: sha512-wnlmxbfnra63+c4TGwCz0w6Pm2BhcSYDnWzMmMlnSnxDiMCfInP2AFJiSKIoeJ4w+uUbbdiAlg0l1vqAHHD1rw==, tarball: file:vendor/ai-design-system-stream-1.40.0.tgz}
+    version: 1.40.0
 
-  '@ai-design-system/styles@file:vendor/ai-design-system-styles-1.39.0.tgz':
-    resolution: {integrity: sha512-GFjCx/y5GPQt4x6SWj9payRiealpmi9JcsROoTe9SBz55V50kjnhPY1wPo0CGZLdwweDYfVC9Slp8ztNyf2Lng==, tarball: file:vendor/ai-design-system-styles-1.39.0.tgz}
-    version: 1.39.0
+  '@ai-design-system/styles@file:vendor/ai-design-system-styles-1.40.0.tgz':
+    resolution: {integrity: sha512-Lcp4bscRJtwQaRCMp3jxwRLz5yvA/i7eP0Sp1fz6iKGlUlJgG0hrkeMF/K7tRTbJCDrGqlwGpAzhhIElSeN7pA==, tarball: file:vendor/ai-design-system-styles-1.40.0.tgz}
+    version: 1.40.0
 
-  '@ai-design-system/tokens@file:vendor/ai-design-system-tokens-1.39.0.tgz':
-    resolution: {integrity: sha512-+soVD6IxpaNtJ3LJsYLY2KGyuKgqISSMlP3VZCgOqjV2FSSkY2F/M6i0AKr6Dw4b8dU+xDBKTzSfMF+EZQM4Rg==, tarball: file:vendor/ai-design-system-tokens-1.39.0.tgz}
-    version: 1.39.0
+  '@ai-design-system/tokens@file:vendor/ai-design-system-tokens-1.40.0.tgz':
+    resolution: {integrity: sha512-zOXdhLTUkEgXdUHNoxg0L7GPR8JND5Z2+7yei9JEyQiRHzPJMcnC0L1Oi8nGz4gyx4BDy7M0hlww27XRmBzC0A==, tarball: file:vendor/ai-design-system-tokens-1.40.0.tgz}
+    version: 1.40.0
 
   '@asamuzakjp/css-color@3.2.0':
     resolution: {integrity: sha512-K1A6z8tS3XsmCMM86xoWdn7Fkdn9m6RSVtocUrJYIwZnFVkng/PvkEoWtOWmP+Scc6saYWHWZYbndEEXxl24jw==}
@@ -2145,29 +2145,29 @@ snapshots:
 
   '@adobe/css-tools@4.5.0': {}
 
-  '@ai-design-system/effects@file:vendor/ai-design-system-effects-1.39.0.tgz': {}
+  '@ai-design-system/effects@file:vendor/ai-design-system-effects-1.40.0.tgz': {}
 
-  '@ai-design-system/react@file:vendor/ai-design-system-react-1.39.0.tgz(@types/react@19.2.15)(react@19.2.6)':
+  '@ai-design-system/react@file:vendor/ai-design-system-react-1.40.0.tgz(@types/react@19.2.15)(react@19.2.6)':
     dependencies:
-      '@ai-design-system/effects': file:vendor/ai-design-system-effects-1.39.0.tgz
-      '@ai-design-system/stream': file:vendor/ai-design-system-stream-1.39.0.tgz
-      '@ai-design-system/styles': file:vendor/ai-design-system-styles-1.39.0.tgz
-      '@ai-design-system/tokens': file:vendor/ai-design-system-tokens-1.39.0.tgz
+      '@ai-design-system/effects': file:vendor/ai-design-system-effects-1.40.0.tgz
+      '@ai-design-system/stream': file:vendor/ai-design-system-stream-1.40.0.tgz
+      '@ai-design-system/styles': file:vendor/ai-design-system-styles-1.40.0.tgz
+      '@ai-design-system/tokens': file:vendor/ai-design-system-tokens-1.40.0.tgz
       '@radix-ui/react-slot': 1.2.4(@types/react@19.2.15)(react@19.2.6)
       react: 19.2.6
     transitivePeerDependencies:
       - '@types/react'
 
-  '@ai-design-system/stream@file:vendor/ai-design-system-stream-1.39.0.tgz': {}
+  '@ai-design-system/stream@file:vendor/ai-design-system-stream-1.40.0.tgz': {}
 
-  '@ai-design-system/styles@file:vendor/ai-design-system-styles-1.39.0.tgz':
+  '@ai-design-system/styles@file:vendor/ai-design-system-styles-1.40.0.tgz':
     dependencies:
-      '@ai-design-system/tokens': file:vendor/ai-design-system-tokens-1.39.0.tgz
+      '@ai-design-system/tokens': file:vendor/ai-design-system-tokens-1.40.0.tgz
       '@fontsource-variable/manrope': 5.3.0
       '@fontsource-variable/noto-sans-sc': 5.3.1
       '@fontsource/ibm-plex-mono': 5.3.0
 
-  '@ai-design-system/tokens@file:vendor/ai-design-system-tokens-1.39.0.tgz': {}
+  '@ai-design-system/tokens@file:vendor/ai-design-system-tokens-1.40.0.tgz': {}
 
   '@asamuzakjp/css-color@3.2.0':
     dependencies:

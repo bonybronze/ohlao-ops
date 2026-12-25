@@ -33,6 +33,18 @@ export function severityBadgeClass(sev: SecuritySeverity | string) {
   }
 }
 
+export function severityTone(sev: SecuritySeverity | string): "danger" | "warning" | "neutral" {
+  switch (sev) {
+    case "critical":
+    case "high":
+      return "danger"
+    case "warning":
+      return "warning"
+    default:
+      return "neutral"
+  }
+}
+
 export function severityLabel(sev: SecuritySeverity | string) {
   switch (sev) {
     case "critical":
