@@ -666,7 +666,6 @@ export interface OHLaoRateGuardStatus {
   legacy_attempted_accounts: number
   legacy_deferred_accounts: number
   legacy_failed_accounts: number
-  legacy_resume_after_account_id?: number
   channel_errors: number
   channels: {
     channel_id: number

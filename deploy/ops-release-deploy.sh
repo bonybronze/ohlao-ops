@@ -33,6 +33,8 @@ if [ -n "${OPS_COMPOSE_FILE:-}" ]; then
   compose_file="$OPS_COMPOSE_FILE"
 elif [ -f "$app_dir/docker-compose.ohlao.yml" ]; then
   compose_file="$app_dir/docker-compose.ohlao.yml"
+elif [ -f "$app_dir/docker-compose.ohlao.production.yml" ]; then
+  compose_file="$app_dir/docker-compose.ohlao.production.yml"
 elif [ -f "$app_dir/docker-compose.yml" ]; then
   compose_file="$app_dir/docker-compose.yml"
 elif [ -f "$app_dir/compose.yml" ]; then

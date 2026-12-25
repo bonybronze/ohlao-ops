@@ -76,6 +76,7 @@ jobs:
         working-directory: source/frontend
         run: |
           pnpm install --frozen-lockfile
+          pnpm check:css
           pnpm test
           pnpm typecheck
           pnpm build

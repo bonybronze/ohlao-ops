@@ -3250,13 +3250,13 @@ html.ui-theme[data-ops-base='ambient']{
   --ops-panel:var(--ops-surface-panel);
   --ops-panel-side:var(--ops-surface-canvas-deep);
   --ops-base:var(--ops-surface-canvas);
-  --ops-base-border:var(--ops-surface-border);
+  --ops-base-border:rgba(15,23,42,.08);
   --background:var(--ops-base); --card:var(--ops-panel); --sidebar:var(--ops-panel-side)}
 html.ui-theme.dark[data-ops-base='ambient']{
   --ops-panel:var(--ops-surface-panel);
   --ops-panel-side:var(--ops-surface-canvas-deep);
   --ops-base:var(--ops-surface-canvas);
-  --ops-base-border:var(--ops-surface-border);
+  --ops-base-border:rgba(255,255,255,.085);
   --background:var(--ops-base); --card:var(--ops-panel); --sidebar:var(--ops-panel-side)}
 /* 所有表面同源：瓷片微高光棱线 + 主题卡影，清晰托起内容面（主 KPI hero 保持深色锚点） */
 html.ui-theme[data-ops-base] .ops-shell :is([data-slot='card'],.ops-surface,.ops-panel,.ui-craft-card-inner):not(.ops-kpi-hero){
@@ -3390,7 +3390,7 @@ html.ui-theme.dark :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert
 
 /* 残留圆角收尾：全站及弹窗 Portal 的 .ops-radius 与交互控件统一走单源阶梯 */
 html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) .ops-radius{border-radius:var(--ops-radius-control)}
-html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is(button:not([data-slot='switch']):not([data-slot='checkbox']):not([data-slot='card']),a,[role='button'],[data-slot='button'],[data-slot='sidebar-trigger'],[data-slot='input'],[data-slot='select-trigger']){border-radius:var(--ops-radius-control)}
+html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is(button:not([data-slot='switch']):not([data-slot='checkbox']):not([data-slot='card']):not(.ops-back-to-top),a,[role='button'],[data-slot='button'],[data-slot='sidebar-trigger'],[data-slot='input'],[data-slot='select-trigger']){border-radius:var(--ops-radius-control)}
 html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{border-radius:var(--ops-style-topbar-radius,var(--ops-radius-track))}
 html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header :is(button,a,[data-slot='button']){border-radius:var(--ops-radius-control)}
 

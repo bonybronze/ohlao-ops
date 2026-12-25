@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { apiFetch } from "@/lib/api"
 import { copyText } from "@/lib/clipboard"
+import { DEFAULT_OFFICIAL_USD_CNY_RATE } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import {
   MEDIA_TYPE_LABELS,
@@ -276,7 +277,7 @@ function buildForm(
   const base: FormState = {
     aspect,
     discount: prev?.discount ?? "10",
-    exchangeRate: prev?.exchangeRate ?? "7.2",
+    exchangeRate: prev?.exchangeRate ?? String(DEFAULT_OFFICIAL_USD_CNY_RATE),
     priceOverride: "",
     resolution: "",
     width: "1280",
@@ -734,7 +735,7 @@ export function MediaPricingCalculatorDialog({
   const quoteInputs: QuoteInputs = useMemo(
     () => ({
       discount: num(form.discount),
-      exchangeRate: num(form.exchangeRate) > 0 ? num(form.exchangeRate) : 7.2,
+      exchangeRate: num(form.exchangeRate) > 0 ? num(form.exchangeRate) : DEFAULT_OFFICIAL_USD_CNY_RATE,
       priceOverride:
         form.priceOverride.trim() !== "" && Number.isFinite(Number(form.priceOverride))
           ? Number(form.priceOverride)

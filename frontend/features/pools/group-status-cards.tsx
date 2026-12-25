@@ -139,7 +139,7 @@ function barColorClass(status: string) {
     case "unavailable":
       return "bg-danger/85 hover:bg-danger"
     default:
-      return "bg-muted-foreground/20 hover:bg-[var(--ops-state-hover)]-foreground/35"
+      return "bg-muted-foreground/20 hover:bg-muted-foreground/35"
   }
 }
 

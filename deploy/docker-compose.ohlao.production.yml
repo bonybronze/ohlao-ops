@@ -60,7 +60,7 @@ services:
       OPS_REDIS_HOT_STATE_STALE_SECONDS: ${OPS_REDIS_HOT_STATE_STALE_SECONDS:-90}
       OPS_REDIS_HOT_STATE_WINDOWS: ${OPS_REDIS_HOT_STATE_WINDOWS:-1m,5m,15m}
     ports:
-      - "127.0.0.1:18089:8418"
+      - "${OPS_BIND_ADDR:-127.0.0.1}:${OPS_PORT:-8418}:8418"
     volumes:
       - ./data:/app/data
     networks:
@@ -74,4 +74,4 @@ services:
 networks:
   sub2api:
     external: true
-    name: sub2api_sub2api-network
+    name: ${SUB2API_DOCKER_NETWORK:-sub2api_sub2api-network}

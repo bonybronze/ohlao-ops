@@ -923,6 +923,8 @@ func TestOHLaoLocalPoolBaseURLRequiresExplicitLocalEndpoint(t *testing.T) {
 		{name: "private endpoint", url: "http://10.77.20.2/v1", want: true},
 		{name: "CPA service", url: "http://cpa-openai-compat:8080/v1", want: true},
 		{name: "CLI proxy service", url: "http://cli-proxy-api:8317/v1", want: true},
+		{name: "generic docker service", url: "http://custom-pool:9000/v1", want: true},
+		{name: "http public host", url: "http://relay.example.com/v1", want: false},
 	}
 
 	for _, tt := range tests {

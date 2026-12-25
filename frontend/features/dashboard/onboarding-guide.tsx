@@ -81,7 +81,7 @@ export function OnboardingGuide() {
       detail: notifyCount > 0 ? `已启用 ${notifyCount} 个通道` : "支持 TG、飞书、企微、钉钉与 Webhook。",
       action: (
         <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
-          <Link to="/notifications">
+          <Link to="/settings?tab=notifications">
             <BellRing className="size-3.5" />
             去配置
           </Link>

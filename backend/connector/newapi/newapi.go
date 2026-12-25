@@ -1,4 +1,4 @@
-// Package newapi 实现对 NewAPI 风格上游站点的 connector，参考 docs/USER_BALANCE_GROUP_RATE_AUTH_API_CN-newapi.md。
+// Package newapi 实现对 NewAPI 风格上游站点的 connector。
 package newapi
 
 import (

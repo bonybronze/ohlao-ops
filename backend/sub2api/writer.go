@@ -346,18 +346,12 @@ func (w *apiWriter) RemoveAccountFromGroup(ctx context.Context, accountID, group
 	if !found {
 		return false, 0, nil
 	}
-	prevPriority := 0
-	if w.openDB != nil {
-		if db, err := w.openDB(ctx); err == nil {
-			_ = db.QueryRowContext(ctx, `select priority from account_groups where account_id = $1 and group_id = $2`, accountID, groupID).Scan(&prevPriority)
-		}
-	}
 	if err := w.doJSON(ctx, http.MethodPut, fmt.Sprintf("/api/v1/admin/accounts/%d", accountID), map[string]any{
 		"group_ids": next,
 	}, nil); err != nil {
 		return false, 0, err
 	}
-	return true, prevPriority, nil
+	return true, 0, nil
 }
 
 func (w *apiWriter) RestoreAccountToGroup(ctx context.Context, accountID, groupID int64, priority int, reason string, outboxPayload map[string]any) (bool, error) {

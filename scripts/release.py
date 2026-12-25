@@ -38,6 +38,8 @@ AUDIT_RULES: list[tuple[str, re.Pattern[str]]] = [
 
 # Allowed test fixture / benign matches where pattern words are strictly standard code syntax
 ALLOWED_EXT_PATH_EXCEPTIONS = re.compile(r"(?:\.key\b|self\.key|item\.key|window\.key|group\.key|api\.key|ssh_key)", re.IGNORECASE)
+# RFC 6598 documentation/test placeholder subnet allowed inside test files only
+TEST_CGNAT_PLACEHOLDER_RE = re.compile(r"^100\.64\.0\.\d{1,3}$")
 
 
 def run(cmd: list[str], cwd: pathlib.Path, env: dict[str, str] | None = None) -> tuple[int, str]:
@@ -102,6 +104,10 @@ def scan_tracked_audit() -> list[dict[str, object]]:
             if m := LOCAL_WORKSPACE_PATH_RE.search(line):
                 findings.append({"file": rel_norm, "rule": "local_workspace_path", "line": lineno, "match": m.group(0)})
             if is_test_file:
+                for m in AUDIT_RULES[0][1].finditer(line):
+                    matched = m.group(0)
+                    if not TEST_CGNAT_PLACEHOLDER_RE.match(matched):
+                        findings.append({"file": rel_norm, "rule": "tailscale_cgnat_ip", "line": lineno, "match": matched})
                 continue
             if (
                 rel_norm == "README.md"
@@ -170,9 +176,11 @@ def cmd_verify(args: argparse.Namespace) -> int:
         return 1
 
     go_bin = shutil.which("go") or "go"
+    node_bin = shutil.which("node") or "node"
     pnpm_bin = shutil.which("pnpm.cmd") or shutil.which("pnpm") or "pnpm"
 
     checks: list[tuple[str, list[str], pathlib.Path, dict[str, str] | None]] = [
+        ("css_layers", [node_bin, "scripts/check-css-layers.mjs"], ROOT, None),
         ("go_vet", [go_bin, "vet", "./..."], ROOT, None),
         ("go_test", [go_bin, "test", "./backend/...", "./cmd/..."], ROOT, None),
         ("frontend_test", [pnpm_bin, "test"], ROOT / "frontend", {"CI": "true"}),
@@ -180,7 +188,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
         ("frontend_build", [pnpm_bin, "build"], ROOT / "frontend", {"CI": "true"}),
     ]
     if args.skip_frontend:
-        checks = [c for c in checks if not c[0].startswith("frontend_")]
+        checks = [c for c in checks if not c[0].startswith("frontend_") and c[0] != "css_layers"]
 
     all_ok = True
     for name, cmd, cwd, env in checks:

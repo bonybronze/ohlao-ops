@@ -39,7 +39,7 @@ auth:
 
 scheduler:
   balanceCron: "37 */15 * * * *"
-  rateCron: "13 */5 * * * *"
+  rateCron: "13 */30 * * * *"
   rateGuardCron: "45 */1 * * * *"
   dailyAccountingCron: "0 1 0 * * *"
   concurrency: 4
@@ -68,7 +68,7 @@ notifications:
   minChangePct: 0
   balanceLowEnabled: true
   balanceLowCooldownMinutes: 60
-  rateMarginInversionCooldownMinutes: 60
+  rateMarginInversionCooldownMinutes: 10
   sendMaxAttempts: 3
 
 proxy:

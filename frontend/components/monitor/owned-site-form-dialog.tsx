@@ -860,7 +860,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                     id="owned-site-collector-url"
                     value={form.collector_url}
                     onChange={(event) => setForm((next) => ({ ...next, collector_url: event.target.value }))}
-                    placeholder={form.site_kind === "cpa" ? "http://127.0.0.1:8317" : "http://10.77.20.2:18088"}
+                    placeholder={form.site_kind === "cpa" ? "http://127.0.0.1:8317" : "http://127.0.0.1:18088"}
                   />
                 </div>
                 <div className="grid gap-2">
@@ -882,7 +882,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                   id="owned-site-billing-urls"
                   value={form.billing_urls}
                   onChange={(event) => setForm((next) => ({ ...next, billing_urls: event.target.value }))}
-                  placeholder={"http://cli-proxy-api:8317/v1\nhttp://10.77.20.2:18088"}
+                  placeholder={"http://pool-service:8317/v1\nhttps://pool.example.com"}
                   className="min-h-[72px] w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none ring-offset-background transition focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)]"
                 />
                 <p className="text-xs leading-5 text-muted-foreground">

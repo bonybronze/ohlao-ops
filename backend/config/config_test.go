@@ -201,3 +201,17 @@ func TestModelPlazaCronDefaultAndExplicitDisable(t *testing.T) {
 		t.Fatalf("explicit empty ModelPlazaCron was clobbered to %q", loaded.Scheduler.ModelPlazaCron)
 	}
 }
+
+func TestLoadBindsServerBaseURLAndAdaptiveRunTimeoutDefault(t *testing.T) {
+	t.Setenv("SERVER_BASE_URL", "https://ops.example.com/ops")
+	cfg, err := Load(filepath.Join(t.TempDir(), "missing.yaml"))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Server.BaseURL != "https://ops.example.com/ops" {
+		t.Fatalf("Server.BaseURL = %q, want https://ops.example.com/ops", cfg.Server.BaseURL)
+	}
+	if cfg.Scheduler.Adaptive.RunTimeoutSeconds != 25 {
+		t.Fatalf("Adaptive.RunTimeoutSeconds = %d, want 25", cfg.Scheduler.Adaptive.RunTimeoutSeconds)
+	}
+}

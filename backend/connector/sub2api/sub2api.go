@@ -1,4 +1,4 @@
-// Package sub2api 实现 sub2api 风格上游站点的 connector，参考 docs/USER_BALANCE_GROUP_RATE_AUTH_API_CN-sub2api.md。
+// Package sub2api 实现 Sub2API 风格上游站点的 connector。
 package sub2api
 
 import (

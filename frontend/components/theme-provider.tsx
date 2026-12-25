@@ -14,7 +14,7 @@ import { withThemeTransition } from '@/lib/theme-transition'
 import { safeStorageGet, safeStorageSet } from '@/lib/utils'
 
 /**
- * 主题系统层级（2026-12-24 审计后定版，见 docs/theme-system-audit.md）：
+ * 主题系统层级：
  *
  * 用户层（外观面板只暴露这些）：
  *   1. 主题包 pack —— 唯一风格入口，一次选定整套风格

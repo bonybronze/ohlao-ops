@@ -703,6 +703,7 @@ func load(path string, withEnv, withAuthEnv bool) (*Config, string, error) {
 		_ = v.BindEnv("database.maxIdleConns", "DATABASE_MAX_IDLE_CONNS")
 		_ = v.BindEnv("server.port", "SERVER_PORT")
 		_ = v.BindEnv("server.mode", "SERVER_MODE")
+		_ = v.BindEnv("server.baseURL", "SERVER_BASE_URL")
 		_ = v.BindEnv("backup.remote.enabled", "BACKUP_REMOTE_ENABLED")
 		_ = v.BindEnv("backup.remote.provider", "BACKUP_REMOTE_PROVIDER")
 		_ = v.BindEnv("backup.remote.endpoint", "BACKUP_REMOTE_ENDPOINT")
@@ -809,7 +810,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("accounting.localQuotaCNYRate", LocalQuotaCNYRateDefault)
 	v.SetDefault("accounting.officialUSDCNYRate", OfficialUSDCNYRateDefault)
 
-	// CLAUDE.md 默认建议：余额 15 分钟，倍率 30 分钟。
+	// 默认建议：余额 15 分钟，倍率 30 分钟。
 	v.SetDefault("scheduler.balanceCron", "37 */15 * * * *")
 	v.SetDefault("scheduler.rateCron", "13 */30 * * * *")
 	v.SetDefault("scheduler.modelPlazaCron", "0 41 * * * *")
@@ -859,7 +860,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("scheduler.adaptive.observePriority", 300)
 	v.SetDefault("scheduler.adaptive.degradedPriority", 600)
 	v.SetDefault("scheduler.adaptive.openPriority", 999)
-	v.SetDefault("scheduler.adaptive.runTimeoutSeconds", 8)
+	v.SetDefault("scheduler.adaptive.runTimeoutSeconds", 25)
 
 	// 历史清理：每天凌晨 3:17 跑一次（6 字段 cron 含秒），
 	// 控制日志与快照体量，rate_change_logs 与已确认日账永久保留。

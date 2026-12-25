@@ -37,7 +37,7 @@ import { useChannels } from "@/lib/queries"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { withThemeTransition } from "@/lib/theme-transition"
 import { runViewTransition } from "@/lib/view-transition"
-import { channelTypeLabel } from "@/lib/format"
+import { channelSupportsKeyManagement, channelTypeLabel } from "@/lib/format"
 import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
 
 export const OPEN_COMMAND_PALETTE_EVENT = "ohlao-ops:open-command-palette"
@@ -349,7 +349,7 @@ export function CommandPalette() {
     ]
 
     const channelItems: PaletteCommand[] = (channels.data ?? []).map((ch) => {
-      const supportsKeys = ch.type === "newapi" || ch.type === "sub2api"
+      const supportsKeys = channelSupportsKeyManagement(ch.type)
       return {
         id: `channel:${ch.id}`,
         group: "上游渠道",

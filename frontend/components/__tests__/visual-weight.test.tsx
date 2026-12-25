@@ -86,7 +86,8 @@ describe('visual weight token ladder', () => {
     expect(globalsCss).toContain('--ops-card-glow-color:')
     expect(globalsCss).toContain('radial-gradient(9rem 5rem at var(--ops-mx,50%) var(--ops-my,50%),var(--ops-card-glow-color)')
     expect(globalsCss).toContain('.ops-kpi-cue')
-    expect(globalsCss).toContain("button:not([data-slot='switch']):not([data-slot='checkbox']):not([data-slot='card'])")
+    expect(globalsCss).toContain("button:not([data-slot='switch']):not([data-slot='checkbox']):not([data-slot='card']):not(.ops-back-to-top)")
+    expect(globalsCss).not.toContain('--ops-base-border:var(--ops-surface-border)')
     expect(globalsCss).not.toContain(':is([data-slot="card"].ops-surface.ops-card-motion):not(.border-0)')
   })
 

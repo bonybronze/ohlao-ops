@@ -583,14 +583,14 @@ func ohlaoRuntimeHotStateCollectorWindows() []ohlaoRuntimeWindow {
 func ohlaoRuntimeHotStateRedisConfigFromEnv(windowKey string) ohlaoRuntimeHotStateRedisConfig {
 	addr := strings.TrimSpace(os.Getenv("SUB2API_REDIS_ADDR"))
 	if addr == "" {
-		addr = "sub2api-redis:6379"
+		addr = "redis:6379"
 	}
 	prefix := strings.TrimSpace(os.Getenv("OPS_REDIS_HOT_STATE_KEY_PREFIX"))
 	if prefix == "" {
 		prefix = "ops:runtime_hot_state"
 	}
-	ttl := clampInt(envInt("OPS_REDIS_HOT_STATE_TTL_SECONDS", 90), 30, 300)
-	staleAfter := clampInt(envInt("OPS_REDIS_HOT_STATE_STALE_SECONDS", 30), 10, ttl)
+	ttl := clampInt(envInt("OPS_REDIS_HOT_STATE_TTL_SECONDS", 180), 30, 300)
+	staleAfter := clampInt(envInt("OPS_REDIS_HOT_STATE_STALE_SECONDS", 90), 10, ttl)
 	return ohlaoRuntimeHotStateRedisConfig{
 		Enabled:    envBool("OPS_REDIS_HOT_STATE_ENABLED"),
 		Addr:       addr,

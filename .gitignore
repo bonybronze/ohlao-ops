@@ -15,6 +15,7 @@ output/
 test-results/
 cpu-guard/
 .playwright-cli/
+.agents/
 .env
 .env.*
 !.env.example

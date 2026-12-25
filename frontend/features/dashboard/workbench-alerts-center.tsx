@@ -221,7 +221,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
         title: `${captchaIssues.length} 个打码平台余额见底或检测异常`,
         detail: `平台：${sample}`,
         count: captchaIssues.length,
-        to: "/captcha",
+        to: "/settings?tab=captcha",
         cta: "检查打码",
       })
     }

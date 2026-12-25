@@ -1,3 +1,4 @@
+import { DEFAULT_OFFICIAL_USD_CNY_RATE } from "@/lib/format"
 import {
   isPriceMismatchStatus,
   REFERENCE_SOURCE_LABELS,
@@ -30,7 +31,7 @@ type PricingMeta = {
   reference_supported?: Record<string, boolean>
 }
 
-const CNY_PER_USD = 7.3
+const CNY_PER_USD = DEFAULT_OFFICIAL_USD_CNY_RATE
 
 const VIDEO_TOKENS_PER_SECOND: Array<{ match: RegExp; tokens: number }> = [
   { match: /^480p$/, tokens: Math.round((864 * 480 * 24) / 1024) },

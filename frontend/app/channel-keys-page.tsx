@@ -27,7 +27,7 @@ import type {
   ChannelKeyWorkspaceResponse,
 } from "@/lib/api-types"
 import { copyText } from "@/lib/clipboard"
-import { formatChannelDisplayName } from "@/lib/format"
+import { channelSupportsKeyManagement as channelTypeSupportsKeyManagement, formatChannelDisplayName } from "@/lib/format"
 import {
   localDateTimeToISO,
   optionalFloat,
@@ -78,8 +78,7 @@ export default function ChannelKeysPage() {
 }
 
 function channelSupportsKeyManagement(ch?: Channel | null): boolean {
-  if (!ch) return false
-  return ch.type === "newapi" || ch.type === "sub2api" || ch.type === "third_party_relay"
+  return channelTypeSupportsKeyManagement(ch?.type)
 }
 
 function ChannelKeyWorkspace() {

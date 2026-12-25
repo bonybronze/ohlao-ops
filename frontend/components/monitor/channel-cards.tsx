@@ -69,7 +69,7 @@ import { toastWithUndo } from "@/lib/undo-stack"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { buildManagedSites } from "@/features/operations/shared"
-import { channelTypeLabel, decimal, formatRatio, money, relativeTime } from "@/lib/format"
+import { channelSupportsKeyManagement, channelTypeLabel, decimal, formatRatio, money, relativeTime } from "@/lib/format"
 import { cn, safeExternalURL, safeStorageGet, safeStorageSet } from "@/lib/utils"
 import { syncAllChannelsStream, syncChannelStream, testLoginStream, type ProgressEvent } from "@/lib/sync-stream"
 import type { Channel, ChannelRedeemResult, RateChangeLog, RateSnapshot } from "@/lib/api-types"
@@ -1796,7 +1796,7 @@ const ChannelCardItem = memo(function ChannelCardItem({
   const activeDupWarnings = (c.duplicate_wallet_warnings ?? []).filter((w) => w.monitor_enabled)
   const supportsSessionLogin = c.type === "newapi" || c.type === "sub2api"
   const supportsRedeem = c.type === "newapi" || c.type === "sub2api"
-  const supportsKeys = c.type === "newapi" || c.type === "sub2api" || c.type === "third_party_relay"
+  const supportsKeys = channelSupportsKeyManagement(c.type)
   const isLongError = Boolean(c.last_error && (c.last_error.length > 60 || c.last_error.includes("\n")))
   const typeDotClass =
     c.type === "newapi"

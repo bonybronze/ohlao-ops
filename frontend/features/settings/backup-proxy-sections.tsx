@@ -18,7 +18,7 @@ import type {
   SystemBackupStatus,
   SystemConfig,
 } from "@/lib/api-types";
-import { relativeTime } from "@/lib/format";
+import { DEFAULT_OFFICIAL_USD_CNY_RATE, relativeTime } from "@/lib/format";
 import { openMainInstanceConfigDialog, useOptionalAddOwnedSite } from "@/lib/add-owned-site-context";
 import { useOptionalOpsWorkspace } from "@/lib/ops-workspace-context";
 import { useSystemCapabilities, type AccountingSourceStatus, type QueryState } from "@/lib/queries";
@@ -417,13 +417,13 @@ export function SettingsBackupProxySections({
                     }
                   />
                 </Field>
-                <Field label="官方美金参考汇率 ($1 = ¥)" description="用于计算相当于官方几折（默认 7.25）">
+                <Field label="官方美金参考汇率 ($1 = ¥)" description={`用于计算相当于官方几折（默认 ${DEFAULT_OFFICIAL_USD_CNY_RATE}）`}>
                   <Input
                     type="number"
                     step="0.01"
                     min="1"
                     max="50"
-                    value={String(form.accounting.officialUSDCNYRate ?? 7.25)}
+                    value={String(form.accounting.officialUSDCNYRate ?? DEFAULT_OFFICIAL_USD_CNY_RATE)}
                     onChange={(e) =>
                       setForm((prev) =>
                         prev

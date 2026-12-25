@@ -1,3 +1,4 @@
+import { DEFAULT_OFFICIAL_USD_CNY_RATE } from "@/lib/format"
 import type { MediaType, ModelProfile, MoneyCurrency } from "./catalog"
 
 export type QuoteInputs = {
@@ -120,7 +121,7 @@ export function formatCount(value: number, digits = 1): string {
   })
 }
 
-export function toCny(value: number, currency: MoneyCurrency, exchangeRate = 7.2): number {
+export function toCny(value: number, currency: MoneyCurrency, exchangeRate = DEFAULT_OFFICIAL_USD_CNY_RATE): number {
   return currency === "CNY" ? value : value * exchangeRate
 }
 
@@ -130,7 +131,7 @@ export function defaultInputsForProfile(
 ): QuoteInputs {
   const inputs: QuoteInputs = {
     discount: 10,
-    exchangeRate: 7.2,
+    exchangeRate: DEFAULT_OFFICIAL_USD_CNY_RATE,
     ...base,
   }
   switch (profile.pricingKind) {
@@ -199,7 +200,9 @@ export function defaultInputsForProfile(
 }
 
 function currencyRate(inputs: QuoteInputs): number {
-  return finiteness(inputs.exchangeRate, 7.2) > 0 ? finiteness(inputs.exchangeRate, 7.2) : 7.2
+  return finiteness(inputs.exchangeRate, DEFAULT_OFFICIAL_USD_CNY_RATE) > 0
+    ? finiteness(inputs.exchangeRate, DEFAULT_OFFICIAL_USD_CNY_RATE)
+    : DEFAULT_OFFICIAL_USD_CNY_RATE
 }
 
 export function computeQuote(profile: ModelProfile, rawInputs: QuoteInputs): QuoteResult | null {

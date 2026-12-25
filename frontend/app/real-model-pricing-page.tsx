@@ -31,7 +31,7 @@ import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 import { apiFetch } from "@/lib/api"
 import type { Channel, SystemConfigResponse } from "@/lib/api-types"
-import { cnyMoney, decimal, officialDiscountLabel } from "@/lib/format"
+import { cnyMoney, DEFAULT_OFFICIAL_USD_CNY_RATE, decimal, officialDiscountLabel } from "@/lib/format"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useChannels, useOHLaoRealModelPricing, useSystemCapabilities } from "@/lib/queries"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
@@ -54,7 +54,7 @@ export function RealModelPricingPage() {
   const [showRatesConfig, setShowRatesConfig] = useState(false)
   const [draftDefaultRate, setDraftDefaultRate] = useState("1")
   const [draftLocalRate, setDraftLocalRate] = useState("1")
-  const [draftOfficialRate, setDraftOfficialRate] = useState("7.25")
+  const [draftOfficialRate, setDraftOfficialRate] = useState(String(DEFAULT_OFFICIAL_USD_CNY_RATE))
   const [previewRates, setPreviewRates] = useState<
     { defaultQuotaCNY?: number; localQuotaCNY?: number; officialUSDCNY?: number } | undefined
   >(undefined)
@@ -88,7 +88,7 @@ export function RealModelPricingPage() {
     if (!snapshot?.exchange_rates || previewRates) return
     setDraftDefaultRate(String(snapshot.exchange_rates.default_quota_cny_rate ?? 1))
     setDraftLocalRate(String(snapshot.exchange_rates.local_quota_cny_rate ?? 1))
-    setDraftOfficialRate(String(snapshot.exchange_rates.official_usd_cny_rate ?? 7.25))
+    setDraftOfficialRate(String(snapshot.exchange_rates.official_usd_cny_rate ?? DEFAULT_OFFICIAL_USD_CNY_RATE))
   }, [snapshot?.exchange_rates, previewRates])
 
   const channelsMap = useMemo(() => {

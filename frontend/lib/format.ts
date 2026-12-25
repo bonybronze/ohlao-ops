@@ -131,6 +131,14 @@ export function ratioDelta(from: number | null | undefined, to: number) {
   return { direction, pct: `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%` }
 }
 
+/** 默认 USD → CNY 参考汇率（与后端 config.OfficialUSDCNYRateDefault 对齐）。 */
+export const DEFAULT_OFFICIAL_USD_CNY_RATE = 7.25
+
+/** 判断渠道类型是否支持上游 API 密钥管理与分发。 */
+export function channelSupportsKeyManagement(type: string | null | undefined): boolean {
+  return type === "newapi" || type === "sub2api" || type === "third_party_relay"
+}
+
 /** 把 ChannelType "newapi"/"sub2api"/"third_party_media"/"ollama"/"api_compat"/"third_party_relay" 转成显示名。 */
 export function channelTypeLabel(t: string) {
   switch (t) {

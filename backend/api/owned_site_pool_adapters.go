@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -134,13 +135,48 @@ func accountLedgerCandidateURLs(baseURL, kind string) []string {
 		urls = append(urls, raw)
 	}
 
+	extraCPABases := func() []string {
+		raw := strings.TrimSpace(os.Getenv("OPS_CPA_EXTRA_BASE_URLS"))
+		if raw == "" {
+			return nil
+		}
+		var out []string
+		for _, part := range strings.Split(raw, ",") {
+			if trimmed := strings.TrimRight(strings.TrimSpace(part), "/"); trimmed != "" {
+				out = append(out, trimmed)
+			}
+		}
+		return out
+	}()
+	baseIsLoopback := func(raw string) bool {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" {
+			return true
+		}
+		if !strings.Contains(trimmed, "://") {
+			trimmed = "http://" + trimmed
+		}
+		u, err := url.Parse(trimmed)
+		if err != nil {
+			return false
+		}
+		host := strings.ToLower(strings.TrimSpace(u.Hostname()))
+		return host == "127.0.0.1" || host == "localhost" || host == "::1"
+	}(baseURL)
+
 	if kind == "cpa" {
 		endpoint := "/v0/management/plugins/cpa-account-guard-lite/ledger"
 		for _, base := range cpaManagementBaseURLs(baseURL) {
 			add(collectorURL(base, endpoint))
 		}
-		add("http://cli-proxy-api:8317" + endpoint)
-		add("http://127.0.0.1:8317" + endpoint)
+		for _, extra := range extraCPABases {
+			for _, base := range cpaManagementBaseURLs(extra) {
+				add(collectorURL(base, endpoint))
+			}
+		}
+		if baseIsLoopback {
+			add("http://127.0.0.1:8317" + endpoint)
+		}
 	}
 
 	if strings.TrimSpace(baseURL) != "" {
@@ -161,8 +197,16 @@ func accountLedgerCandidateURLs(baseURL, kind string) []string {
 	}
 
 	if kind == "cpa" {
-		add("http://cpa-usage-keeper:18180/keeper/api/v1/usage/identities?page=1&page_size=500")
-		add("http://127.0.0.1:18180/keeper/api/v1/usage/identities?page=1&page_size=500")
+		for _, extra := range extraCPABases {
+			if strings.Contains(extra, "/keeper") {
+				add(collectorURL(extra, "/api/v1/usage/identities?page=1&page_size=500"))
+			} else {
+				add(collectorURL(extra, "/keeper/api/v1/usage/identities?page=1&page_size=500"))
+			}
+		}
+		if baseIsLoopback {
+			add("http://127.0.0.1:18180/keeper/api/v1/usage/identities?page=1&page_size=500")
+		}
 	}
 	return urls
 }

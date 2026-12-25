@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -506,14 +507,23 @@ func isOHLaoLocalPoolBaseURL(raw string) bool {
 	if value == "" {
 		return false
 	}
-	return strings.HasPrefix(value, "http://10.") ||
+	if strings.HasPrefix(value, "http://10.") ||
 		strings.HasPrefix(value, "http://172.") ||
 		strings.HasPrefix(value, "http://192.168.") ||
 		strings.HasPrefix(value, "http://127.") ||
-		strings.HasPrefix(value, "http://localhost") ||
-		strings.HasPrefix(value, "http://cli-proxy-api:") ||
-		strings.HasPrefix(value, "http://cpa-openai-compat:") ||
-		strings.HasPrefix(value, "http://glm-anthropic-adapter:")
+		strings.HasPrefix(value, "http://localhost") {
+		return true
+	}
+	if strings.HasPrefix(value, "http://") {
+		if u, err := url.Parse(value); err == nil {
+			host := strings.TrimSpace(u.Hostname())
+			// Single-label HTTP hostnames (e.g. Docker Compose internal services) have no dot.
+			if host != "" && !strings.Contains(host, ".") && !strings.Contains(host, ":") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func isOHLaoOwnedPoolAccount(accountType, baseURL string) bool {
@@ -640,9 +650,7 @@ func loadOHLaoRateMonitorBilling(ctx context.Context, db *sql.DB, r ohlaoBilling
 					when lower(coalesce(a.credentials->>'base_url', '')) like 'http://192.168.%' then true
 					when lower(coalesce(a.credentials->>'base_url', '')) like 'http://127.%' then true
 					when lower(coalesce(a.credentials->>'base_url', '')) like 'http://localhost%' then true
-					when lower(coalesce(a.credentials->>'base_url', '')) like 'http://cli-proxy-api:%' then true
-					when lower(coalesce(a.credentials->>'base_url', '')) like 'http://cpa-openai-compat:%' then true
-					when lower(coalesce(a.credentials->>'base_url', '')) like 'http://glm-anthropic-adapter:%' then true
+					when lower(coalesce(a.credentials->>'base_url', '')) ~ '^http://[^./:]+(:[0-9]+)?(/|$)' then true
 					else false
 				end as is_local_pool,
 				(lower(coalesce(u2.email, '')) = any($3)) as is_internal_user,

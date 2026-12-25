@@ -49,7 +49,7 @@ func TestGroupStatusAuthorization(t *testing.T) {
 		t.Fatalf("public unauthenticated status = %d, want 403", pubRec.Code)
 	}
 
-	for _, addr := range []string{"127.0.0.1:4321", "100.89.170.4:5555"} {
+	for _, addr := range []string{"127.0.0.1:4321", "100.64.0.10:5555"} {
 		req := httptest.NewRequest(http.MethodGet, "/api/ohlao/group-status", nil)
 		req.RemoteAddr = addr
 		rec := httptest.NewRecorder()

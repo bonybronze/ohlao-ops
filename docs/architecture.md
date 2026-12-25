@@ -19,5 +19,5 @@ OPS 采用 **单体全栈二进制架构**：前端由 Vite 构建后通过 `//g
 | `backend/jobs/` & `scheduler/` | 周期采集、次日 00:01 日结首采、Cron 调度心跳与 CPU 资源守护 |
 | `backend/sub2api/` | 主站 PG 只读连接池与 `api` / `db` 双模式调度写回适配器 |
 | `backend/storage/` | GORM 模型（PG 30s 超时防护 / SQLite WAL、日结冻结账本、充值台账与模型异动流水） |
-| `backend/dispatch/` / `notify/` / `security/` | 自适应调度引擎、7 类通道分级防抖通知与 8 维只读安全巡检 |
-| `frontend/` | React 19 + TypeScript + Vite SPA，消费 `@ai-design-system/*`（`v1.23.0`）令牌与组件，支持路由按需加载 |
+| `backend/dispatch/` / `notify/` / `security/` | 自适应调度引擎、9 类通道分级防抖通知与 8 维只读安全巡检 |
+| `frontend/` | React 19 + TypeScript + Vite SPA，消费 `@ai-design-system/*`（`v1.38.1`）令牌与组件，支持路由按需加载 |
