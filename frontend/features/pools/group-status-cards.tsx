@@ -790,43 +790,53 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
                 {card.name}
               </p>
             </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[0.72rem] text-muted-foreground">
-              <PlatformBadge platform={card.platform || platformLabel(card.platform)} compact />
+            {/* Plain meta line: text + separators only, no capsule tags. */}
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.72rem] text-muted-foreground">
+              <PlatformBadge platform={card.platform || platformLabel(card.platform)} compact plain />
               {card.rateMultiplier != null && card.rateMultiplier > 0 ? (
-                <span className="ops-badge-radius border border-border/65 bg-muted/45 px-1.5 py-px font-mono">×{formatRateMultiplier(card.rateMultiplier)}</span>
+                <>
+                  <span aria-hidden="true" className="text-muted-foreground/40">·</span>
+                  <span className="font-mono tabular-nums">×{formatRateMultiplier(card.rateMultiplier)}</span>
+                </>
               ) : null}
-              <span className="inline-flex items-center gap-0.5 ops-badge-radius border border-border/65 bg-muted/45 px-1.5 py-px font-mono tabular-nums">
+              <span aria-hidden="true" className="text-muted-foreground/40">·</span>
+              <span className="inline-flex items-center gap-0.5 font-mono tabular-nums" title="可用账号 / 总账号">
                 <Layers className="size-2.5" />
                 {card.availableAccounts}/{card.totalAccounts}
               </span>
               {card.availableBalanceUSD != null ? (
-                <span
-                  className={cn(
-                    "ops-badge-radius px-1.5 py-px font-mono font-medium tabular-nums",
-                    (card.lowBalanceChannelCount ?? 0) > 0
-                      ? "bg-warning/15 text-warning"
-                      : "bg-success/12 text-success",
-                  )}
-                  title={`绑定 ${card.balanceChannelCount ?? 0} 个渠道去重可用余额`}
-                >
-                  ${card.availableBalanceUSD >= 1000 ? `${(card.availableBalanceUSD / 1000).toFixed(1)}k` : card.availableBalanceUSD.toFixed(2)}
-                </span>
+                <>
+                  <span aria-hidden="true" className="text-muted-foreground/40">·</span>
+                  <span
+                    className={cn(
+                      "font-mono font-medium tabular-nums",
+                      (card.lowBalanceChannelCount ?? 0) > 0 ? "text-warning" : "text-success",
+                    )}
+                    title={`绑定 ${card.balanceChannelCount ?? 0} 个渠道去重可用余额`}
+                  >
+                    ${card.availableBalanceUSD >= 1000 ? `${(card.availableBalanceUSD / 1000).toFixed(1)}k` : card.availableBalanceUSD.toFixed(2)}
+                  </span>
+                </>
               ) : null}
               {card.avgQuotaRemainingPct != null ? (
-                <span className="ops-badge-radius bg-brand/12 px-1.5 py-px font-mono font-medium text-brand tabular-nums">
-                  余量 {card.avgQuotaRemainingPct.toFixed(0)}%
-                </span>
+                <>
+                  <span aria-hidden="true" className="text-muted-foreground/40">·</span>
+                  <span className="font-mono font-medium text-brand tabular-nums">
+                    余量 {card.avgQuotaRemainingPct.toFixed(0)}%
+                  </span>
+                </>
               ) : null}
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-2 pt-0.5">
             {card.fingerprint && card.fingerprint.sample_count > 0 ? (
-              <FingerprintBadge fingerprint={card.fingerprint} compact />
+              <FingerprintBadge fingerprint={card.fingerprint} compact plain />
             ) : null}
-            <Badge variant="outline" className={cn("px-1.5 py-0 ops-text-2xs", toneBadgeClass(card.tone))}>
+            <span className={cn("inline-flex items-center gap-1.5 ops-text-2xs font-medium whitespace-nowrap", toneTextClass(card.tone))}>
+              <span className={cn("size-1.5 shrink-0 rounded-full", toneDotClass(card.tone))} />
               {card.statusLabel}
-            </Badge>
+            </span>
             <ChevronRight className="size-3.5 text-muted-foreground opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
           </div>
         </div>

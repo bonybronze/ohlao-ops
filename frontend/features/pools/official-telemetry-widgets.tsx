@@ -231,32 +231,42 @@ export const OfficialStatusStrip = memo(function OfficialStatusStrip({
   )
 })
 
-export function fingerprintBadgeMeta(status?: string, label?: string): { label: string; cls: string } {
+export function fingerprintBadgeMeta(status?: string, label?: string): { label: string; cls: string; dotCls: string; textCls: string } {
   switch (status) {
     case "verified":
       return {
         label: label || "指纹一致",
         cls: "border-success/35 bg-success/10 text-success",
+        dotCls: "bg-success",
+        textCls: "text-success",
       }
     case "mismatch":
       return {
         label: label || "模型不一致",
         cls: "border-danger/40 bg-danger/10 text-danger",
+        dotCls: "bg-danger",
+        textCls: "text-danger",
       }
     case "suspect":
       return {
         label: label || "轻微漂移",
         cls: "border-warning/40 bg-warning/10 text-warning",
+        dotCls: "bg-warning",
+        textCls: "text-warning",
       }
     case "degraded":
       return {
         label: label || "体验偏慢",
         cls: "border-warning/40 bg-warning/10 text-warning",
+        dotCls: "bg-warning",
+        textCls: "text-warning",
       }
     default:
       return {
         label: label || "暂无采样",
         cls: "border-border bg-muted/40 text-muted-foreground",
+        dotCls: "bg-muted-foreground/40",
+        textCls: "text-muted-foreground",
       }
   }
 }
@@ -264,9 +274,12 @@ export function fingerprintBadgeMeta(status?: string, label?: string): { label: 
 export const FingerprintBadge = memo(function FingerprintBadge({
   fingerprint,
   compact = false,
+  plain = false,
 }: {
   fingerprint?: OHLaoVerificationFingerprint | null
   compact?: boolean
+  /** Plain text form: status dot + label only, no capsule border/background. */
+  plain?: boolean
 }) {
   if (!fingerprint) return null
   const meta = fingerprintBadgeMeta(fingerprint.status, fingerprint.status_label)
@@ -281,6 +294,24 @@ export const FingerprintBadge = memo(function FingerprintBadge({
     fingerprint.ultrafast_rate > 0 ? `UltraFast ${fingerprint.ultrafast_rate.toFixed(1)}%` : null,
     fingerprint.issues && fingerprint.issues.length > 0 ? `异常项：${fingerprint.issues.join("；")}` : null,
   ].filter(Boolean)
+
+  if (plain) {
+    return (
+      <span
+        className={cn(
+          "inline-flex shrink-0 items-center gap-1.5 ops-text-2xs font-medium whitespace-nowrap tabular-nums",
+          meta.textCls,
+        )}
+        title={tipParts.join("\n")}
+      >
+        <span className={cn("size-1.5 shrink-0 rounded-full", meta.dotCls)} />
+        <span>{meta.label}</span>
+        {!compact && fingerprint.checked_count > 0 && fingerprint.status !== "verified" ? (
+          <span>{fingerprint.model_match_rate.toFixed(0)}%</span>
+        ) : null}
+      </span>
+    )
+  }
 
   return (
     <Badge

@@ -146,14 +146,33 @@ export function PlatformIcon({
 export function PlatformBadge({
   platform,
   compact = false,
+  plain = false,
   className,
 }: {
   platform?: string | null
   compact?: boolean
+  /** Plain text form: platform icon + label only, no capsule border/background. */
+  plain?: boolean
   className?: string
 }) {
   if (!platform || !platform.trim()) return null
   const meta = getPlatformVisualMeta(platform)
+  if (plain) {
+    return (
+      <span
+        data-platform={meta.key}
+        title={`平台：${meta.label}`}
+        className={cn(
+          "inline-flex shrink-0 items-center gap-1 font-medium whitespace-nowrap text-foreground/75",
+          compact ? "ops-text-2xs leading-4" : "text-[0.72rem] leading-4",
+          className,
+        )}
+      >
+        <PlatformIcon platform={platform} className={compact ? "size-3" : "size-3.5"} />
+        <span>{meta.label}</span>
+      </span>
+    )
+  }
   return (
     <span
       data-platform={meta.key}

@@ -75,4 +75,12 @@ describe("Scheduler empty/ungrouped grouping and PlatformBadge", () => {
     expect(screen.getByText("Antigravity")).toBeInTheDocument()
     expect(container.querySelectorAll("svg")).toHaveLength(4)
   })
+
+  it("plain PlatformBadge is icon + text with no capsule border or background", () => {
+    const { container } = render(<PlatformBadge platform="openai" compact plain />)
+    const badge = container.querySelector('[data-platform="openai"]')
+    expect(badge).toBeTruthy()
+    expect(badge?.className).not.toMatch(/border|bg-|ops-badge-radius/)
+    expect(screen.getByText("OpenAI")).toBeInTheDocument()
+  })
 })
