@@ -122,7 +122,7 @@ export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
           ) : null}
         </Link>
 
-        <span className="hidden h-3.5 w-px bg-border/80 sm:inline-block" aria-hidden="true" />
+        <span className="hidden h-3.5 w-px bg-border/80 2xl:inline-block" aria-hidden="true" />
 
         {/* 智能调控与密钥池意图直达态势 */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

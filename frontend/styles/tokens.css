@@ -75,7 +75,7 @@
   --border: var(--ui-border);
   --input: rgba(15, 23, 42, 0.13);
   --ring: var(--ui-accent);
-  --ops-badge-radius: min(var(--ui-badge-radius, 5px), 5px);
+  --ops-badge-radius: var(--ui-badge-radius, var(--ui-radius-control-capped, 6px));
   --ops-surface-border: rgba(15, 23, 42, 0.08);
   --ops-surface-border-hover: rgba(15, 23, 42, 0.15);
   --ops-surface-highlight: rgba(255, 255, 255, 0.6);

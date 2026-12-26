@@ -96,7 +96,7 @@ export function AccountPoolPanel({
             className="group rounded-lg border border-border bg-background"
           >
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 text-left [&::-webkit-details-marker]:hidden">
-              <div>
+              <div className="min-w-0 flex-1 text-left">
                 <p className="text-sm font-semibold text-foreground">开源号池与网关联合总账</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">显示号池账号明细与当前主站匹配的客户扣费。</p>
               </div>

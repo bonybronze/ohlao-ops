@@ -24,7 +24,7 @@ export interface UiWaterfallBridgeProps {
 
 const DEFAULT_VB_W = 500
 const DEFAULT_VB_H = 160
-const PAD = { l: 46, r: 10, t: 24, b: 30 }
+const PAD = { l: 46, r: 10, t: 24, b: 34 }
 
 function formatSignedShort(value: number): string {
   if (!Number.isFinite(value) || Math.abs(value) < 0.005) return "$0"
@@ -201,11 +201,12 @@ export const UiWaterfallBridge = memo(function UiWaterfallBridge({
             const h = Math.max(isZeroStep ? 2.5 : 4.5, yBot - yTop)
             const hot = hoveredIdx === idx
             const dimmed = hoveredIdx != null && !hot
+            const placeBelow = item.effectiveDelta < 0 && yBot + 18 <= svgH - 18
             const valY =
               item.effectiveDelta >= 0
                 ? Math.max(13, yTop - 6)
-                : yBot + 14 <= svgH - 20
-                  ? yBot + 13
+                : placeBelow
+                  ? yBot + 6
                   : Math.max(13, yTop - 6)
 
             return (
@@ -239,6 +240,7 @@ export const UiWaterfallBridge = memo(function UiWaterfallBridge({
                   x={cx}
                   y={valY}
                   textAnchor="middle"
+                  dominantBaseline={placeBelow ? "hanging" : "auto"}
                   fontSize="10.5"
                   fontFamily="var(--font-mono, monospace)"
                   fontWeight={hot || item.kind === "total" ? "600" : "500"}
@@ -246,9 +248,9 @@ export const UiWaterfallBridge = memo(function UiWaterfallBridge({
                     isZeroStep
                       ? "var(--muted-foreground)"
                       : item.effectiveDelta < 0
-                        ? "var(--danger)"
+                        ? "var(--ops-status-danger-fg, var(--danger))"
                         : item.kind === "total"
-                          ? "var(--success)"
+                          ? "var(--ops-status-success-fg, var(--success))"
                           : "var(--foreground)"
                   }
                   opacity={dimmed ? 0.45 : isZeroStep ? 0.65 : 1}

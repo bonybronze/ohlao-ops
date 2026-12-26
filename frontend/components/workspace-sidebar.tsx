@@ -335,23 +335,23 @@ export function WorkspaceSidebar() {
         </nav>
       </SidebarContent>
       <SidebarFooter className="hidden border-t border-sidebar-border/60 p-2 md:block group-data-[collapsible=icon]:px-1.5">
-        <div data-ui-spotlight="soft" className="ops-sidebar-dock flex items-center justify-between gap-1.5 rounded-[min(var(--ui-radius),8px)] border border-sidebar-border/75 bg-muted/40 px-2 py-1.5 text-[0.72rem] text-muted-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0">
+        <div data-ui-spotlight="soft" className="ops-sidebar-dock flex items-center justify-between gap-1 rounded-[var(--ops-radius-control)] border border-sidebar-border/75 bg-muted/40 px-2 py-1.5 text-[0.72rem] text-muted-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0">
           <button
             type="button"
             onClick={() => {
               setOpenMobile(false)
               openCommandPalette()
             }}
-            className="inline-flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground group-data-[collapsible=icon]:size-[34px] group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-[var(--ui-radius)] group-data-[collapsible=icon]:hover:bg-[var(--ops-state-hover)]"
+            className="inline-flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-1 font-medium text-muted-foreground transition-colors hover:text-foreground group-data-[collapsible=icon]:size-[34px] group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-[var(--ui-radius)] group-data-[collapsible=icon]:hover:bg-[var(--ops-state-hover)]"
             aria-label="打开命令面板"
             title={`快速跳转 (${isMac ? "⌘K" : "Ctrl+K"})`}
           >
             <span className="inline-flex min-w-0 items-center gap-1.5">
               <Search className="size-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate group-data-[collapsible=icon]:hidden">快速跳转</span>
+              <span className="whitespace-nowrap group-data-[collapsible=icon]:hidden">快速跳转</span>
             </span>
-            <kbd className="ops-kbd-key shrink-0 rounded border border-border/80 bg-card px-1.5 py-0.5 font-mono text-[0.65rem] leading-none text-muted-foreground group-data-[collapsible=icon]:hidden">
-              {isMac ? "⌘K" : "Ctrl K"}
+            <kbd className="ops-kbd-key shrink-0 rounded-[var(--ui-radius-sm,4px)] border border-border/80 bg-card px-1.5 py-0.5 font-mono text-[0.65rem] leading-none text-muted-foreground group-data-[collapsible=icon]:hidden">
+              {isMac ? "⌘K" : "^K"}
             </kbd>
           </button>
           <button

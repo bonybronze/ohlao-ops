@@ -75,7 +75,7 @@ describe('visual weight token ladder', () => {
     expect(globalsCss).toContain('--text-xs: 0.8125rem;')
     expect(globalsCss).toContain('--text-sm: 0.9375rem;')
     expect(globalsCss).toContain('--ops-radius-inner:max(0px,calc(var(--ops-radius-panel) - 6px))')
-    expect(globalsCss).toContain('--ops-style-control-radius:min(var(--ui-radius-control-capped,var(--ui-radius,6px)),12px)')
+    expect(globalsCss).toContain('--ops-style-control-radius:var(--ui-radius-control-capped,var(--ui-radius,6px))')
     expect(globalsCss).not.toContain('--ops-style-control-radius:999px')
     expect(globalsCss).not.toContain('min(var(--ops-radius-control),8px)')
     // 防止全局未限定 [data-state='checked'] 污染 Checkbox / Switch 顶缘白边，且禁止主按钮多层渐变+黑框叠影

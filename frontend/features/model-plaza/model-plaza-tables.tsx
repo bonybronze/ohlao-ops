@@ -512,7 +512,7 @@ export function AggregatedModelsTable({
                           key={chName}
                           variant="quiet"
                           tone={item.mismatch_channels?.includes(chName) ? "danger" : "neutral"}
-                          className="max-w-[92px] truncate"
+                          className="max-w-[136px] truncate"
                           title={
                             item.mismatch_channels?.includes(chName)
                               ? `${chName}（标准价偏离官价）`

@@ -17,11 +17,11 @@
     "lint": "tsc --noEmit --incremental false"
   },
   "dependencies": {
-    "@ai-design-system/effects": "file:vendor/ai-design-system-effects-1.43.1.tgz",
-    "@ai-design-system/react": "file:vendor/ai-design-system-react-1.43.1.tgz",
-    "@ai-design-system/stream": "file:vendor/ai-design-system-stream-1.43.1.tgz",
-    "@ai-design-system/styles": "file:vendor/ai-design-system-styles-1.43.1.tgz",
-    "@ai-design-system/tokens": "file:vendor/ai-design-system-tokens-1.43.1.tgz",
+    "@ai-design-system/effects": "file:vendor/ai-design-system-effects-1.43.2.tgz",
+    "@ai-design-system/react": "file:vendor/ai-design-system-react-1.43.2.tgz",
+    "@ai-design-system/stream": "file:vendor/ai-design-system-stream-1.43.2.tgz",
+    "@ai-design-system/styles": "file:vendor/ai-design-system-styles-1.43.2.tgz",
+    "@ai-design-system/tokens": "file:vendor/ai-design-system-tokens-1.43.2.tgz",
     "@fontsource-variable/geist": "^5.1.0",
     "@fontsource-variable/geist-mono": "^5.1.0",
     "@fontsource-variable/manrope": "^5.3.2",
@@ -70,11 +70,11 @@
   },
   "pnpm": {
     "overrides": {
-      "@ai-design-system/effects": "file:vendor/ai-design-system-effects-1.43.1.tgz",
-      "@ai-design-system/react": "file:vendor/ai-design-system-react-1.43.1.tgz",
-      "@ai-design-system/stream": "file:vendor/ai-design-system-stream-1.43.1.tgz",
-      "@ai-design-system/styles": "file:vendor/ai-design-system-styles-1.43.1.tgz",
-      "@ai-design-system/tokens": "file:vendor/ai-design-system-tokens-1.43.1.tgz"
+      "@ai-design-system/effects": "file:vendor/ai-design-system-effects-1.43.2.tgz",
+      "@ai-design-system/react": "file:vendor/ai-design-system-react-1.43.2.tgz",
+      "@ai-design-system/stream": "file:vendor/ai-design-system-stream-1.43.2.tgz",
+      "@ai-design-system/styles": "file:vendor/ai-design-system-styles-1.43.2.tgz",
+      "@ai-design-system/tokens": "file:vendor/ai-design-system-tokens-1.43.2.tgz"
     }
   }
 }

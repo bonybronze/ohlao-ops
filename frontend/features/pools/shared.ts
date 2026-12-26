@@ -389,7 +389,7 @@ export function toneTextClass(tone: StatusTone) {
 export function healthCardClass(tone: StatusTone) {
   if (tone === "danger") return "border-danger/25 bg-danger/[0.03]"
   if (tone === "warning") return "border-warning/25 bg-warning/[0.03]"
-  if (tone === "idle") return "border-border bg-muted/[0.18] text-muted-foreground"
+  if (tone === "idle") return "border-border"
   return "border-border"
 }
 

@@ -20,12 +20,12 @@ html.ui-theme{
   --ops-style-border:var(--ui-frame,var(--ops-base-border));
   --ops-style-card-shadow:var(--ui-shadow,none);
   --ops-style-button-shadow:var(--ui-button-shadow,0 0 0 transparent);
-  --ops-style-control-radius:min(var(--ui-radius-control-capped,var(--ui-radius,6px)),12px);
+  --ops-style-control-radius:var(--ui-radius-control-capped,var(--ui-radius,6px));
   --ops-style-topbar-radius:min(var(--ui-panel-radius,12px),18px);
-  --ops-style-nav-radius:min(var(--ui-radius-control-capped,var(--ui-radius,6px)),12px);
+  --ops-style-nav-radius:var(--ui-radius-control-capped,var(--ui-radius,6px));
   --ops-style-heading-weight:var(--ui-heading-weight,600);
   --ops-style-heading-tracking:var(--ui-heading-tracking,-.015em);
-  --ops-badge-radius:min(var(--ui-badge-radius,5px),6px)}
+  --ops-badge-radius:var(--ui-badge-radius,var(--ui-radius-control-capped,6px))}
 html.ui-theme.dark{--ops-style-ink:#f2f3f6}
 /* 仅保留非 L0 的 OPS 布局密度与玻璃顶栏折射微调 */
 html.ui-theme[data-ui-design='ios'],
@@ -229,12 +229,14 @@ html.ui-theme.dark .ops-shell .ops-brand-mark{
   border:var(--ops-style-border-width) solid var(--ops-style-border);
   border-radius:min(var(--ops-style-control-radius),9px);
   box-shadow:var(--ops-style-button-shadow)}
-/* 深色主按钮前景：浅 accent 配深字（蓝系保留白字并压深底） */
+/* 深色主按钮前景：保留 --brand/--primary 为明亮 --ui-accent 供文字与激活徽章清晰可读，仅对实心主按钮背景微压深保白字对比 */
 html.ui-theme.dark[data-ops-base]:not([data-ui-palette='ios']):not([data-ui-palette='glacier']){
   --brand-foreground:#14171f; --primary-foreground:#14171f; --sidebar-primary-foreground:#14171f}
 html.ui-theme.dark[data-ops-base]:is([data-ui-palette='ios'],[data-ui-palette='glacier']){
-  --brand:color-mix(in srgb,#2f7cf6 86%,#000); --primary:color-mix(in srgb,#2f7cf6 86%,#000);
+  --brand:var(--ui-accent); --primary:var(--ui-accent);
   --brand-foreground:#ffffff; --primary-foreground:#ffffff}
+html.ui-theme.dark[data-ops-base]:is([data-ui-palette='ios'],[data-ui-palette='glacier']) :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) [data-slot='button'][data-variant='default']{
+  background:color-mix(in srgb,var(--ui-accent) 72%,#0a2351)}
 /* 深色状态：fg/bg/solid 已拆 token（见 @layer tokens .dark），
    实心白字走 --ops-status-*-solid，不再把 --danger 压深牺牲小字对比 */
 html.ui-theme.dark[data-ops-base]{
@@ -247,9 +249,9 @@ html.ui-theme[data-ops-base] .ops-shell .ui-craft-card{
    圆角单源阶梯：control（按钮/输入/选择/分段项/开关/导航）→ track=control+3（分段轨道）
    → badge（主题徽章）→ panel（卡片）。material 胶囊、carbon 方角都是整套跟随，不再一圆一方。 */
 html.ui-theme{
-  --ops-radius-control:min(var(--ops-style-control-radius,var(--ui-radius)),12px);
-  --ops-radius-track:calc(var(--ops-radius-control) + 3px);
-  --ops-radius-panel:min(var(--ui-panel-radius,var(--ui-radius)),18px);
+  --ops-radius-control:min(var(--ops-style-control-radius,var(--ui-radius,6px)),18px);
+  --ops-radius-track:var(--ui-radius-track,calc(var(--ops-radius-control) + 3px));
+  --ops-radius-panel:min(var(--ui-panel-radius,var(--ui-radius)),24px);
   --ops-radius-inner:max(0px,calc(var(--ops-radius-panel) - 6px))}
 /* 全站中文可读字号下限：抬升 10~11px 微小字至 12.5px（0.78125rem），随根字号 16px 等比缩放 */
 html.ui-theme .ops-shell :is(.text-\[10px\],.text-\[11px\],.text-\[0\.65rem\],.text-\[0\.6875rem\],.text-\[0\.7rem\],.text-\[0\.72rem\]){
