@@ -52,7 +52,7 @@ html.ui-theme.dark[data-ops-base] .ops-workspace-sidebar [data-slot='sidebar-inn
 html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{
   border-radius:var(--ops-style-topbar-radius);
   border:var(--ops-style-border-width) solid var(--ops-style-border);
-  backdrop-filter:var(--ops-style-topbar-blur);-webkit-backdrop-filter:var(--ops-style-topbar-blur)}
+  -webkit-backdrop-filter:var(--ops-style-topbar-blur);backdrop-filter:var(--ops-style-topbar-blur)}
 html.ui-theme[data-ui-design='brutal'] .ops-shell header.ops-workspace-header,
 html.ui-theme[data-ui-design='geist'] .ops-shell header.ops-workspace-header,
 html.ui-theme[data-ui-design='carbon'] .ops-shell header.ops-workspace-header,
@@ -215,6 +215,14 @@ html.ui-theme.dark[data-ops-base] .ops-workspace-sidebar [data-slot='sidebar-inn
   border:var(--ops-style-border-width) solid var(--ops-style-border);
   border-radius:var(--ui-panel-radius);
   box-shadow:var(--ops-style-card-shadow)}
+/* Liquid Glass (ios) 实时雾度直通：卡片/侧栏/顶栏消费 --ops-ios-* 响应清透/柔霜/冰川与 0%–100% 滑块 */
+html.ui-theme[data-ui-design='ios'][data-ops-base] .ops-shell :is([data-slot='card'],.ops-surface,.ops-panel,.ui-craft-card-inner):not(.ops-kpi-hero){
+  background:var(--ops-ios-sheen),var(--ops-ios-card-fill)}
+html.ui-theme[data-ui-design='ios'][data-ops-base] .ops-workspace-sidebar [data-slot='sidebar-inner'],
+html.ui-theme[data-ui-design='ios'][data-ops-base] .ops-shell header.ops-workspace-header{
+  background:var(--ops-ios-sheen),var(--ops-ios-chrome-fill);
+  -webkit-backdrop-filter:blur(var(--ops-ios-blur,14px)) saturate(var(--ops-ios-sat,1.45)) brightness(var(--ops-ios-bri,1.04));
+  backdrop-filter:blur(var(--ops-ios-blur,14px)) saturate(var(--ops-ios-sat,1.45)) brightness(var(--ops-ios-bri,1.04))}
 html.ui-theme.dark[data-ops-base] .ops-shell :is(.ops-navigation-link,.ops-navigation-sublink)[data-active='true']{
   border-color:rgba(255,255,255,.07);
   background:color-mix(in oklch,var(--brand) 16%,var(--ops-surface-panel) 84%);

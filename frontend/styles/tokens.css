@@ -417,33 +417,33 @@
 
 /* ---------- Liquid Glass 液态玻璃与各设计语言几何材质校准（保留晶透光泽与高光棱线，收敛 999px 防裁切） ---------- */
 .ui-theme[data-ui-design='ios'] {
-  --ops-ios-blur: 1.5px;
-  --ops-ios-sat: 2.02;
-  --ops-ios-bri: 1.07;
+  --ops-ios-blur: 4px;
+  --ops-ios-sat: 1.45;
+  --ops-ios-bri: 1.04;
   --ops-ios-base: #ffffff;
-  --ops-ios-gt: clamp(8%, calc(8% + var(--ui-glass-tint, 14%) * 0.80), 88%);
+  --ops-ios-gt: clamp(10%, calc(10% + var(--ui-glass-tint, 14%) * 0.80), 88%);
   --ops-ios-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.05) 44%, rgba(255, 255, 255, 0.18) 100%);
-  --ops-ios-card-fill: color-mix(in srgb, var(--ops-ios-base) clamp(10%, calc(var(--ops-ios-gt) + 4%), 92%), transparent);
-  --ops-ios-chrome-fill: color-mix(in srgb, var(--ops-ios-base) clamp(16%, calc(var(--ops-ios-gt) + 10%), 95%), transparent);
+  --ops-ios-card-fill: color-mix(in srgb, var(--ops-ios-base) clamp(14%, calc(var(--ops-ios-gt) + 4%), 92%), transparent);
+  --ops-ios-chrome-fill: color-mix(in srgb, var(--ops-ios-base) clamp(22%, calc(var(--ops-ios-gt) + 12%), 95%), transparent);
   --ui-section-fill: var(--ops-ios-sheen), var(--ops-ios-card-fill);
 }
 
 .ui-theme[data-ui-design='ios'][data-ui-glass='clear'] {
-  --ops-ios-blur: 1.5px;
-  --ops-ios-sat: 2.02;
-  --ops-ios-bri: 1.07;
+  --ops-ios-blur: 4px;
+  --ops-ios-sat: 1.45;
+  --ops-ios-bri: 1.04;
 }
 
 .ui-theme[data-ui-design='ios'][data-ui-glass='regular'] {
   --ops-ios-blur: 14px;
-  --ops-ios-sat: 1.72;
-  --ops-ios-bri: 1.03;
+  --ops-ios-sat: 1.38;
+  --ops-ios-bri: 1.02;
 }
 
 .ui-theme[data-ui-design='ios'][data-ui-glass='tinted'] {
   --ops-ios-base: #e6f4ff;
   --ops-ios-blur: 20px;
-  --ops-ios-sat: 1.32;
+  --ops-ios-sat: 1.24;
   --ops-ios-bri: 1.01;
   --ops-surface-border: rgba(125, 211, 252, 0.56);
 }

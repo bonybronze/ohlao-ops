@@ -19,16 +19,22 @@ html[data-ui-font-size] {
   -webkit-backdrop-filter: none;
 }
 
-[data-ui-design='ios'] .ui-ap-panel,
-[data-ui-design='glass'] .ui-ap-panel {
-  background: color-mix(in srgb, var(--popover) 95%, transparent);
+[data-ui-design='ios'] .ui-ap-panel {
+  background: var(--ops-ios-sheen), var(--ops-ios-chrome-fill);
   border-color: var(--ops-surface-border);
-  backdrop-filter: blur(var(--ui-blur-md)) saturate(140%);
-  -webkit-backdrop-filter: blur(var(--ui-blur-md)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--ops-ios-blur, 14px)) saturate(var(--ops-ios-sat, 1.45)) brightness(var(--ops-ios-bri, 1.04));
+  backdrop-filter: blur(var(--ops-ios-blur, 14px)) saturate(var(--ops-ios-sat, 1.45)) brightness(var(--ops-ios-bri, 1.04));
   box-shadow: var(--ops-shadow-overlay);
 }
 
-[data-ui-design='ios'][data-ui-mode='dark'] .ui-ap-panel,
+[data-ui-design='glass'] .ui-ap-panel {
+  background: color-mix(in srgb, var(--popover) 95%, transparent);
+  border-color: var(--ops-surface-border);
+  -webkit-backdrop-filter: blur(var(--ui-blur-md)) saturate(140%);
+  backdrop-filter: blur(var(--ui-blur-md)) saturate(140%);
+  box-shadow: var(--ops-shadow-overlay);
+}
+
 [data-ui-design='glass'][data-ui-mode='dark'] .ui-ap-panel {
   background: color-mix(in srgb, var(--popover) 95%, transparent);
   border-color: var(--ops-surface-border);
@@ -73,11 +79,11 @@ html[data-ui-font-size] {
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  [data-ui-design='ios'] .ui-ap-panel,
-  [data-ui-design='glass'] .ui-ap-panel {
+  [data-ui-design='ios']:not([data-ui-force-glass='true']):not([data-ui-force-glass='true'] *) .ui-ap-panel,
+  [data-ui-design='glass']:not([data-ui-force-glass='true']):not([data-ui-force-glass='true'] *) .ui-ap-panel {
     background: var(--popover);
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 
@@ -1228,7 +1234,7 @@ html.ui-theme[data-ops-base] .ops-shell main#workspace-content{background:transp
 /* 顶栏浮岛位置与工具按钮 */
 html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{
   margin:.625rem 1.125rem 0;border-radius:16px;
-  backdrop-filter:blur(var(--ui-blur-lg)) saturate(1.7);-webkit-backdrop-filter:blur(var(--ui-blur-lg)) saturate(1.7)}
+  -webkit-backdrop-filter:blur(var(--ui-blur-lg)) saturate(1.7);backdrop-filter:blur(var(--ui-blur-lg)) saturate(1.7)}
 html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']{border-radius:var(--ops-radius-control)}
 html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']:not(.bg-brand):hover{
   background:linear-gradient(180deg,color-mix(in srgb,#fff 62%,transparent),color-mix(in srgb,#fff 34%,transparent))}
@@ -1238,8 +1244,8 @@ html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header [data-s
   html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{margin:.5rem .75rem 0;border-radius:var(--ops-style-topbar-radius,16px)}
 }
 @media (prefers-reduced-transparency:reduce){
-  html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{
-    background:var(--ops-panel);backdrop-filter:none;-webkit-backdrop-filter:none}
+  html.ui-theme[data-ops-base]:not([data-ui-force-glass='true']) .ops-shell header.ops-workspace-header{
+    background:var(--ops-panel);-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 /* ===== 图表统一语言（2026-12-24 终审）：趋势/瀑布/环/子弹/占比条 ===== */
 :root{--ops-chart-in-dur:.9s;--ops-chart-in-ease:cubic-bezier(.25,.8,.35,1)}
