@@ -1190,40 +1190,6 @@
     transform: none;
   }
 
-  /* 全站语义状态徽章精细化：哑光极薄透色 + 极细发丝边，圆角严格跟随主题 --ops-badge-radius */
-  :root:not([data-ui-design='carbon']) [data-slot="badge"][class*="border-success/"] {
-    border-radius: var(--ops-badge-radius);
-    border-color: var(--ops-status-success-border);
-    background: var(--ops-status-success-bg);
-    color: var(--ops-status-success-fg);
-    font-weight: 500;
-    box-shadow: none;
-  }
-
-  :root:not([data-ui-design='carbon']) [data-slot="badge"][class*="border-danger/"] {
-    border-radius: var(--ops-badge-radius);
-    border-color: var(--ops-status-danger-border);
-    background: var(--ops-status-danger-bg);
-    color: var(--ops-status-danger-fg);
-    font-weight: 500;
-    box-shadow: none;
-  }
-
-  :root:not([data-ui-design='carbon']) [data-slot="badge"][class*="border-warning/"] {
-    border-radius: var(--ops-badge-radius);
-    border-color: var(--ops-status-warning-border);
-    background: var(--ops-status-warning-bg);
-    color: var(--ops-status-warning-fg);
-    font-weight: 500;
-    box-shadow: none;
-  }
-
-  :root[data-ui-mode='dark']:not([data-ui-design='carbon']) [data-slot="badge"][class*="border-success/"],
-  :root[data-ui-mode='dark']:not([data-ui-design='carbon']) [data-slot="badge"][class*="border-danger/"],
-  :root[data-ui-mode='dark']:not([data-ui-design='carbon']) [data-slot="badge"][class*="border-warning/"] {
-    box-shadow: none;
-  }
-
   /* 液态玻璃主题下，使 UiCraftCard 瓷釉卡与 .ops-surface 晶透玻璃质感完全同源 */
   [data-ui-design='ios'] .ui-craft-card[data-surface="porcelain"],
   [data-ui-design='glass'] .ui-craft-card[data-surface="porcelain"] {
@@ -1378,7 +1344,6 @@
 
   /* 全主题精工质感统一升级：等宽对齐数字、焦点光环、玻璃棱线与卡片表面层次 */
   [data-slot="table"],
-  [data-slot="badge"],
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
@@ -1794,10 +1759,9 @@ html[data-ui-font-size] {
   }
 }
 
-/* 硬朗仪表主题：Switch、滑块与徽章严格收敛为锐角 */
+/* 硬朗仪表主题：Switch 与滑块严格收敛为锐角 */
 [data-ui-design='carbon'] [data-slot="switch"],
-[data-ui-design='carbon'] [data-slot="switch-thumb"],
-[data-ui-design='carbon'] [data-slot="badge"] {
+[data-ui-design='carbon'] [data-slot="switch-thumb"] {
   border-radius: var(--ui-radius, 0px);
 }
 
@@ -2551,7 +2515,6 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 .ops-shell .ops-group-section:has(> .ops-group-row button[aria-expanded="true"]),
 .ops-shell .ops-group-row[data-selected="true"]{background:color-mix(in srgb,var(--ui-accent) 7%,transparent);box-shadow:inset 2px 0 0 var(--ui-accent)}
 .ops-shell .ops-group-name{color:var(--foreground);margin-right:.25rem}
-.ops-shell .ops-group-badges [data-slot="badge"]{border-color:color-mix(in srgb,var(--foreground) 12%,transparent);background:color-mix(in srgb,var(--foreground) 3%,transparent);font-weight:500}
 .ops-shell .ops-group-badges .text-success{color:var(--success)}
 .ops-shell .ops-group-badges .text-warning{color:var(--warning)}
 .ops-shell .ops-group-badges .text-danger{color:var(--danger)}
@@ -3309,7 +3272,7 @@ html.ui-theme.dark .ops-shell :is([data-slot='input'],[data-slot='textarea'],[da
   border-color:var(--ops-style-border)}
 html.ui-theme[data-ui-design='carbon'] .ops-shell :is([data-slot='input'],[data-slot='textarea'],[data-slot='select-trigger']){
   border-top-color:transparent;border-left-color:transparent;border-right-color:transparent}
-html.ui-theme .ops-shell [data-slot='badge']{border-radius:var(--ops-badge-radius)}
+html.ui-theme .ops-shell .ops-back-to-top{border-radius:9999px}
 html.ui-theme .ops-shell :is(.ops-navigation-link,.ops-navigation-sublink){
   border-radius:var(--ops-style-nav-radius)}
 html.ui-theme .ops-shell :is(h1,h2,[data-slot='card-title']){

@@ -290,13 +290,14 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
           </h1>
         </nav>
         {import.meta.env.VITE_DEMO_MODE === "true" ? (
-          <span
-            className="hidden shrink-0 items-center gap-1.5 ops-badge-radius border border-brand/25 bg-brand/[0.09] px-2 py-[2px] ops-text-2xs font-medium leading-[1.35] text-brand md:inline-flex"
+          <UiBadge
+            variant="dot"
+            tone="accent"
+            className="hidden shrink-0 md:inline-flex"
             title="GitHub Pages 在线演示 · 全部为脱敏模拟数据，支持自由切换外观与图表交互"
           >
-            <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
             在线演示
-          </span>
+          </UiBadge>
         ) : null}
         {updateAvailable ? (
           <div className="hidden shrink-0 items-center gap-1.5 ops-badge-radius border border-success/30 bg-success/10 px-2 py-0.5 text-xs leading-4 text-success xl:flex">

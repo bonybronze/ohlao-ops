@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { ChevronDown, History, Layers3, Play, RefreshCw, RotateCcw, Save, ShieldCheck, SlidersHorizontal, Undo2 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -38,7 +38,7 @@ import type {
 } from "@/lib/api-types"
 import {
   adaptiveModeLabel,
-  adaptiveModeTone,
+  adaptiveModeUiTone,
   ms,
   percent,
   rateGuardScheduleLabel,
@@ -46,7 +46,7 @@ import {
   type ConfirmFn,
 } from "@/features/scheduler/shared"
 
-export { adaptiveModeLabel, adaptiveModeTone, rateGuardScheduleLabel }
+export { adaptiveModeLabel, rateGuardScheduleLabel }
 
 export const ADAPTIVE_PRESETS: Array<{
   id: Exclude<AdaptiveDispatchPreset, "custom">
@@ -339,18 +339,18 @@ export function AdaptiveDispatchPanel({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className={draft.enabled ? "border-success/30 text-success" : "text-muted-foreground"}>
+          <UiBadge variant="dot" tone={draft.enabled ? "success" : "neutral"}>
             {draft.enabled ? "任务已开启" : "任务已关闭"}
-          </Badge>
-          <Badge variant="outline" className={adaptiveModeTone(draft.mode)}>
+          </UiBadge>
+          <UiBadge variant="dot" tone={adaptiveModeUiTone(draft.mode)}>
             {adaptiveModeLabel(draft.mode)}
-          </Badge>
-          <Badge variant="outline" className="text-muted-foreground">
+          </UiBadge>
+          <UiBadge variant="quiet">
             {adaptivePresetLabel(draft.preset)}
-          </Badge>
-          <Badge variant="outline" className={snapshot?.can_write ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
-            Sub2 写入 {snapshot?.can_write ? "可用" : "锁定"}
-          </Badge>
+          </UiBadge>
+          <UiBadge variant="compound" tone={snapshot?.can_write ? "success" : "warning"} prefix="Sub2 写入">
+            {snapshot?.can_write ? "可用" : "锁定"}
+          </UiBadge>
           <Button
             type="button"
             variant="outline"
@@ -859,7 +859,7 @@ export function AdaptiveDispatchPanel({
                       <TableCell className="truncate text-sm font-medium text-foreground" title={ev.account_name}>{ev.account_name || `#${ev.account_id}`}</TableCell>
                       <TableCell className="truncate text-xs text-muted-foreground" title={ev.group_names}>{ev.group_names || "-"}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-xs">{plannedActionLabel(ev.action)}</Badge>
+                        <UiBadge variant="quiet">{plannedActionLabel(ev.action)}</UiBadge>
                       </TableCell>
                       <TableCell className="whitespace-nowrap font-mono text-sm">P{ev.previous_priority} → P{ev.target_priority}</TableCell>
                       <TableCell className="truncate text-xs text-muted-foreground" title={ev.reason}>{ev.reason || "-"}</TableCell>
@@ -900,8 +900,8 @@ export function AdaptiveToggle({ label, hint, checked, disabled, onCheckedChange
 
 export function AdaptiveStateBadge({ state }: { state: string }) {
   const label = state === "open" ? "临停" : state === "degraded" ? "降级" : state === "half_open" ? "探测" : state === "observe" ? "观察" : "正常"
-  const tone = state === "open" ? "border-danger/30 text-danger" : state === "degraded" ? "border-warning/30 text-warning" : state === "healthy" ? "border-success/30 text-success" : "text-muted-foreground"
-  return <Badge variant="outline" className={tone}>{label}</Badge>
+  const tone = state === "open" ? "danger" : state === "degraded" ? "warning" : state === "healthy" ? "success" : "neutral"
+  return <UiBadge variant="dot" tone={tone}>{label}</UiBadge>
 }
 
 export function adaptiveToDraft(snapshot: OHLaoAdaptiveDispatchSnapshot | null): AdaptiveDispatchDraft {

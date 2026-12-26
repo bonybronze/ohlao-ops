@@ -26,6 +26,7 @@ import {
   Wand2,
   XCircle,
 } from "lucide-react"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
@@ -305,11 +306,11 @@ function compareChannels(a: Channel, b: Channel, changes: Map<number, number>) {
   return a.sort_order - b.sort_order || a.name.localeCompare(b.name, "zh-CN")
 }
 
-const statusMap: Record<Status, { label: string; cls: string; dot: string }> = {
-  healthy: { label: "正常", cls: "text-success bg-success/[0.08] ring-success/15", dot: "bg-success" },
-  low: { label: "低余额", cls: "text-warning bg-warning/[0.09] ring-warning/18", dot: "bg-warning" },
-  failed: { label: "异常", cls: "text-danger bg-danger/[0.09] ring-danger/18", dot: "bg-danger" },
-  idle: { label: "尚未采集", cls: "text-muted-foreground bg-foreground/[0.045] ring-foreground/[0.07]", dot: "bg-muted-foreground/60" },
+const statusMap: Record<Status, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
+  healthy: { label: "正常", tone: "success" },
+  low: { label: "低余额", tone: "warning" },
+  failed: { label: "异常", tone: "danger" },
+  idle: { label: "尚未采集", tone: "neutral" },
 }
 
 function StatTile({ label, children }: { label: string; children: React.ReactNode }) {
@@ -638,16 +639,9 @@ function ChannelGroupsDialog({
                   <TableRow key={key}>
                     <TableCell className="truncate font-medium text-foreground" title={channel.name}>{channel.name}</TableCell>
                     <TableCell>
-                      <span className="inline-flex items-center gap-1.5 ops-badge-radius bg-foreground/[0.045] px-2 py-0.5 text-xs font-medium text-foreground/80 ring-1 ring-inset ring-foreground/[0.07] dark:bg-white/[0.06] dark:text-foreground/85 dark:ring-white/[0.08]">
-                        <span
-                          className={cn(
-                            "size-1.5 shrink-0 rounded-full",
-                            channel.type === "newapi" ? "bg-brand" : "bg-success",
-                          )}
-                          aria-hidden="true"
-                        />
+                      <UiBadge variant="dot" tone={channel.type === "newapi" ? "accent" : "success"}>
                         {channelTypeLabel(channel.type)}
-                      </span>
+                      </UiBadge>
                     </TableCell>
                     <TableCell className="whitespace-normal">
                       <div className="text-sm font-medium text-foreground">{rate.model_name}</div>
@@ -658,10 +652,13 @@ function ChannelGroupsDialog({
                       ) : null}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      <span className={cn("inline-flex items-center gap-1.5 ops-badge-radius border border-border/65 bg-background/85 px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums dark:border-white/[0.08] dark:bg-white/[0.03]", ratioToneParts(rate.ratio).value)}>
-                        <span className={cn("size-1.5 shrink-0 rounded-full", ratioToneParts(rate.ratio).dot)} aria-hidden="true" />
+                      <UiBadge
+                        variant="dot"
+                        tone={rate.ratio <= 0.8 ? "success" : rate.ratio > 2 ? "danger" : rate.ratio > 1.2 ? "warning" : "neutral"}
+                        mono
+                      >
                         {formatRatio(rate.ratio)}
-                      </span>
+                      </UiBadge>
                     </TableCell>
                     <TableCell className="text-right text-xs text-muted-foreground">
                       {relativeTime(rate.last_seen_at)}
@@ -1798,14 +1795,14 @@ const ChannelCardItem = memo(function ChannelCardItem({
   const supportsRedeem = c.type === "newapi" || c.type === "sub2api"
   const supportsKeys = channelSupportsKeyManagement(c.type)
   const isLongError = Boolean(c.last_error && (c.last_error.length > 60 || c.last_error.includes("\n")))
-  const typeDotClass =
+  const typeTone: "accent" | "info" | "warning" | "success" =
     c.type === "newapi"
-      ? "bg-brand"
+      ? "accent"
       : c.type === "third_party_media" || c.type === "api_compat" || c.type === "third_party_relay"
-        ? "bg-info"
+        ? "info"
         : c.type === "ollama"
-          ? "bg-warning"
-          : "bg-success"
+          ? "warning"
+          : "success"
 
   return (
     <Card
@@ -1825,37 +1822,32 @@ const ChannelCardItem = memo(function ChannelCardItem({
     >
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1.5">
         <span className="break-words text-base font-semibold text-foreground">{c.name}</span>
-        <div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-1.5">
-          <span
-            className="inline-flex items-center gap-1.5 ops-badge-radius bg-foreground/[0.045] px-2 py-0.5 text-xs font-medium text-foreground/80 ring-1 ring-inset ring-foreground/[0.07] dark:bg-white/[0.06] dark:text-foreground/85 dark:ring-white/[0.08]"
-          >
-            <span className={cn("size-1.5 shrink-0 rounded-full", typeDotClass)} aria-hidden="true" />
+        <div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-2">
+          <UiBadge variant="dot" tone={typeTone}>
             {channelTypeLabel(c.type)}
-          </span>
+          </UiBadge>
           {!c.monitor_enabled ? (
-            <span className="inline-flex items-center gap-1 ops-badge-radius bg-warning/[0.09] px-2 py-0.5 text-xs font-medium text-warning ring-1 ring-inset ring-warning/15">
-              <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
+            <UiBadge variant="dot" tone="warning">
               {"已暂停"}
-            </span>
+            </UiBadge>
           ) : null}
           {isLowBalance(c) ? (
-            <span className="inline-flex items-center gap-1 ops-badge-radius bg-warning/[0.09] px-2 py-0.5 text-xs font-medium text-warning ring-1 ring-inset ring-warning/15">
-              <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
+            <UiBadge variant="dot" tone="warning">
               余额不足
-            </span>
+            </UiBadge>
           ) : null}
           {changedToday && c.monitor_enabled && !c.last_error ? (
-            <span className="inline-flex items-center gap-1 ops-badge-radius bg-brand/[0.08] px-2 py-0.5 text-xs font-medium text-brand ring-1 ring-inset ring-brand/15">
-              <span className="size-1.5 shrink-0 rounded-full bg-brand" aria-hidden="true" />
+            <UiBadge variant="dot" tone="accent">
               今日变价
-            </span>
+            </UiBadge>
           ) : null}
           {c.monitor_enabled && activeDupWarnings.length > 0 ? (
             <Tooltip delayDuration={150}>
               <TooltipTrigger asChild>
-                <span className="inline-flex items-center gap-1 ops-badge-radius bg-warning/[0.11] px-2 py-0.5 text-xs font-medium text-warning ring-1 ring-inset ring-warning/20">
-                  <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
-                  {activeDupWarnings.some((w) => w.level === "confirmed") ? "重复钱包监控" : "可能同钱包"}
+                <span className="inline-flex">
+                  <UiBadge variant="dot" tone="warning">
+                    {activeDupWarnings.some((w) => w.level === "confirmed") ? "重复钱包监控" : "可能同钱包"}
+                  </UiBadge>
                 </span>
               </TooltipTrigger>
               <TooltipContent side="top" className="max-w-xs text-xs">
@@ -1958,10 +1950,9 @@ const ChannelCardItem = memo(function ChannelCardItem({
               </TooltipContent>
             </Tooltip>
             <span className="text-xs text-muted-foreground">/</span>
-            <span className={cn("inline-flex shrink-0 items-center gap-1 ops-badge-radius px-2 py-0.5 text-xs font-medium ring-1 ring-inset", meta.cls)}>
-              <span className={cn("size-1.5 shrink-0 rounded-full", meta.dot)} aria-hidden="true" />
+            <UiBadge variant="dot" tone={meta.tone} className="shrink-0">
               {meta.label}
-            </span>
+            </UiBadge>
           </div>
         </StatTile>
         <ChannelSubscriptionUsageMetricTiles channel={c} />

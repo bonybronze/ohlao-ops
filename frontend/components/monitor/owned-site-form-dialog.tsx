@@ -1,9 +1,9 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { CheckCircle2, Copy, Database, KeyRound, Loader2, PlugZap, RotateCcw, ShieldCheck, Trash2, XCircle } from "lucide-react"
+import { Copy, Database, KeyRound, Loader2, PlugZap, RotateCcw, ShieldCheck, Trash2 } from "lucide-react"
 import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -547,25 +547,21 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                 </Button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-border/70 bg-background/70 px-2.5 py-2 ops-text-2xs">
-                <span className="mr-1 font-medium text-muted-foreground">当前解锁能力：</span>
+              <div className="flex flex-wrap items-center gap-2 rounded-md border border-border/70 bg-background/70 px-2.5 py-2 ops-text-2xs">
+                <span className="mr-0.5 font-medium text-muted-foreground">当前解锁能力：</span>
                 {[
                   { label: "监控 / 经营日结 / 组倍率", active: effectiveAPI || effectiveDB, hint: "配置任一通道即可" },
                   { label: "存量 Key 自动匹配", active: effectiveDB, hint: "需补充 PG 只读 DSN（NewAPI v1.0 推荐）" },
                   { label: "渠道启停 / 测速 / 推送入池", active: effectiveAPI, hint: "需配置 Admin API 令牌或账密" },
                 ].map((cap) => (
-                  <span
+                  <UiBadge
                     key={cap.label}
+                    variant="dot"
+                    tone={cap.active ? "success" : "neutral"}
                     title={cap.hint}
-                    className={`inline-flex items-center gap-1 ops-badge-radius border px-2 py-0.5 ${
-                      cap.active
-                        ? "border-success/35 bg-success/10 text-success"
-                        : "border-border/80 bg-muted/40 text-muted-foreground"
-                    }`}
                   >
-                    {cap.active ? <CheckCircle2 className="size-3" /> : <XCircle className="size-3 text-muted-foreground/75" />}
                     {cap.label}
-                  </span>
+                  </UiBadge>
                 ))}
               </div>
 
@@ -577,16 +573,16 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                     <span className="text-xs font-semibold text-foreground">通道 1 · Admin API（读写与运维控制）</span>
                     {site?.collector_api_configured ? (
                       form.clear_newapi_api ? (
-                        <Badge variant="outline" className="border-danger/35 bg-danger/10 ops-text-2xs text-danger">
+                        <UiBadge variant="dot" tone="danger">
                           保存后将清除
-                        </Badge>
+                        </UiBadge>
                       ) : (
-                        <Badge variant="outline" className="border-success/35 bg-success/10 ops-text-2xs text-success">
+                        <UiBadge variant="dot" tone="success">
                           已配置{site.collector_auth_kind === "password" ? `（账密${site.collector_username ? ` · ${site.collector_username}` : ""}）` : `（令牌${site.collector_user_id ? ` · UID ${site.collector_user_id}` : ""}）`}
-                        </Badge>
+                        </UiBadge>
                       )
                     ) : (
-                      <Badge variant="outline" className="ops-text-2xs text-muted-foreground">未配置</Badge>
+                      <UiBadge variant="quiet">未配置</UiBadge>
                     )}
                   </div>
                   {site?.collector_api_configured ? (
@@ -695,16 +691,16 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                     <span className="text-xs font-semibold text-foreground">通道 2 · 数据库只读 DSN（支持 PostgreSQL / MySQL）</span>
                     {site?.collector_db_configured ? (
                       form.clear_newapi_db ? (
-                        <Badge variant="outline" className="border-danger/35 bg-danger/10 ops-text-2xs text-danger">
+                        <UiBadge variant="dot" tone="danger">
                           保存后将清除
-                        </Badge>
+                        </UiBadge>
                       ) : (
-                        <Badge variant="outline" className="border-success/35 bg-success/10 ops-text-2xs text-success">
+                        <UiBadge variant="dot" tone="success">
                           已配置只读库
-                        </Badge>
+                        </UiBadge>
                       )
                     ) : (
-                      <Badge variant="outline" className="ops-text-2xs text-muted-foreground">可选</Badge>
+                      <UiBadge variant="quiet">可选</UiBadge>
                     )}
                   </div>
                   {site?.collector_db_configured ? (

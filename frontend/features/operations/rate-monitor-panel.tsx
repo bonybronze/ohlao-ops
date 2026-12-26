@@ -3,7 +3,7 @@
 import { memo, useEffect, useMemo, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 import { ChevronRight } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useConfirm } from "@/components/ui/confirm-dialog"
@@ -456,9 +456,9 @@ export function GroupRateMonitorPanel({
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <GroupRateStatusBadge group={selectedGroup} />
-                <Badge variant="outline">{selectedGroup.channel_count} 个渠道</Badge>
-                <Badge variant="outline">我方倍率 {selectedGroup.local_ratios.map(formatRatio).join(" / ")}</Badge>
-                <Badge variant="outline">上游倍率 {formatRatioRange(selectedGroup.upstream_ratios)}</Badge>
+                <UiBadge variant="quiet" mono>{selectedGroup.channel_count} 个渠道</UiBadge>
+                <UiBadge variant="compound" prefix="我方倍率" mono>{selectedGroup.local_ratios.map(formatRatio).join(" / ")}</UiBadge>
+                <UiBadge variant="compound" prefix="上游倍率" mono>{formatRatioRange(selectedGroup.upstream_ratios)}</UiBadge>
               </div>
               <div className="max-h-[64vh] overflow-y-auto rounded-lg border border-border">
                 <Table className="w-full min-w-[1060px] table-fixed" ariaLabel="倍率守护渠道明细表">
@@ -715,37 +715,36 @@ export const RateGroupTile = memo(function RateGroupTile({
 function RateGroupPrimaryStatusChip({ group }: { group: GroupRateMonitorCard }) {
   if (group.inverted_count > 0) {
     return (
-      <Badge variant="outline" className="border-danger/35 bg-danger/10 px-1.5 py-0 text-xs font-medium text-danger">
+      <UiBadge variant="dot" tone="danger" mono>
         {group.inverted_count} 启用倒挂
-      </Badge>
+      </UiBadge>
     )
   }
   if (group.unmatched_count > 0) {
     return (
-      <Badge variant="outline" className="border-warning/40 bg-warning/10 px-1.5 py-0 text-xs font-medium text-warning">
+      <UiBadge variant="dot" tone="warning" mono>
         {group.unmatched_count} 未匹配
-      </Badge>
+      </UiBadge>
     )
   }
   if (group.inactive_inverted_count > 0) {
     return (
-      <Badge variant="outline" className="border-border bg-muted/60 px-1.5 py-0 text-xs font-medium text-muted-foreground">
+      <UiBadge variant="dot" tone="neutral" mono>
         {group.inactive_inverted_count} 暂停倒挂
-      </Badge>
+      </UiBadge>
     )
   }
   if (group.exempt_inverted_count > 0) {
     return (
-      <Badge variant="outline" className="border-border bg-muted/60 px-1.5 py-0 text-xs font-medium text-muted-foreground">
+      <UiBadge variant="dot" tone="neutral" mono>
         {group.exempt_inverted_count} 已豁免
-      </Badge>
+      </UiBadge>
     )
   }
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 ops-badge-radius bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
-      <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
+    <UiBadge variant="dot" tone="success">
       正常
-    </span>
+    </UiBadge>
   )
 }
 
@@ -753,37 +752,37 @@ function GroupRateStatusBadge({ group }: { group: GroupRateMonitorCard }) {
   const badges: ReactNode[] = []
   if (group.inverted_count > 0) {
     badges.push(
-      <Badge key="inverted" variant="outline" className="border-danger/30 px-1.5 py-0 text-xs text-danger">
+      <UiBadge key="inverted" variant="dot" tone="danger" mono>
         {group.inverted_count} 启用倒挂
-      </Badge>,
+      </UiBadge>,
     )
   }
   if (group.inactive_inverted_count > 0) {
     badges.push(
-      <Badge key="inactive-inverted" variant="outline" className="border-border px-1.5 py-0 text-xs text-muted-foreground">
+      <UiBadge key="inactive-inverted" variant="dot" tone="neutral" mono>
         {group.inactive_inverted_count} 暂停倒挂
-      </Badge>,
+      </UiBadge>,
     )
   }
   if (group.exempt_inverted_count > 0) {
     badges.push(
-      <Badge key="exempt-inverted" variant="outline" className="border-border px-1.5 py-0 text-xs text-muted-foreground">
+      <UiBadge key="exempt-inverted" variant="dot" tone="neutral" mono>
         {group.exempt_inverted_count} 已豁免
-      </Badge>,
+      </UiBadge>,
     )
   }
   if (group.unmatched_count > 0) {
     badges.push(
-      <Badge key="unmatched" variant="outline" className="border-warning/30 px-1.5 py-0 text-xs text-warning">
+      <UiBadge key="unmatched" variant="dot" tone="warning" mono>
         {group.unmatched_count} 未匹配
-      </Badge>,
+      </UiBadge>,
     )
   }
   if (badges.length === 0) {
     badges.push(
-      <Badge key="safe" variant="outline" className="border-success/30 px-1.5 py-0 text-xs text-success">
+      <UiBadge key="safe" variant="dot" tone="success">
         正常
-      </Badge>,
+      </UiBadge>,
     )
   }
   return <>{badges}</>

@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v2.6.5](https://img.shields.io/badge/Release-v2.6.5-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.6.5)
+[![Release: v2.6.6](https://img.shields.io/badge/Release-v2.6.6-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.6.6)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://margetrp-hub.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
@@ -96,7 +96,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.6.4`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.6.6`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -140,7 +140,10 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
 
-### 近期重要更新（v1.12.0 ~ v2.6.4）
+### 近期重要更新（v1.12.0 ~ v2.6.6）
+
+- **v2.6.6**　**全站 `UiBadge` 去框清零收口 + 上游渠道余额耗尽退出安全中心**：① 将全站剩余 44 个页面/组件（共 159 处旧 `<Badge>` 与 10 余处手写 `ops-badge-radius` 彩色边框胶囊，含运行态「官方状态」双轨对照的 `双轨正常 / 本站上游异常`、渠道卡片状态与类型、模型基准价同步、实扣核验、倍率守卫、账务日结与系统设置等）彻底迁入 `@ai-design-system/react/core` `UiBadge`（`dot / compound / quiet`），删除 `components/ui/badge.tsx` 与废弃 `[data-slot="badge"]` CSS 规则，并新增全仓 Vitest 防回流守护测试，同时修复悬浮返回顶部按钮圆形圆角；② 后端安全引擎 `Collect` / `EvaluateAndNotify` 彻底移除上游渠道余额耗尽告警（`balance_exhausted` / `ops_channels_exhausted`），仅由渠道监控与余额阈值通知负责，历史残留告警静默消解不误推恢复通知。
+- **v2.6.5**　**OHLao Craft UI `v1.41.0` + 首批 A+B 语义徽章与移动端底部导航**：升级 `@ai-design-system/*` 至 `v1.41.0`，引入无框点式 / 复合 / 静默 `UiBadge` 与移动端底部导航栏 `UiBottomNav`，同步清理历史无用组件与样式。
 
 - **v2.6.4**　**全仓漂移审计收口（P0/P1 修复 + CSS 循环引用消除 + 开源卫生加固）**：① 修复 `globals.css` 同元素 3 节点边框变量循环引用（`--ops-style-border ↔ --ops-base-border ↔ --ops-surface-border`）与 `ops-back-to-top` 圆形按钮圆角被覆盖问题，修复 2 处损坏 Tailwind 类、修正 `sidebar.tsx` 无效 `hsl()` 阴影，补齐命令面板对 `third_party_relay` 密钥管理的识别，并统一全站默认参考汇率 `7.25`；② 清理后端硬编码私网容器名（改为通用单段 Docker 内部服务名识别 + 可选 `OPS_CPA_EXTRA_BASE_URLS`），清理测试与前端占位符中的私网 IP，扩展 `release.py audit` 对测试文件 CGNAT IP 的扫描并将 `check-css-layers.mjs` 正式接入 CI 与 `release.py verify`；③ 修复 `SERVER_BASE_URL` Viper 绑定缺失，对齐 `runTimeoutSeconds` / Redis 热态默认值与 Compose/示例配置，补齐 `.env.example` 关键变量并清理冗余内部草稿与死分支。
 - **v2.6.3**　**侧栏逐项聚光动效与全站卡片悬停统一**：移除铺满整片侧栏的 `20rem × 11rem` 泛白光斑，改为逐项收紧的 `6rem × 2.5rem` 指针跟随聚光并新增左侧弹性强调指示条、图标底座轻弹与二级菜单展开缓入；全局统一卡片柔和悬停微光，为所有可点击 KPI 卡片增加右下角 `↗` 微标与悬停斜向轻移引导。

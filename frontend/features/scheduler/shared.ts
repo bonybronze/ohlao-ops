@@ -461,12 +461,6 @@ export function adaptiveModeLabel(mode?: AdaptiveDispatchMode) {
   return "仅观测"
 }
 
-export function adaptiveModeTone(mode?: AdaptiveDispatchMode) {
-  if (mode === "full") return "border-danger/30 text-danger"
-  if (mode === "priority") return "border-warning/30 text-warning"
-  return "text-muted-foreground"
-}
-
 export function adaptiveModeUiTone(mode?: AdaptiveDispatchMode): "danger" | "warning" | "neutral" {
   if (mode === "full") return "danger"
   if (mode === "priority") return "warning"

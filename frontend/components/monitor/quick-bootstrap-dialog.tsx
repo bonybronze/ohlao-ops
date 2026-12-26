@@ -21,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { apiFetch } from "@/lib/api"
 import { channelTypeLabel } from "@/lib/format"
 import { useTriggerRefresh } from "@/lib/refresh-context"
@@ -230,8 +230,8 @@ export function QuickBootstrapDialog({ open, onOpenChange }: QuickBootstrapDialo
                 <span className="font-semibold text-foreground">
                   {result.mode === "admin_import" ? "主站管理模式自动导入完成" : "单渠道接入与首次同步完成"}
                 </span>
-                <Badge variant="outline">{channelTypeLabel(result.detected_platform)}</Badge>
-                {result.owned_site_created ? <Badge variant="outline">已记录为主站实例</Badge> : null}
+                <UiBadge variant="quiet">{channelTypeLabel(result.detected_platform)}</UiBadge>
+                {result.owned_site_created ? <UiBadge variant="dot" tone="success">已记录为主站实例</UiBadge> : null}
               </div>
               <p className="text-muted-foreground">
                 扫描 {result.scanned_upstream_accounts} 个条目 · 新导入 {(result.created_channels ?? []).length} 个渠道 · 成功同步 {result.synced_count} 个
@@ -245,9 +245,9 @@ export function QuickBootstrapDialog({ open, onOpenChange }: QuickBootstrapDialo
                       <span className="truncate font-medium">
                         {item.name} <span className="font-normal text-muted-foreground">({item.site_url})</span>
                       </span>
-                      <Badge variant="outline" className={item.synced ? "border-success/40 text-success" : "border-warning/40 text-warning"}>
+                      <UiBadge variant="dot" tone={item.synced ? "success" : "warning"}>
                         {item.synced ? "已同步" : "待重试"}
-                      </Badge>
+                      </UiBadge>
                     </li>
                   ))}
                 </ul>

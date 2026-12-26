@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react"
 import { ChevronDown, Pencil, RefreshCw, Trash2 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { SearchInput } from "@/components/ui/search-input"
@@ -11,7 +11,7 @@ import { relativeTime } from "@/lib/format"
 import { cn, safeExternalURL } from "@/lib/utils"
 import type { OwnedSite } from "@/lib/api-types"
 
-import { accountChannelLabel, accountPoolTypeLabel, formatCompactNumber, formatMs, formatPercent, formatRateMultiplier, hasMonitorStatusSample, healthCardClass, isMonitorStatusRowActive, isMonitorStatusRowEnabled, ledgerToneClass, ownedSiteStatusRow, toneBadgeClass, toneDotClass, toneTextClass, type AccountGroupStatus, type MonitorStatusRow, type StatusFilter } from "@/features/pools/shared"
+import { accountChannelLabel, accountPoolTypeLabel, formatCompactNumber, formatMs, formatPercent, formatRateMultiplier, hasMonitorStatusSample, healthCardClass, isMonitorStatusRowActive, isMonitorStatusRowEnabled, ledgerToneClass, ownedSiteStatusRow, toneDotClass, toneTextClass, toneUiTone, type AccountGroupStatus, type MonitorStatusRow, type StatusFilter } from "@/features/pools/shared"
 
 export function GroupedStatusTable({
   groups,
@@ -189,9 +189,9 @@ export function UnifiedGroupStatusRow({ group }: { group: AccountGroupStatus }) 
           <div className="flex min-w-0 items-center gap-2">
             <span className={cn("size-2 shrink-0 rounded-full", toneDotClass(group.tone))} />
             <span className="truncate text-sm font-semibold text-foreground">{group.name}</span>
-            <Badge variant="outline" className={cn("shrink-0 px-1.5 py-0 text-xs", toneBadgeClass(group.tone))}>
+            <UiBadge variant="dot" tone={toneUiTone(group.tone)} className="shrink-0">
               {group.rows.length === 0 ? "无账号" : group.statusLabel}
-            </Badge>
+            </UiBadge>
           </div>
           <div className="mt-0.5 flex items-center gap-2 pl-4 text-xs text-muted-foreground">
             {group.rateMultiplier != null ? <span>倍率 x{formatRateMultiplier(group.rateMultiplier)}</span> : null}
@@ -216,14 +216,14 @@ export function UnifiedGroupStatusRow({ group }: { group: AccountGroupStatus }) 
             <p className="text-xs font-semibold text-foreground">账号明细</p>
             <p className="mt-0.5 text-xs text-muted-foreground">异常账号排在前面；无调用和暂停账号仍保留展示。</p>
           </div>
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap items-center gap-2">
             {group.channelGroups.slice(0, 4).map((channel) => (
-              <Badge key={`${group.id}:${channel.name}:detail`} variant="outline" className={cn("px-1.5 py-0 text-xs", toneBadgeClass(channel.tone))}>
+              <UiBadge key={`${group.id}:${channel.name}:detail`} variant="dot" tone={toneUiTone(channel.tone)} mono>
                 {channel.name} · {channel.rows.length}
-              </Badge>
+              </UiBadge>
             ))}
             {group.channelGroups.length > 4 ? (
-              <Badge variant="outline" className="px-1.5 py-0 text-xs text-muted-foreground">+{group.channelGroups.length - 4}</Badge>
+              <UiBadge variant="quiet" mono>+{group.channelGroups.length - 4}</UiBadge>
             ) : null}
           </div>
         </div>
@@ -247,9 +247,9 @@ export function UnifiedGroupStatusRow({ group }: { group: AccountGroupStatus }) 
                     {row.errorText || row.subline}
                   </p>
                 </div>
-                <Badge variant="outline" className={cn("w-fit px-1.5 py-0 text-xs", toneBadgeClass(hasMonitorStatusSample(row) ? row.tone : "idle"))}>
+                <UiBadge variant="dot" tone={toneUiTone(hasMonitorStatusSample(row) ? row.tone : "idle")}>
                   {hasMonitorStatusSample(row) ? row.statusLabel : isMonitorStatusRowEnabled(row) ? "无调用" : "已暂停"}
-                </Badge>
+                </UiBadge>
                 <span className="truncate text-muted-foreground" title={row.account ? accountChannelLabel(row.account) : row.sourceLabel}>
                   {row.account ? accountChannelLabel(row.account) : row.sourceLabel}
                 </span>
@@ -294,9 +294,9 @@ export function OwnedMonitorManageRow({
           <div className="flex min-w-0 items-center gap-2">
             <span className={cn("size-2.5 shrink-0 rounded-full", toneDotClass(row.tone))} />
             <p className="truncate text-sm font-semibold">{site.name}</p>
-            <Badge variant="outline" className={cn("shrink-0", toneBadgeClass(row.tone))}>
+            <UiBadge variant="dot" tone={toneUiTone(row.tone)} className="shrink-0">
               {row.statusLabel}
-            </Badge>
+            </UiBadge>
           </div>
           {safeSiteURL ? (
             <a
@@ -313,9 +313,9 @@ export function OwnedMonitorManageRow({
             </span>
           )}
         </div>
-        <Badge variant="outline" className="shrink-0 border-border bg-muted/30 text-xs text-muted-foreground">
+        <UiBadge variant="quiet" className="shrink-0">
           {accountPoolTypeLabel(site)}
-        </Badge>
+        </UiBadge>
       </div>
 
       <div className="mt-3 grid grid-cols-3 gap-2">

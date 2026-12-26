@@ -372,11 +372,11 @@ export function toneDotClass(tone: StatusTone) {
   return "bg-success"
 }
 
-export function toneBadgeClass(tone: StatusTone) {
-  if (tone === "danger") return "border-danger/30 bg-danger/5 text-danger"
-  if (tone === "warning") return "border-warning/30 bg-warning/5 text-warning"
-  if (tone === "idle") return "border-muted-foreground/20 bg-muted/30 text-muted-foreground"
-  return "border-success/30 bg-success/5 text-success"
+export function toneUiTone(tone: StatusTone): "success" | "warning" | "danger" | "neutral" {
+  if (tone === "danger") return "danger"
+  if (tone === "warning") return "warning"
+  if (tone === "idle") return "neutral"
+  return "success"
 }
 
 export function toneTextClass(tone: StatusTone) {

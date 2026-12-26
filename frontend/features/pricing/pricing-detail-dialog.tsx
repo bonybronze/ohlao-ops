@@ -1,7 +1,7 @@
 "use client"
 
 import { ExternalLink, Pencil, Save } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -64,9 +64,9 @@ export function PricingDetailDialog({
                 <div>
                   <DialogTitle className="flex items-center gap-2">
                     <span>{detailChannel.channel_name}</span>
-                    <Badge variant="outline" className={cn("text-xs", statusMeta(detailChannel.health_status).badge)}>
+                    <UiBadge variant="dot" tone={statusMeta(detailChannel.health_status).tone}>
                       {statusMeta(detailChannel.health_status).label}
-                    </Badge>
+                    </UiBadge>
                   </DialogTitle>
                   <DialogDescription className="mt-0.5 font-mono text-xs">
                     {detailChannel.site_host || detailChannel.channel_type} · 有效汇率 ¥{decimal(detailChannel.effective_quota_cny_rate, 2)}/刀 · 每组最新倍率近 {sampleLimit} 次抽样

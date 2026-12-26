@@ -2,7 +2,7 @@ import { useMemo } from "react"
 import { useNewAPISupply, useOwnedSites } from "@/lib/queries"
 import { Link } from "react-router-dom"
 import { Database, Layers, Settings2, Sparkles } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
 import { EmptyState, ErrorAlert, PageLoading } from "@/components/ui/state-feedback"
@@ -39,7 +39,7 @@ export function NewAPISupplyPanel({ siteID }: { siteID: number }) {
     <PageHeader icon={<Sparkles className="size-4" />} title="智能调控"
       onRefresh={() => void matrix.refetch()}
       refreshing={matrix.fetching}
-      status={sourceModeLabel ? <Badge variant="outline" className="border-brand/30 bg-brand/10 text-brand">{sourceModeLabel}</Badge> : undefined}
+      status={sourceModeLabel ? <UiBadge variant="dot" tone="accent">{sourceModeLabel}</UiBadge> : undefined}
       actions={<Button asChild size="sm" variant="outline"><Link to="/channels/key-hub"><Database className="size-4" />全网密钥池</Link></Button>} />
     <NewAPIAutopilotInbox siteID={siteID} onMutated={() => matrix.refetch()} />
     <div className="flex flex-wrap items-center justify-between gap-2">

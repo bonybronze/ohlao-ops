@@ -2,8 +2,7 @@
 
 import type { LucideIcon } from "lucide-react"
 import { ChevronDown, Cpu, Database, HardDrive, Network } from "lucide-react"
-import { UiCraftCard, UiKineticRing } from "@ai-design-system/react/core"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge, UiCraftCard, UiKineticRing } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { CardTitle } from "@/components/ui/card"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
@@ -86,19 +85,20 @@ export function SourceBadge({
 }) {
   if (connected) {
     return (
-      <Badge
-        className="shrink-0 border-success/30 bg-success/10 text-success"
-        variant="outline"
+      <UiBadge
+        variant="dot"
+        tone="success"
+        className="shrink-0"
         title={`${platformLabel} 数据源正常`}
       >
         数据源正常
-      </Badge>
+      </UiBadge>
     )
   }
   return (
-    <Badge className="max-w-full shrink-0 border-danger/30 bg-danger/10 text-danger" variant="outline" title={error}>
+    <UiBadge variant="dot" tone="danger" className="max-w-full shrink-0" title={error}>
       数据源未连接
-    </Badge>
+    </UiBadge>
   )
 }
 
@@ -155,9 +155,9 @@ export function PanelTitle({
       {Icon ? <Icon className="size-4 shrink-0 text-brand" /> : null}
       <span className="truncate">{title}</span>
       {badge ? (
-        <Badge variant="outline" className="shrink-0 border-border text-muted-foreground">
+        <UiBadge variant="quiet" mono className="shrink-0">
           {badge}
-        </Badge>
+        </UiBadge>
       ) : null}
     </CardTitle>
   )

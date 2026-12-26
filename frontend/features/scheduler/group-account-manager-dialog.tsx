@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Activity, Loader2, RotateCcw, Trash2, UserMinus, UserPlus } from "lucide-react"
 import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useConfirm } from "@/components/ui/confirm-dialog"
@@ -286,16 +286,16 @@ export function GroupAccountManagerDialog({
                           <span className="truncate text-sm font-medium">{account.name}</span>
                           <span className="text-xs text-muted-foreground">#{account.id}</span>
                           <PlatformBadge platform={account.platform} compact />
-                          <Badge variant="outline" className={account.status === "active" ? "border-success/30 text-success" : "border-danger/30 text-danger"}>
+                          <UiBadge variant="dot" tone={account.status === "active" ? "success" : "danger"}>
                             {account.status === "active" ? "启用" : account.status || "停用"}
-                          </Badge>
+                          </UiBadge>
                           {account.upstream_group_status === "removed" ? (
-                            <Badge variant="outline" className="border-danger/30 text-danger">上游分组已删除</Badge>
+                            <UiBadge variant="dot" tone="danger">上游分组已删除</UiBadge>
                           ) : account.upstream_group_status === "exists" ? (
-                            <Badge variant="outline" className="border-success/30 text-success">上游分组存在</Badge>
+                            <UiBadge variant="dot" tone="success">上游分组存在</UiBadge>
                           ) : null}
                           {account.recommended_action === "retain_wait_upstream" ? (
-                            <Badge variant="outline" className="border-muted-foreground/30 text-muted-foreground">保留等修复</Badge>
+                            <UiBadge variant="quiet">保留等修复</UiBadge>
                           ) : null}
                         </div>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">

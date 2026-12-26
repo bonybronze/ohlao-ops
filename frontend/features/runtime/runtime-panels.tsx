@@ -1,7 +1,7 @@
 "use client"
 
 import { memo, useMemo, useState } from "react"
-import { UiBulletBar } from "@ai-design-system/react/core"
+import { UiBadge, UiBulletBar } from "@ai-design-system/react/core"
 import {
   Activity,
   Bot,
@@ -16,7 +16,6 @@ import {
   Server,
   Table2,
 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import {
   Collapsible,
@@ -70,7 +69,6 @@ import {
   ResourceRingGaugeCard,
   SplitRow,
   timeOnly,
-  toneText,
   tps,
   type GroupMode,
 } from "@/features/runtime/shared"
@@ -153,7 +151,7 @@ export const RuntimeHotStatePanel = memo(function RuntimeHotStatePanel({
   const summary = snapshot?.summary
   const redis = snapshot?.redis
   let redisLabel = "未启用"
-  let redisTone: "default" | "success" | "warning" | "danger" = "default"
+  let redisTone: "neutral" | "success" | "warning" | "danger" = "neutral"
   if (redis?.error) {
     redisLabel = "异常"
     redisTone = "danger"
@@ -176,9 +174,9 @@ export const RuntimeHotStatePanel = memo(function RuntimeHotStatePanel({
       <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
         <PanelTitle icon={Database} title="Redis 热态快照" badge={`近 ${windowLabel}`} />
         <div className="flex shrink-0 items-center gap-2">
-          <Badge variant="outline" className={cn("border-border", toneText(redisTone))}>
+          <UiBadge variant="dot" tone={redisTone}>
             {redisLabel}
-          </Badge>
+          </UiBadge>
           <CollapseButton collapsed={collapsed} onClick={() => onCollapsedChange(!collapsed)} />
         </div>
       </CardHeader>
@@ -227,9 +225,9 @@ function RuntimeHotStateTable({
     <div className="min-w-0 rounded-lg border border-border bg-muted/15">
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-1.5">
         <p className="text-sm font-medium text-foreground">{title}</p>
-        <Badge variant="outline" className="border-border text-muted-foreground">
+        <UiBadge variant="quiet" mono>
           {safeItems.length}
-        </Badge>
+        </UiBadge>
       </div>
       <div className="max-h-48 overflow-y-auto">
         <Table className="min-w-[380px]">
@@ -383,18 +381,9 @@ export function HeartbeatMatrixPanel({
           <Bot className="size-3.5 text-brand" />
           <span>守护任务心跳</span>
           {items.length > 0 ? (
-            <Badge variant={failedCount > 0 ? "danger" : "success"} className="px-2 py-[1px]">
-              <span
-                className={cn(
-                  "size-1.5 shrink-0 rounded-full",
-                  failedCount > 0
-                    ? "bg-danger shadow-[0_0_0_2px_color-mix(in_srgb,var(--danger)_22%,transparent)]"
-                    : "bg-success shadow-[0_0_0_2px_rgba(16,185,129,0.22)] dark:bg-success",
-                )}
-                aria-hidden="true"
-              />
+            <UiBadge variant="dot" tone={failedCount > 0 ? "danger" : "success"} mono>
               {okCount}/{items.length} 正常
-            </Badge>
+            </UiBadge>
           ) : null}
         </span>
         {server ? (
@@ -670,9 +659,9 @@ export const GroupTable = memo(function GroupTable({
                           <div className="flex min-w-0 items-center gap-2">
                             <span className="truncate text-sm font-medium text-foreground" title={g.group_name}>{g.group_name}</span>
                             {g.platform ? (
-                              <Badge variant="outline" className="shrink-0 px-1.5 py-0.5 text-xs font-normal text-muted-foreground">
+                              <UiBadge variant="quiet" className="shrink-0">
                                 {g.platform}
-                              </Badge>
+                              </UiBadge>
                             ) : null}
                           </div>
                         </TableCell>
@@ -749,9 +738,9 @@ export const ErrorTable = memo(function ErrorTable({
                   <span className="min-w-0 truncate text-xs text-muted-foreground">{e.group_name || e.model || "未分组"}</span>
                   <span>
                     {statusLabel !== "-" ? (
-                      <Badge variant="outline" className="border-danger/30 bg-danger/5 text-danger">
+                      <UiBadge variant="dot" tone="danger" mono>
                         {statusLabel}
-                      </Badge>
+                      </UiBadge>
                     ) : (
                       <span className="text-xs text-muted-foreground">-</span>
                     )}
@@ -839,9 +828,9 @@ export const HotAccountPanel = memo(function HotAccountPanel({
                         </div>
                       </button>
                     </CollapsibleTrigger>
-                    <Badge variant="outline" className={section.errors > 0 ? "shrink-0 border-danger/30 text-danger" : "shrink-0 border-success/30 text-success"}>
+                    <UiBadge variant="dot" tone={section.errors > 0 ? "danger" : "success"} className="shrink-0">
                       {section.errors > 0 ? "有异常" : "稳定"}
-                    </Badge>
+                    </UiBadge>
                   </div>
                   <CollapsibleContent>
                     <div className="divide-y divide-border">
@@ -850,9 +839,9 @@ export const HotAccountPanel = memo(function HotAccountPanel({
                           <div className="min-w-0">
                             <div className="flex min-w-0 items-center gap-2">
                               <p className="truncate text-sm font-medium">{a.name}</p>
-                              <Badge variant="outline" className={a.schedulable ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
+                              <UiBadge variant="dot" tone={a.schedulable ? "success" : "warning"}>
                                 {a.schedulable ? "可调度" : "已关闭"}
-                              </Badge>
+                              </UiBadge>
                             </div>
                             <p className="mt-0.5 truncate text-xs text-muted-foreground">
                               {mode === "group" ? labelList(a.channels, a.platform || "未知渠道") : labelList(a.groups, "未分组")}
@@ -890,9 +879,9 @@ export const HotAccountPanel = memo(function HotAccountPanel({
 
 function HotAccountScheduleState({ account }: { account: OHLaoHotAccount }) {
   return (
-    <Badge variant="outline" className={account.schedulable ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
+    <UiBadge variant="dot" tone={account.schedulable ? "success" : "warning"}>
       {account.schedulable ? "监测中" : "已关闭"}
-    </Badge>
+    </UiBadge>
   )
 }
 
@@ -902,9 +891,9 @@ function HotAccountError({ account }: { account: OHLaoHotAccount }) {
   const message = compactErrorMessage(account.latest_error)
   return (
     <div className="mt-1.5 flex min-w-0 items-center gap-2 rounded-md border border-danger/20 bg-danger/5 px-2 py-1.5">
-      <Badge variant="outline" className="shrink-0 border-danger/30 bg-background/60 px-1.5 py-0 text-xs text-danger">
+      <UiBadge variant="dot" tone="danger" mono className="shrink-0">
         {code ? `HTTP ${code}` : "最近错误"}
-      </Badge>
+      </UiBadge>
       <span className="shrink-0 text-xs text-muted-foreground">
         {relativeTime(account.latest_error_at)}
       </span>

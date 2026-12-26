@@ -13,7 +13,6 @@ import {
   X,
 } from "lucide-react"
 import { UiBadge } from "@ai-design-system/react/core"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { CopyButton } from "@/components/ui/copy-button"
@@ -268,10 +267,12 @@ export function SecurityDetailTabs({
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {(data?.policy?.trusted_ips ?? []).map((tip) => (
-                    <Badge
+                    <UiBadge
                       key={tip}
-                      variant="outline"
-                      className="gap-1 border-success/30 bg-background/80 pr-1 font-mono text-xs text-foreground"
+                      variant="quiet"
+                      tone="success"
+                      mono
+                      className="gap-1 pr-1"
                     >
                       <span>{tip}</span>
                       <button
@@ -283,7 +284,7 @@ export function SecurityDetailTabs({
                       >
                         <X className="size-3" />
                       </button>
-                    </Badge>
+                    </UiBadge>
                   ))}
                 </div>
               </div>
@@ -568,11 +569,11 @@ export function SecurityDetailTabs({
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle className="flex items-center gap-2 text-sm font-semibold">
                 <span>Sub2API 与常见报错术语百科</span>
-                <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
+                <UiBadge variant="quiet" mono>
                   {filteredGlossary.length === allGlossary.length
                     ? `共 ${allGlossary.length} 条`
                     : `命中 ${filteredGlossary.length} / ${allGlossary.length} 条`}
-                </Badge>
+                </UiBadge>
               </CardTitle>
               <div className="sm:w-72">
                 <SearchInput

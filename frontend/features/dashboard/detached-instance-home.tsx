@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { Activity, AlertTriangle, CircleDollarSign, Clock3, KeyRound, Loader2, Power, Server, Settings2, Users, Zap } from "lucide-react"
 import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
@@ -113,9 +113,9 @@ export function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null
         title={data.site_name}
         description={`NewAPI 独立实例${data.version ? ` · ${data.version}` : ""}`}
         status={
-          <Badge variant="outline" className="border-success/30 text-success">
+          <UiBadge variant="dot" tone="success">
             {sourceModeLabel}
-          </Badge>
+          </UiBadge>
         }
         onRefresh={() => void triggerRefresh()}
         refreshing={refreshing}
@@ -178,9 +178,9 @@ export function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null
                     <TableRow key={channel.id}>
                       <TableCell className="pl-4 font-medium">{channel.name || `#${channel.id}`}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className={enabled ? "border-success/30 text-success" : "border-danger/30 text-danger"}>
+                        <UiBadge variant="dot" tone={enabled ? "success" : "danger"}>
                           {enabled ? "启用" : channel.status === 3 ? "自动禁用" : "停用"}
-                        </Badge>
+                        </UiBadge>
                       </TableCell>
                       <TableCell className="text-right font-mono text-xs tabular-nums">{money(channel.balance)}</TableCell>
                       <TableCell className={`${canWrite ? "" : "pr-4 "}text-right font-mono text-xs tabular-nums`}>

@@ -20,7 +20,7 @@ import {
   Zap,
 } from "lucide-react"
 import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { PageHeader } from "@/components/ui/page-header"
@@ -213,9 +213,9 @@ export function NewAPIRuntimeWorkspace({
           description={`今日异常 ${compact(todayErrors)} 次 · 停用渠道 ${disabledChannels.length} 个 · 慢渠道 ${slowChannels.length} 个`}
           filters={
             <div className="flex items-center gap-1.5">
-              <Badge variant="outline" className="border-brand/30 bg-brand/10 text-brand">
+              <UiBadge variant="quiet" tone="accent">
                 {sourceModeLabel}{data.version ? ` · ${data.version}` : ""}
-              </Badge>
+              </UiBadge>
               <Button asChild variant="outline" size="sm" className="h-7 px-2.5 text-xs">
                 <RouterSafeLink to="/runtime">返回运行总览</RouterSafeLink>
               </Button>
@@ -284,9 +284,9 @@ export function NewAPIRuntimeWorkspace({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <span className="truncate font-medium text-foreground">{ch.name || `#${ch.id}`}</span>
-                          <Badge variant="outline" className="border-danger/30 px-1.5 py-0 text-[0.7rem] text-danger">
+                          <UiBadge variant="dot" tone="danger">
                             {ch.status === 3 ? "自动禁用" : "手动停用"}
-                          </Badge>
+                          </UiBadge>
                           {ch.group ? <span className="text-[0.7rem] text-muted-foreground">{ch.group}</span> : null}
                         </div>
                         <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
@@ -391,9 +391,9 @@ export function NewAPIRuntimeWorkspace({
         description={`${summary.active_channels}/${summary.channels} 渠道启用 · ${activeLabel} ${activeUsers == null ? "-" : compact(activeUsers)}`}
         filters={
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant="outline" className="border-brand/30 bg-brand/10 text-brand">
-              NewAPI 独立实例 · {sourceModeLabel}{data.version ? ` (${data.version})` : ""}
-            </Badge>
+            <UiBadge variant="compound" tone="accent" prefix="NewAPI 独立实例">
+              {sourceModeLabel}{data.version ? ` (${data.version})` : ""}
+            </UiBadge>
             <Button
               type="button"
               variant="outline"
@@ -615,15 +615,13 @@ export function NewAPIRuntimeWorkspace({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate font-medium text-foreground">{ch.name || `#${ch.id}`}</span>
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            "shrink-0 px-1.5 py-0 text-xs",
-                            enabled ? "border-success/30 text-success" : "border-danger/30 text-danger",
-                          )}
+                        <UiBadge
+                          variant="dot"
+                          tone={enabled ? "success" : "danger"}
+                          className="shrink-0"
                         >
                           {enabled ? "启用" : ch.status === 3 ? "自动禁用" : "停用"}
-                        </Badge>
+                        </UiBadge>
                       </div>
                       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
                         <span className="min-w-0 truncate">余额 {money(ch.balance)}{ch.group ? ` · ${ch.group}` : ""}</span>

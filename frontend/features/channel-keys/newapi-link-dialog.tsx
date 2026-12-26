@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react"
 import { AlertTriangle, Check, Link2, Loader2, Send, Unlink } from "lucide-react"
 import { toast } from "sonner"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -367,9 +368,9 @@ export function NewAPILinkDialog({
                                 <span className="font-mono font-semibold text-foreground tabular-nums">#{ch.id}</span>
                                 <span className="truncate font-medium text-foreground">{ch.name || `渠道 #${ch.id}`}</span>
                                 {ch.same_domain ? (
-                                  <span className="ops-badge-radius bg-brand/15 px-1.5 py-0.5 ops-text-2xs font-medium text-brand">
+                                  <UiBadge variant="dot" tone="accent">
                                     同域名推荐
-                                  </span>
+                                  </UiBadge>
                                 ) : null}
                               </div>
                               <div className="flex flex-wrap items-center gap-1 pl-3.5">

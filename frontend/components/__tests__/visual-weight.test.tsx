@@ -105,4 +105,28 @@ describe('visual weight token ladder', () => {
     expect(securityHero).toContain('text-[var(--ops-on-inverse-muted)]')
     expect(securityHero).toContain('text-[var(--ops-status-success-on-inverse)]')
   })
+
+  it('forbids legacy @/components/ui/badge imports and <Badge> usage across frontend source', () => {
+    const frontendRoot = path.resolve(__dirname, '../..')
+    expect(fs.existsSync(path.join(frontendRoot, 'components/ui/badge.tsx'))).toBe(false)
+    const violations: string[] = []
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) {
+          if (entry.name === '__tests__' || entry.name === 'node_modules') continue
+          walk(full)
+        } else if (/\.(tsx|ts)$/.test(entry.name)) {
+          const text = fs.readFileSync(full, 'utf8')
+          if (text.includes('@/components/ui/badge') || /<Badge\b/.test(text)) {
+            violations.push(path.relative(frontendRoot, full))
+          }
+        }
+      }
+    }
+    for (const sub of ['app', 'components', 'features']) {
+      walk(path.join(frontendRoot, sub))
+    }
+    expect(violations).toEqual([])
+  })
 })

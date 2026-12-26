@@ -28,6 +28,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Input } from "@/components/ui/input"
 import { useDesignPreferences } from "@/components/theme-provider"
 import { useOptionalOpsWorkspace } from "@/lib/ops-workspace-context"
@@ -576,7 +577,7 @@ export function CommandPalette() {
                   <p className="flex items-center gap-1.5 px-2.5 ops-text-2xs font-semibold tracking-[0.05em] text-muted-foreground/80">
                     <span>{section.label}</span>
                     {section.label === "当前页面" ? (
-                      <span className="rounded border border-brand/20 bg-brand/10 px-1.5 py-px ops-text-2xs font-medium text-brand">上下文</span>
+                      <UiBadge variant="quiet" tone="accent">上下文</UiBadge>
                     ) : null}
                   </p>
                   <div className="space-y-0.5" role="listbox">

@@ -13,7 +13,7 @@ import {
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import {
   Dialog,
   DialogContent,
@@ -370,9 +370,9 @@ export const UpstreamAnnouncements = memo(function UpstreamAnnouncements() {
                           <div className="flex min-w-0 flex-1 items-start gap-2">
                             <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{title}</span>
                             {item.type ? (
-                              <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-xs">
+                              <UiBadge variant="quiet" className="shrink-0">
                                 {item.type}
-                              </Badge>
+                              </UiBadge>
                             ) : null}
                           </div>
                           <span className="shrink-0 text-xs text-muted-foreground">{relativeTime(when)}</span>
@@ -401,12 +401,12 @@ export const UpstreamAnnouncements = memo(function UpstreamAnnouncements() {
                 <DialogDescription className="sr-only">上游渠道发布的公告详情与正文内容。</DialogDescription>
               </DialogHeader>
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <Badge variant="outline">
+                <UiBadge variant="quiet">
                   {activeChannel
                     ? formatChannelDisplayName(activeChannel.name, activeChannel.type)
                     : `渠道 #${active.channel_id}`}
-                </Badge>
-                {active.type ? <Badge variant="outline">{active.type}</Badge> : null}
+                </UiBadge>
+                {active.type ? <UiBadge variant="quiet">{active.type}</UiBadge> : null}
                 <span>{dateTime(active.published_at || active.first_seen_at)}</span>
               </div>
               <div className="max-h-[56vh] overflow-y-auto overscroll-contain rounded-md border border-border">
@@ -459,9 +459,9 @@ export const UpstreamAnnouncements = memo(function UpstreamAnnouncements() {
                             {announcementTitle(item)}
                           </span>
                           {item.type ? (
-                            <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-xs">
+                            <UiBadge variant="quiet" className="shrink-0">
                               {item.type}
-                            </Badge>
+                            </UiBadge>
                           ) : null}
                         </div>
                         <span className="shrink-0 text-xs text-muted-foreground">

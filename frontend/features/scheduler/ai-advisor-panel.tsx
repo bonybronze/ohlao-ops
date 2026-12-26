@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 import { BrainCircuit, KeyRound, Play, RotateCcw, Save } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -227,13 +227,13 @@ export function AIAdvisorPanel({
             <CardTitle className="text-base font-semibold">AI 增强补充</CardTitle>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className={draft.enabled ? "border-success/30 text-success" : "text-muted-foreground"}>
-            AI 增强 {draft.enabled ? "已开启" : "已关闭"}
-          </Badge>
-          <Badge variant="outline" className={snapshot?.api_key_configured ? "border-success/30 text-success" : "text-muted-foreground"}>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <UiBadge variant="compound" tone={draft.enabled ? "success" : "neutral"} prefix="AI 增强">
+            {draft.enabled ? "已开启" : "已关闭"}
+          </UiBadge>
+          <UiBadge variant="dot" tone={snapshot?.api_key_configured ? "success" : "neutral"}>
             {snapshot?.api_key_configured ? "密钥已配置" : "未配置密钥"}
-          </Badge>
+          </UiBadge>
           <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={resetDraft} disabled={!dirty || busy}>
             <RotateCcw className="size-3.5" />
             恢复当前
@@ -423,11 +423,11 @@ export function AIAdvisorResult({
             {result.automatic_actions_applied ? "已按安全护栏自动下发部分建议，高风险动作仍需人工确认" : "建议由人工确认后执行"}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {result.automatic_actions_applied ? (
-            <Badge variant="outline" className="border-primary/40 text-primary">已自动下发调权</Badge>
+            <UiBadge variant="dot" tone="accent">已自动下发调权</UiBadge>
           ) : null}
-          <Badge variant="outline" className="text-muted-foreground">{recommendations.length} 条建议</Badge>
+          <UiBadge variant="quiet" mono>{recommendations.length} 条建议</UiBadge>
         </div>
       </div>
       {recommendations.length > 0 ? (
@@ -459,7 +459,7 @@ export function AIAdvisorResult({
                 return (
                   <TableRow key={key}>
                     <TableCell className="truncate text-sm font-medium text-foreground" title={item.account_name}>{item.account_name || `#${item.account_id}`}</TableCell>
-                    <TableCell><Badge variant="outline" className={cn("text-xs", item.eligible ? "border-success/30 text-success" : "text-muted-foreground")}>{aiAdvisorActionLabel(item.action)}</Badge></TableCell>
+                    <TableCell><UiBadge variant="dot" tone={item.eligible ? "success" : "neutral"}>{aiAdvisorActionLabel(item.action)}</UiBadge></TableCell>
                     <TableCell className="font-mono text-sm">{item.target_priority ?? "-"}</TableCell>
                     <TableCell className="font-mono text-sm">{itemConfidence}%</TableCell>
                     <TableCell className="whitespace-normal text-xs leading-5 text-muted-foreground" title={item.reason}>{item.reason || "-"}</TableCell>

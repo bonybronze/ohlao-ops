@@ -11,7 +11,7 @@ import {
   TrendingUp,
   WalletCards,
 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DateRangePickerPopover } from "@/components/ui/date-picker"
@@ -167,10 +167,10 @@ export function NewAPIAnalysisWorkspace({
           }
 
   const sourceBadge = data ? (
-    <Badge variant="outline" className="border-brand/30 bg-brand/10 text-brand">
-      NewAPI · {data.source_mode === "hybrid" ? "API + PG 双通道" : data.source_mode === "api" ? "Admin API" : "PG 只读"}
+    <UiBadge variant="compound" tone="accent" prefix="NewAPI">
+      {data.source_mode === "hybrid" ? "API + PG 双通道" : data.source_mode === "api" ? "Admin API" : "PG 只读"}
       {data.version ? ` (${data.version})` : ""}
-    </Badge>
+    </UiBadge>
   ) : null
 
   return (
@@ -419,12 +419,12 @@ export function NewAPIAnalysisWorkspace({
                               </p>
                             </TableCell>
                             <TableCell>
-                              <Badge
-                                variant="outline"
-                                className={ch.status === 1 ? "border-success/30 text-success" : "border-danger/30 text-danger"}
+                              <UiBadge
+                                variant="dot"
+                                tone={ch.status === 1 ? "success" : ch.status === 0 ? "neutral" : "danger"}
                               >
                                 {ch.status === 0 ? "历史渠道" : ch.status === 1 ? "启用" : ch.status === 3 ? "自动禁用" : "停用"}
-                              </Badge>
+                              </UiBadge>
                             </TableCell>
                             <TableCell className="text-right font-mono text-xs tabular-nums">
                               {ch.requests}

@@ -1,7 +1,7 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { Archive, Copy, Database, Download, Network, Plus, RefreshCw, Server, ShieldCheck, UserX, X } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
+import { UiBadge } from "@ai-design-system/react/core";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -226,14 +226,17 @@ export function SettingsBackupProxySections({
                         <ShieldCheck className={cn("size-3.5", preflightBusy && "animate-pulse")} />
                         {preflightBusy ? "自检中..." : "只读权限自检"}
                       </Button>
-                      <Badge variant="outline" className={accountingSource.data?.connected ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
+                      <UiBadge variant="dot" tone={accountingSource.data?.connected ? "success" : "warning"}>
                         {accountingSource.data?.connected ? "已连接" : "未连接"}
-                      </Badge>
+                      </UiBadge>
                     </>
                   ) : (
-                    <Badge variant="outline" className={newapiInstances.length > 0 ? "border-success/30 text-success" : "text-muted-foreground"}>
+                    <UiBadge
+                      variant={newapiInstances.length > 0 ? "dot" : "quiet"}
+                      tone={newapiInstances.length > 0 ? "success" : "neutral"}
+                    >
                       {newapiInstances.length > 0 ? `NewAPI × ${newapiInstances.length}` : "纯上游监控模式"}
-                    </Badge>
+                    </UiBadge>
                   )}
                 </div>
               </div>
@@ -305,9 +308,9 @@ export function SettingsBackupProxySections({
                     </p>
                   </div>
                 </div>
-                <Badge variant="outline" className="text-xs">
+                <UiBadge variant="quiet" mono>
                   已屏蔽 {internalEmails.length} 个
-                </Badge>
+                </UiBadge>
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {internalEmails.length === 0 ? (
@@ -708,12 +711,9 @@ export function SettingsBackupProxySections({
                       className="rounded-lg border border-border bg-background/80 p-4"
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge
-                          variant="outline"
-                          className="border-border bg-muted/40"
-                        >
+                        <UiBadge variant="quiet" mono>
                           {line.key}
-                        </Badge>
+                        </UiBadge>
                         <p className="text-sm font-semibold text-foreground">
                           {line.name}
                         </p>
@@ -745,23 +745,22 @@ export function SettingsBackupProxySections({
                         这里配置的是 OPS 自身备份包同步到 CF/R2，不是 Sub2API 主库备份配置。
                       </p>
                     </div>
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        "w-fit border-transparent",
+                    <UiBadge
+                      variant="dot"
+                      tone={
                         backupInfo.remote.enabled && backupInfo.remote.configured
-                          ? "bg-success/12 text-success"
+                          ? "success"
                           : backupInfo.remote.enabled
-                            ? "bg-warning/12 text-warning"
-                            : "bg-muted text-muted-foreground",
-                      )}
+                            ? "warning"
+                            : "neutral"
+                      }
                     >
                       {backupInfo.remote.enabled
                         ? backupInfo.remote.configured
                           ? "远端已配置"
                           : "缺少远端参数"
                         : "仅本地备份"}
-                    </Badge>
+                    </UiBadge>
                   </div>
                   <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     <Field label="备份对象线" description="用于标识这条备份线，建议固定为 ops-self。">

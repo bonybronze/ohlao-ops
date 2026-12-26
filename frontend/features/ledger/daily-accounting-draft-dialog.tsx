@@ -11,7 +11,7 @@ import {
   RefreshCw,
   Save,
 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -107,9 +107,9 @@ export function DailyAccountingDraftDialog({
                         : "手工核对"}
                 </p>
               </div>
-              <Badge variant="outline" className={draft.mode === "view" ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
+              <UiBadge variant="dot" tone={draft.mode === "view" ? "success" : "warning"}>
                 {draft.mode === "view" ? "已结账" : draft.mode === "edit" ? "修改中" : "待确认"}
-              </Badge>
+              </UiBadge>
             </div>
 
             {collecting ? (
@@ -138,9 +138,9 @@ export function DailyAccountingDraftDialog({
                       <span className="flex items-center gap-2">
                         渠道明细（{draft.channelDetails.length}）
                         {pendingChannelCount > 0 ? (
-                          <Badge variant="outline" className="h-5 border-warning/30 px-1.5 text-xs text-warning">待核对 {pendingChannelCount}</Badge>
+                          <UiBadge variant="dot" tone="warning" mono>待核对 {pendingChannelCount}</UiBadge>
                         ) : (
-                          <Badge variant="outline" className="h-5 border-success/30 px-1.5 text-xs text-success">已核对</Badge>
+                          <UiBadge variant="dot" tone="success">已核对</UiBadge>
                         )}
                       </span>
                       {detailsOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
@@ -190,9 +190,9 @@ export function DailyAccountingDraftDialog({
                                 <div className="flex items-center gap-1.5">
                                   <p className="font-medium">{item.channel_name}</p>
                                   {item.image_requests ? (
-                                    <Badge variant="outline" className="h-5 border-brand/30 px-1.5 text-xs text-brand">
-                                      生图 {item.images ?? item.image_requests}
-                                    </Badge>
+                                    <UiBadge variant="compound" tone="accent" prefix="生图" mono>
+                                      {item.images ?? item.image_requests}
+                                    </UiBadge>
                                   ) : null}
                                   {safeUsageURL ? (
                                     <a href={safeUsageURL} target="_blank" rel="noopener noreferrer" className="inline-flex text-muted-foreground hover:text-foreground" title="打开上游使用记录">

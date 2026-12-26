@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { SearchInput } from "@/components/ui/search-input"
 import { Textarea } from "@/components/ui/textarea"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Switch } from "@/components/ui/switch"
 import {
   Select,
@@ -55,7 +55,6 @@ import type {
   ChannelAPIKeyReveal,
   ChannelAPIKeyStatus,
 } from "@/lib/api-types"
-import { cn } from "@/lib/utils"
 
 interface ChannelAPIKeysDialogProps {
   open: boolean
@@ -163,17 +162,15 @@ function statusLabel(status: string) {
   }
 }
 
-function statusClass(status: string) {
+function statusTone(status: string): "success" | "warning" | "neutral" {
   switch (status) {
     case "active":
-      return "bg-success/10 text-success border-success/20"
-    case "disabled":
-      return "bg-muted text-muted-foreground border-border"
+      return "success"
     case "expired":
     case "quota_exhausted":
-      return "bg-warning/10 text-warning border-warning/20"
+      return "warning"
     default:
-      return "bg-muted text-muted-foreground border-border"
+      return "neutral"
   }
 }
 
@@ -539,9 +536,9 @@ export function ChannelAPIKeysDialog({
                             />
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline" className={cn(statusClass(item.status))}>
+                            <UiBadge variant="dot" tone={statusTone(item.status)}>
                               {statusLabel(item.status)}
-                            </Badge>
+                            </UiBadge>
                           </TableCell>
                           <TableCell>
                             <div className="max-w-64 whitespace-normal">

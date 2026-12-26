@@ -3,12 +3,11 @@
 import { useCallback, useEffect, useState } from "react"
 import { Check, Loader2, Play, RotateCcw, ShieldAlert, X } from "lucide-react"
 import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { apiFetch } from "@/lib/api"
 import { relativeTime } from "@/lib/format"
-import { cn } from "@/lib/utils"
 
 interface NewAPIAutopilotAction {
   id: number
@@ -117,13 +116,17 @@ export function NewAPIAutopilotInbox({
         <div className="flex flex-wrap items-center gap-2">
           <ShieldAlert className="size-4 text-brand" />
           <CardTitle className="text-sm font-semibold">NewAPI 智能调控待办与回滚审计</CardTitle>
-          <Badge variant="outline" className={cn("text-xs", (data?.summary?.p0_count ?? 0) > 0 ? "border-danger/35 text-danger" : "text-muted-foreground")}>
+          <UiBadge
+            variant={(data?.summary?.p0_count ?? 0) > 0 ? "dot" : "quiet"}
+            tone={(data?.summary?.p0_count ?? 0) > 0 ? "danger" : "neutral"}
+            mono
+          >
             待办 {pending.length}
-          </Badge>
+          </UiBadge>
           {recent.length > 0 ? (
-            <Badge variant="outline" className="text-xs text-muted-foreground">
+            <UiBadge variant="quiet" mono>
               审计 {recent.length}
-            </Badge>
+            </UiBadge>
           ) : null}
         </div>
         <Button type="button" size="sm" variant="outline" className="h-7 gap-1 px-2.5 text-xs" disabled={running || loading} onClick={() => void runPatrol()}>
@@ -148,19 +151,20 @@ export function NewAPIAutopilotInbox({
               <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 ops-radius border border-border/75 bg-background/60 px-3 py-2">
                 <div className="min-w-0 flex-1 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        "h-4 px-1.5 text-[11px] uppercase",
+                    <UiBadge
+                      variant="dot"
+                      tone={
                         item.severity === "p0"
-                          ? "border-danger/40 text-danger"
+                          ? "danger"
                           : item.severity === "p1"
-                            ? "border-warning/40 text-warning"
-                            : "text-muted-foreground",
-                      )}
+                            ? "warning"
+                            : "neutral"
+                      }
+                      mono
+                      className="uppercase"
                     >
                       {item.severity}
-                    </Badge>
+                    </UiBadge>
                     <span className="font-medium text-foreground">{item.title}</span>
                   </div>
                   <p className="ops-text-2xs text-muted-foreground">{item.summary}</p>
@@ -203,9 +207,9 @@ export function NewAPIAutopilotInbox({
                 <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-border/60 bg-background/70 px-2.5 py-1.5">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="outline" className={cn("h-4 px-1.5 text-[11px]", item.status === "rolled_back" ? "text-muted-foreground" : "border-success/35 text-success")}>
+                      <UiBadge variant="dot" tone={item.status === "rolled_back" ? "neutral" : "success"}>
                         {item.status === "rolled_back" ? "已回滚" : "已执行"}
-                      </Badge>
+                      </UiBadge>
                       <span className="truncate font-medium text-foreground">{item.title}</span>
                       <span className="ops-text-2xs text-muted-foreground">{relativeTime(item.applied_at || item.updated_at)}</span>
                     </div>

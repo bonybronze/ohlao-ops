@@ -11,7 +11,7 @@ import {
   Sparkles,
 } from "lucide-react"
 import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DataPagination } from "@/components/ui/data-pagination"
@@ -617,23 +617,23 @@ export function KeyHubPanel({
                         <TableCell className="whitespace-normal align-middle">
                           <div className="flex flex-wrap items-center gap-1">
                             {item.inferred_platform ? (
-                              <Badge variant="outline" className="max-w-full truncate ops-radius px-1.5 py-0 text-[0.7rem] font-normal">
+                              <UiBadge variant="quiet" className="max-w-full truncate">
                                 {item.inferred_platform}
-                              </Badge>
+                              </UiBadge>
                             ) : null}
                             {(item.capability_tags ?? []).slice(0, 2).map((tag) => (
-                              <Badge key={tag} variant="secondary" className="max-w-full truncate ops-radius px-1.5 py-0 text-[0.7rem] font-normal">
+                              <UiBadge key={tag} variant="quiet" className="max-w-full truncate">
                                 {tag}
-                              </Badge>
+                              </UiBadge>
                             ))}
                             {(item.capability_tags?.length ?? 0) > 2 ? (
-                              <Badge
-                                variant="outline"
-                                className="ops-radius px-1.5 py-0 text-[0.68rem] font-normal text-muted-foreground"
+                              <UiBadge
+                                variant="quiet"
+                                mono
                                 title={`全部能力标签：${(item.capability_tags ?? []).join("、")}`}
                               >
                                 +{(item.capability_tags?.length ?? 0) - 2}
-                              </Badge>
+                              </UiBadge>
                             ) : null}
                           </div>
                         </TableCell>

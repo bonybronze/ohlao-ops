@@ -11,7 +11,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -152,16 +152,19 @@ function formatPriceView(v?: ModelPricingValueView | null): { main: string; sub?
   return { main, sub: parts.length ? parts.join(" · ") : undefined }
 }
 
-function statusBadgeMeta(status: ModelPricingSyncPreviewItem["status"]) {
+function statusBadgeMeta(status: ModelPricingSyncPreviewItem["status"]): {
+  label: string
+  tone: "accent" | "warning" | "success" | "neutral"
+} {
   switch (status) {
     case "add":
-      return { label: "新增", cls: "border-brand/35 bg-brand/10 text-brand" }
+      return { label: "新增", tone: "accent" }
     case "update":
-      return { label: "更新", cls: "border-warning/40 bg-warning/10 text-warning" }
+      return { label: "更新", tone: "warning" }
     case "unchanged":
-      return { label: "一致", cls: "border-success/35 bg-success/10 text-success" }
+      return { label: "一致", tone: "success" }
     default:
-      return { label: "跳过", cls: "border-border bg-muted/40 text-muted-foreground" }
+      return { label: "跳过", tone: "neutral" }
   }
 }
 
@@ -584,17 +587,17 @@ export function ModelPricingSyncDialog({
                         <div className="truncate font-mono text-xs font-semibold text-foreground" title={item.model_name}>
                           {item.model_name}
                         </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                           {item.price_vs_official_status &&
                           ["mismatch_high", "mismatch_low", "mismatch_mixed"].includes(item.price_vs_official_status) ? (
-                            <span className="ops-radius border border-danger/35 bg-danger/10 px-1.5 py-0 text-[0.68rem] text-danger">
+                            <UiBadge variant="dot" tone="danger">
                               偏离官价
-                            </span>
+                            </UiBadge>
                           ) : null}
                           {item.mismatch_or_missing && item.reference_source !== "local_sub2api" && !item.current ? (
-                            <span className="ops-radius border border-warning/35 bg-warning/10 px-1.5 py-0 text-[0.68rem] text-warning">
+                            <UiBadge variant="dot" tone="warning">
                               本站缺失
-                            </span>
+                            </UiBadge>
                           ) : null}
                           {item.reason ? (
                             <span className="truncate text-[0.7rem] text-muted-foreground" title={item.reason}>
@@ -604,9 +607,9 @@ export function ModelPricingSyncDialog({
                         </div>
                       </TableCell>
                       <TableCell className="align-middle">
-                        <Badge variant="outline" className={cn("ops-radius px-1.5 py-0 text-[0.7rem] font-medium", st.cls)}>
+                        <UiBadge variant="dot" tone={st.tone}>
                           {st.label}
-                        </Badge>
+                        </UiBadge>
                       </TableCell>
                       <TableCell className="align-middle font-mono text-xs text-muted-foreground tabular-nums">
                         <div>{cur.main}</div>

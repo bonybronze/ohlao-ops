@@ -1,8 +1,8 @@
 "use client"
 
 import { memo, useMemo, useState } from "react"
-import { Activity, ExternalLink, Fingerprint, Globe2, ShieldCheck } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { Activity, ExternalLink, Globe2 } from "lucide-react"
+import { UiBadge } from "@ai-design-system/react/core"
 import { PlatformIcon } from "@/components/ui/platform-badge"
 import { cn } from "@/lib/utils"
 import type {
@@ -66,18 +66,18 @@ function localStatusText(status: string, successRate: number, sampleCount: numbe
   }
 }
 
-function verdictBadgeClass(verdict: string): string {
+function verdictUiTone(verdict: string): "success" | "accent" | "warning" | "danger" | "neutral" {
   switch (verdict) {
     case "both_healthy":
-      return "border-success/35 bg-success/10 text-success"
+      return "success"
     case "official_issue_routed":
-      return "border-brand/40 bg-brand/10 text-brand"
+      return "accent"
     case "official_issue_impacted":
-      return "border-warning/40 bg-warning/10 text-warning"
+      return "warning"
     case "local_degraded":
-      return "border-danger/40 bg-danger/10 text-danger"
+      return "danger"
     default:
-      return "border-border bg-muted/40 text-muted-foreground"
+      return "neutral"
   }
 }
 
@@ -133,13 +133,9 @@ export const OfficialStatusStrip = memo(function OfficialStatusStrip({
             上游官方状态页 vs 本站网关双轨对照（每 60s 同步）
           </span>
           {hasGuard ? (
-            <Badge
-              variant="outline"
-              className="gap-1 border-warning/40 bg-warning/10 px-2 py-0 text-xs text-warning"
-            >
-              <ShieldCheck className="size-3" />
+            <UiBadge variant="dot" tone="warning">
               官方故障防误杀保护已启用
-            </Badge>
+            </UiBadge>
           ) : null}
         </div>
         {loading && list.length === 0 ? (
@@ -191,12 +187,13 @@ export const OfficialStatusStrip = memo(function OfficialStatusStrip({
                       </a>
                     ) : null}
                   </div>
-                  <Badge
-                    variant="outline"
-                    className={cn("shrink-0 px-1.5 py-0 ops-text-2xs", verdictBadgeClass(item.verdict))}
+                  <UiBadge
+                    variant="dot"
+                    tone={verdictUiTone(item.verdict)}
+                    className="shrink-0"
                   >
                     {item.verdict_label}
-                  </Badge>
+                  </UiBadge>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 ops-text-2xs">
@@ -231,40 +228,45 @@ export const OfficialStatusStrip = memo(function OfficialStatusStrip({
   )
 })
 
-export function fingerprintBadgeMeta(status?: string, label?: string): { label: string; cls: string; dotCls: string; textCls: string } {
+export function fingerprintBadgeMeta(status?: string, label?: string): {
+  label: string
+  tone: "success" | "warning" | "danger" | "neutral"
+  dotCls: string
+  textCls: string
+} {
   switch (status) {
     case "verified":
       return {
         label: label || "指纹一致",
-        cls: "border-success/35 bg-success/10 text-success",
+        tone: "success",
         dotCls: "bg-success",
         textCls: "text-success",
       }
     case "mismatch":
       return {
         label: label || "模型不一致",
-        cls: "border-danger/40 bg-danger/10 text-danger",
+        tone: "danger",
         dotCls: "bg-danger",
         textCls: "text-danger",
       }
     case "suspect":
       return {
         label: label || "轻微漂移",
-        cls: "border-warning/40 bg-warning/10 text-warning",
+        tone: "warning",
         dotCls: "bg-warning",
         textCls: "text-warning",
       }
     case "degraded":
       return {
         label: label || "体验偏慢",
-        cls: "border-warning/40 bg-warning/10 text-warning",
+        tone: "warning",
         dotCls: "bg-warning",
         textCls: "text-warning",
       }
     default:
       return {
         label: label || "暂无采样",
-        cls: "border-border bg-muted/40 text-muted-foreground",
+        tone: "neutral",
         dotCls: "bg-muted-foreground/40",
         textCls: "text-muted-foreground",
       }
@@ -314,20 +316,18 @@ export const FingerprintBadge = memo(function FingerprintBadge({
   }
 
   return (
-    <Badge
-      variant="outline"
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1 ops-badge-radius px-1.5 py-0 ops-text-2xs font-medium tabular-nums",
-        meta.cls,
-      )}
+    <UiBadge
+      variant="dot"
+      tone={meta.tone}
+      mono
+      className="shrink-0"
       title={tipParts.join("\n")}
     >
-      <Fingerprint className="size-3 shrink-0" />
       <span>{meta.label}</span>
       {!compact && fingerprint.checked_count > 0 && fingerprint.status !== "verified" ? (
         <span>{fingerprint.model_match_rate.toFixed(0)}%</span>
       ) : null}
-    </Badge>
+    </UiBadge>
   )
 })
 

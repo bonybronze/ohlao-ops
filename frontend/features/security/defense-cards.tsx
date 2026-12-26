@@ -2,14 +2,14 @@
 
 import { memo } from "react"
 import { Link } from "react-router-dom"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import type { SecurityCategory, SecurityOverviewResponse } from "@/lib/api-types"
 import {
   cardIcon,
-  severityBadgeClass,
+  severityTone,
   statusBorderClass,
 } from "@/features/security/shared"
 
@@ -193,15 +193,14 @@ export const DefenseCardTile = memo(function DefenseCardTile({
           </span>
           <span className="text-xs font-semibold text-foreground">{card.label}</span>
         </div>
-        <Badge
-          variant="outline"
-          className={cn(
-            "shrink-0 whitespace-nowrap text-xs tabular-nums",
-            card.alert_count > 0 ? severityBadgeClass(card.status) : "border-success/35 bg-success/10 text-success",
-          )}
+        <UiBadge
+          variant="dot"
+          tone={card.alert_count > 0 ? severityTone(card.status) : "success"}
+          mono
+          className="shrink-0 whitespace-nowrap"
         >
           {card.alert_count > 0 ? `${card.alert_count} 项告警` : "正常"}
-        </Badge>
+        </UiBadge>
       </div>
       <div>
         <p className="font-mono text-sm font-semibold text-foreground tabular-nums">{card.primary_value}</p>

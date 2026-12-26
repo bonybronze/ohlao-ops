@@ -1,6 +1,6 @@
 import { ArrowRight, Database, Server, ShieldCheck } from "lucide-react"
 import { Link } from "react-router-dom"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { openMainInstanceConfigDialog, useOptionalAddOwnedSite } from "@/lib/add-owned-site-context"
@@ -26,12 +26,12 @@ export function Sub2APIRequiredNotice({
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <Badge variant="outline" className="border-brand/30 bg-brand/5 text-brand">
+          <UiBadge variant="dot" tone="accent">
             通用模式运行中
-          </Badge>
-          <Badge variant="outline" className="text-muted-foreground">
+          </UiBadge>
+          <UiBadge variant="quiet">
             可选增强联动
-          </Badge>
+          </UiBadge>
         </div>
         <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
           {addOwnedSite ? (

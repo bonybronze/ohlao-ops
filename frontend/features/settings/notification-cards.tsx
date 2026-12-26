@@ -1,7 +1,7 @@
 "use client"
 
 import { PencilLine, Trash2 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import type { NotificationChannel } from "@/lib/api-types"
 import { cn } from "@/lib/utils"
@@ -38,27 +38,19 @@ export function NotificationRouteCard({
           <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <p className="truncate text-sm font-semibold text-foreground">{channel.name}</p>
-              <Badge variant="outline" className="border-border bg-muted/40">
+              <UiBadge variant="quiet">
                 {typeLabel(channel.type)}
-              </Badge>
-              <Badge
-                variant="outline"
-                className={cn(
-                  "border-transparent",
-                  channel.enabled
-                    ? "bg-success/12 text-success"
-                    : "bg-muted text-muted-foreground",
-                )}
-              >
+              </UiBadge>
+              <UiBadge variant="dot" tone={channel.enabled ? "success" : "neutral"}>
                 {channel.enabled ? "推送开" : "推送关"}
-              </Badge>
+              </UiBadge>
             </div>
             <p className="text-xs text-muted-foreground">{subscriptionScopeText(channel.subscriptions)}</p>
             <div className="flex flex-wrap gap-1.5">
               {labels.map((label) => (
-                <Badge key={label} variant="outline" className="border-border bg-muted/30 text-xs">
+                <UiBadge key={label} variant="quiet">
                   {label}
-                </Badge>
+                </UiBadge>
               ))}
             </div>
           </div>
@@ -102,24 +94,16 @@ export function NotificationDeliveryCard({
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <p className="truncate text-sm font-semibold text-foreground">{channel.name}</p>
-              <Badge variant="outline" className="border-border bg-muted/40">
+              <UiBadge variant="quiet">
                 {typeLabel(channel.type)}
-              </Badge>
-              <Badge
-                variant="outline"
-                className={cn(
-                  "border-transparent",
-                  channel.enabled
-                    ? "bg-success/12 text-success"
-                    : "bg-muted text-muted-foreground",
-                )}
-              >
+              </UiBadge>
+              <UiBadge variant="dot" tone={channel.enabled ? "success" : "neutral"}>
                 {channel.enabled ? "启用中" : "已关闭"}
-              </Badge>
+              </UiBadge>
               {channel.proxy_enabled ? (
-                <Badge variant="outline" className="border-transparent bg-brand/12 text-brand">
+                <UiBadge variant="quiet" tone="accent">
                   代理
-                </Badge>
+                </UiBadge>
               ) : null}
             </div>
             <p className="text-xs text-muted-foreground">

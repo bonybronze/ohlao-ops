@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { Bell, CheckCheck, ExternalLink, X } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -206,7 +206,7 @@ export function UpstreamActivityCard({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <p className="text-xs font-medium text-muted-foreground">通知公告</p>
-                  <Badge variant="outline">{visibleAnnouncements.length}</Badge>
+                  <UiBadge variant="quiet" mono>{visibleAnnouncements.length}</UiBadge>
                 </div>
                 <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setShowAllAnnouncements(true)}>
                   查看全部
@@ -233,7 +233,7 @@ export function UpstreamActivityCard({
           <div>
             <div className="mb-2 flex items-center justify-between">
               <p className="text-xs font-medium text-muted-foreground">价格变动</p>
-              <Badge variant="outline">{changes.length || priceAnnouncements.length}</Badge>
+              <UiBadge variant="quiet" mono>{changes.length || priceAnnouncements.length}</UiBadge>
             </div>
             <div className="space-y-2">
               {changes.map((item) => (
@@ -301,7 +301,7 @@ export function UpstreamActivityCard({
           {selectedAnnouncement ? (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <Badge variant="outline">{selectedSource}</Badge>
+                <UiBadge variant="quiet">{selectedSource}</UiBadge>
                 <span>{relativeTime(selectedAnnouncement.published_at || selectedAnnouncement.first_seen_at)}</span>
               </div>
               <p className="whitespace-pre-wrap text-sm leading-7 text-foreground">{selectedAnnouncement.content}</p>

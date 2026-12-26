@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { Activity, Loader2, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, Stethoscope } from "lucide-react"
 import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { apiFetch } from "@/lib/api"
@@ -149,19 +149,19 @@ export function Sub2AccountHealthPanel({ canWrite = true }: { canWrite?: boolean
           <ShieldCheck className="size-4 text-brand" />
           <CardTitle className="text-sm font-semibold">Sub2API 账号健康分与一键自愈</CardTitle>
           {data?.available && snap ? (
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <Badge variant="outline" className="border-success/30 text-success">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              <UiBadge variant="dot" tone="success" mono>
                 健康 {snap.healthy_count ?? Math.max(0, rawAccounts.length - problemAccounts.length)}
-              </Badge>
+              </UiBadge>
               {(snap.degraded_count ?? 0) > 0 ? (
-                <Badge variant="outline" className="border-warning/35 text-warning">
+                <UiBadge variant="dot" tone="warning" mono>
                   降级 {snap.degraded_count}
-                </Badge>
+                </UiBadge>
               ) : null}
               {(snap.isolated_count ?? 0) > 0 ? (
-                <Badge variant="outline" className="border-danger/35 text-danger">
+                <UiBadge variant="dot" tone="danger" mono>
                   隔离 {snap.isolated_count}
-                </Badge>
+                </UiBadge>
               ) : null}
             </div>
           ) : null}
@@ -211,13 +211,13 @@ export function Sub2AccountHealthPanel({ canWrite = true }: { canWrite?: boolean
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="truncate font-medium text-foreground">{name}</span>
                       {id > 0 ? <span className="text-muted-foreground">#{id}</span> : null}
-                      {item.platform ? <Badge variant="outline" className="h-4 px-1 text-[11px]">{item.platform}</Badge> : null}
+                      {item.platform ? <UiBadge variant="quiet">{item.platform}</UiBadge> : null}
                       {score != null ? (
-                        <Badge variant="outline" className={cn("h-4 px-1.5 text-[11px]", score < 60 ? "border-danger/35 text-danger" : "border-warning/35 text-warning")}>
-                          健康分 {Math.round(score)}
-                        </Badge>
+                        <UiBadge variant="compound" tone={score < 60 ? "danger" : "warning"} mono prefix="健康分">
+                          {Math.round(score)}
+                        </UiBadge>
                       ) : null}
-                      {isIsolated ? <Badge variant="outline" className="h-4 border-danger/35 px-1 text-[11px] text-danger">已隔离</Badge> : null}
+                      {isIsolated ? <UiBadge variant="dot" tone="danger">已隔离</UiBadge> : null}
                     </div>
                     {item.reason || item.last_error ? (
                       <p className="mt-0.5 truncate ops-text-2xs text-muted-foreground">{item.reason || item.last_error}</p>

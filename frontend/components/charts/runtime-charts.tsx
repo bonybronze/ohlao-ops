@@ -3,12 +3,12 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react"
 import { type DumbbellItemInput } from "@ai-design-system/effects"
 import {
+  UiBadge,
   UiBulletBar,
   UiCraftCard,
   UiTactileDumbbell,
 } from "@ai-design-system/react/core"
 import { Activity, AlertTriangle, BarChart3, Clock3, Layers3 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { RollingNumber, UiKineticRing } from "@/components/charts/kinetic"
 import type { OHLaoErrorFingerprint, OHLaoRuntimeTimelinePoint } from "@/lib/api-types"
@@ -418,18 +418,21 @@ export const ResourceMixPiePair = memo(function ResourceMixPiePair({
   )
 })
 
-function categoryMeta(category: OHLaoErrorFingerprint["category"]) {
+function categoryMeta(category: OHLaoErrorFingerprint["category"]): {
+  label: string
+  tone: "neutral" | "success" | "warning" | "danger"
+} {
   switch (category) {
     case "client":
-      return { label: "客户端", cls: "border-border bg-muted/40 text-muted-foreground" }
+      return { label: "客户端", tone: "neutral" }
     case "model":
-      return { label: "模型404", cls: "border-border bg-muted/40 text-muted-foreground" }
+      return { label: "模型404", tone: "neutral" }
     case "recovered":
-      return { label: "已重试200", cls: "border-success/30 bg-success/10 text-success" }
+      return { label: "已重试200", tone: "success" }
     case "rate_limit":
-      return { label: "限流429/529", cls: "border-warning/35 bg-warning/10 text-warning" }
+      return { label: "限流429/529", tone: "warning" }
     default:
-      return { label: "上游故障", cls: "border-danger/35 bg-danger/10 text-danger" }
+      return { label: "上游故障", tone: "danger" }
   }
 }
 
@@ -478,17 +481,17 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="outline" className={cn("px-1.5 py-0 text-xs", meta.cls)}>
+                      <UiBadge variant="dot" tone={meta.tone}>
                         {meta.label}
-                      </Badge>
+                      </UiBadge>
                       <span className="font-mono text-xs font-semibold text-foreground">{codeText}</span>
                       {fp.error_type ? (
                         <span className="text-xs text-muted-foreground">{fp.error_type}</span>
                       ) : null}
                       {fp.ignored ? (
-                        <Badge variant="outline" className="border-dashed px-1.5 py-0 text-xs text-muted-foreground">
+                        <UiBadge variant="quiet">
                           已忽略
-                        </Badge>
+                        </UiBadge>
                       ) : null}
                     </div>
                     <div className="flex items-center gap-2 text-xs">

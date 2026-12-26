@@ -207,8 +207,8 @@ func (e *Engine) Scan(ctx context.Context, windowRaw string) (*OverviewResponse,
 		alerts = append(alerts, a)
 	}
 
-	// 1. 检查 OPS 本身后台登录限流爆破与上游渠道资金风险
-	e.collectOPSLOCALRisks(policy, now, isTrustedIP, getIP, addIPReason, appendAlert, &resp.FundAnomalies)
+	// 1. 检查 OPS 本身后台登录限流爆破与上游采集连通状态
+	e.collectOPSLOCALRisks(policy, now, isTrustedIP, getIP, addIPReason, appendAlert)
 
 	// 2. 只读采集 Sub2API PostgreSQL 安全数据（任何缺表优雅降级）
 	if e.openSub2DB != nil {
@@ -414,8 +414,12 @@ func (e *Engine) EvaluateAndNotify(ctx context.Context, windowRaw string, forceN
 	}
 
 	// 恢复通知：只有真正通知过的高危/严重事件在关闭时发一条，避免恢复动作本身变成噪音。
+	// 已退役的渠道余额耗尽指纹静默关闭，不误发「已恢复」安全通知。
 	for i := range resolvedEvents {
 		ev := &resolvedEvents[i]
+		if ev.Fingerprint == "ops_channels_exhausted" {
+			continue
+		}
 		if !forceNotify && ev.NotifiedAt == nil {
 			continue
 		}
@@ -450,7 +454,6 @@ func (e *Engine) collectOPSLOCALRisks(
 	getIP func(string) *SuspiciousIPItem,
 	addIPReason func(*SuspiciousIPItem, string),
 	appendAlert func(ThreatAlert),
-	fundList *[]FundAnomalyItem,
 ) {
 	if e.loginLimiter != nil {
 		for _, stat := range e.loginLimiter.Snapshot() {
@@ -492,46 +495,16 @@ func (e *Engine) collectOPSLOCALRisks(
 	if e.channels != nil {
 		list, err := e.channels.List()
 		if err == nil {
-			exhausted := 0
 			failed := 0
-			var exhaustedNames, failedNames []string
+			var failedNames []string
 			for _, ch := range list {
 				if !ch.MonitorEnabled {
 					continue
-				}
-				if ch.LastBalance != nil && *ch.LastBalance <= 0 {
-					exhausted++
-					exhaustedNames = append(exhaustedNames, ch.Name)
-					*fundList = append(*fundList, FundAnomalyItem{
-						Source:       "upstream_channel",
-						Kind:         "balance_exhausted",
-						Subject:      ch.Name,
-						AmountUSD:    *ch.LastBalance,
-						Detail:       fmt.Sprintf("上游渠道 %s 当前余额为 $%.2f（已耗尽或透支）", ch.Name, *ch.LastBalance),
-						PlainExplain: "渠道里没钱了，Sub2API 继续把用户请求路由到这个渠道会立刻报错失败。",
-						Severity:     SeverityCritical,
-						OccurredAt:   now,
-					})
 				}
 				if strings.TrimSpace(ch.LastError) != "" {
 					failed++
 					failedNames = append(failedNames, ch.Name)
 				}
-			}
-			if exhausted > 0 {
-				appendAlert(ThreatAlert{
-					Fingerprint:  "ops_channels_exhausted",
-					Category:     CategoryFundAnomaly,
-					Severity:     SeverityCritical,
-					Title:        fmt.Sprintf("%d 个上游渠道可用余额已归零或欠费", exhausted),
-					Summary:      fmt.Sprintf("受影响渠道：%s。", strings.Join(limitStrings(exhaustedNames, 4), "、")),
-					PlainExplain: "这些上游供货商的钱包余额见底了，如果不及时充值或者在调度里降权，用户提问会频繁出现上游扣费失败报错。",
-					ActionGuide:  "前往「渠道管理」点击「打开充值」使用站内支付或外部充值/买卡密入口补充额度，或在 Sub2API 中暂时暂停该渠道对应分组账号。",
-					Target:       strings.Join(limitStrings(exhaustedNames, 3), ", "),
-					MetricValue:  float64(exhausted),
-					Threshold:    1,
-					LastSeenAt:   now,
-				})
 			}
 			if failed >= 2 {
 				appendAlert(ThreatAlert{
@@ -2553,8 +2526,8 @@ func buildDefenseCards(resp *OverviewResponse, alerts []ThreatAlert) []DefenseCa
 		statusOf(
 			CategoryFundAnomaly,
 			fmt.Sprintf("%d 条资金异动", len(resp.FundAnomalies)),
-			"覆盖人工调账、高额卡密与渠道归零",
-			"盯住 admin_balance 后台改余额、大额兑换、单户暴刷扣费以及供货上游余额见底。",
+			"覆盖人工调账、高额卡密与异常高耗",
+			"盯住 admin_balance 后台改余额、大额兑换与单户短时暴刷扣费等资金安全风险。",
 		),
 		statusOf(
 			CategoryPaymentAnomaly,
@@ -2599,7 +2572,7 @@ func (e *Engine) buildPostureChecks(resp *OverviewResponse) []PostureCheck {
 			Key:         "sub2api_link",
 			Title:       "Sub2API 主站只读安全观测联动",
 			Status:      boolCheckStatus(resp.Capabilities.Sub2APIConnected, "pass", "warn"),
-			Summary:     boolCheckSummary(resp.Capabilities.Sub2APIConnected, fmt.Sprintf("已接入主站安全遥测（可用关键表 %d/8 张，严格只读查询不改数据）。", len(resp.Capabilities.AvailableTables)), "尚未连接 Sub2API 数据库，目前仅启用本机与上游渠道风控；连接后即可监测 DDoS/注册/支付异常。"),
+			Summary:     boolCheckSummary(resp.Capabilities.Sub2APIConnected, fmt.Sprintf("已接入主站安全遥测（可用关键表 %d/8 张，严格只读查询不改数据）。", len(resp.Capabilities.AvailableTables)), "尚未连接 Sub2API 数据库，目前仅启用本机后台登录防护与采集连通检测；连接后即可监测 DDoS/注册/支付异常。"),
 			BeginnerTip: "新站长只需给 OPS 分配 Sub2API PostgreSQL 只读账号即可安全观测，完全不怕误改主站数据。",
 		},
 		{

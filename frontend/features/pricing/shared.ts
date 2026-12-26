@@ -12,11 +12,19 @@ export function compactRatio(val?: number | null): string {
   return Number(val.toFixed(digits)).toString()
 }
 
-export function statusMeta(status: OHLaoRealChannelPricingSummary["health_status"]) {
+export function statusMeta(status: OHLaoRealChannelPricingSummary["health_status"]): {
+  label: string
+  tone: "danger" | "warning" | "success" | "neutral"
+  dot: string
+  badge: string
+  cardBorder: string
+  sparkColor: string
+} {
   switch (status) {
     case "abnormal":
       return {
         label: "异常",
+        tone: "danger",
         dot: "bg-danger",
         badge: "border-danger/35 bg-danger/10 text-danger",
         cardBorder: "border-danger/45",
@@ -25,6 +33,7 @@ export function statusMeta(status: OHLaoRealChannelPricingSummary["health_status
     case "fluctuating":
       return {
         label: "有波动",
+        tone: "warning",
         dot: "bg-warning",
         badge: "border-warning/35 bg-warning/10 text-warning",
         cardBorder: "border-warning/40",
@@ -33,6 +42,7 @@ export function statusMeta(status: OHLaoRealChannelPricingSummary["health_status
     case "healthy":
       return {
         label: "稳定",
+        tone: "success",
         dot: "bg-success",
         badge: "border-success/35 bg-success/10 text-success",
         cardBorder: "border-border/80",
@@ -41,6 +51,7 @@ export function statusMeta(status: OHLaoRealChannelPricingSummary["health_status
     default:
       return {
         label: "无样本",
+        tone: "neutral",
         dot: "bg-muted-foreground/50",
         badge: "border-border bg-muted/40 text-muted-foreground",
         cardBorder: "border-border/70",
@@ -49,10 +60,10 @@ export function statusMeta(status: OHLaoRealChannelPricingSummary["health_status
   }
 }
 
-export function feedTagClass(kind: string) {
-  if (kind === "rate_up") return "border-danger/30 bg-danger/10 text-danger"
-  if (kind === "rate_down") return "border-success/30 bg-success/10 text-success"
-  return "border-border bg-muted/50 text-muted-foreground"
+export function feedTagTone(kind: string): "danger" | "success" | "neutral" {
+  if (kind === "rate_up") return "danger"
+  if (kind === "rate_down") return "success"
+  return "neutral"
 }
 
 export function channelMonogram(name: string) {

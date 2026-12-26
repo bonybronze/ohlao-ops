@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { Activity, AlertTriangle, CheckCircle2, Gauge, Server, Timer } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { PageHeader } from "@/components/ui/page-header"
@@ -19,18 +19,18 @@ import type { OwnedSite, OwnedSiteNewAPIStatusBucket } from "@/lib/api-types"
 type WindowKey = "1h" | "6h" | "24h"
 type ChartMetric = "health" | "latency" | "tps"
 
-function healthBadge(health: string, status: number) {
-  if (status === 3) return { label: "自动禁用", cls: "border-danger/35 bg-danger/10 text-danger" }
-  if (status !== 1) return { label: "已停用", cls: "border-border bg-muted/40 text-muted-foreground" }
+function healthBadge(health: string, status: number): { label: string; tone: "success" | "warning" | "danger" | "neutral" } {
+  if (status === 3) return { label: "自动禁用", tone: "danger" }
+  if (status !== 1) return { label: "已停用", tone: "neutral" }
   switch (health) {
     case "healthy":
-      return { label: "健康", cls: "border-success/35 bg-success/10 text-success" }
+      return { label: "健康", tone: "success" }
     case "degraded":
-      return { label: "波动", cls: "border-warning/35 bg-warning/10 text-warning" }
+      return { label: "波动", tone: "warning" }
     case "down":
-      return { label: "异常", cls: "border-danger/35 bg-danger/10 text-danger" }
+      return { label: "异常", tone: "danger" }
     default:
-      return { label: "待命", cls: "border-border bg-muted/40 text-muted-foreground" }
+      return { label: "待命", tone: "neutral" }
   }
 }
 
@@ -100,10 +100,10 @@ export function NewAPIStatusWorkspace({ site }: { site: OwnedSite }) {
         }
         status={
           data ? (
-            <Badge variant="outline" className="border-brand/30 bg-brand/10 text-brand">
-              NewAPI · {data.source_mode === "hybrid" ? "API + PG 双通道" : data.source_mode === "api" ? "Admin API" : "PG 只读"}
+            <UiBadge variant="compound" tone="accent" prefix="NewAPI">
+              {data.source_mode === "hybrid" ? "API + PG 双通道" : data.source_mode === "api" ? "Admin API" : "PG 只读"}
               {data.version ? ` (${data.version})` : ""}
-            </Badge>
+            </UiBadge>
           ) : null
         }
         onRefresh={() => void triggerRefresh()}
@@ -172,9 +172,9 @@ export function NewAPIStatusWorkspace({ site }: { site: OwnedSite }) {
                             {ch.group || "default"} · {ch.models_count} 模型 · 余额 {money(ch.balance)}
                           </p>
                         </div>
-                        <Badge variant="outline" className={cn("shrink-0 text-xs", badge.cls)}>
+                        <UiBadge variant="dot" tone={badge.tone} className="shrink-0">
                           {badge.label}
-                        </Badge>
+                        </UiBadge>
                       </div>
                     </CardHeader>
                     <CardContent className="space-y-3 pt-1">

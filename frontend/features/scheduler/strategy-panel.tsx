@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { RotateCcw, Save } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -148,21 +148,21 @@ export function SchedulerStrategyPanel({
           <CardTitle className="text-base font-semibold">Sub2API 高级调度策略</CardTitle>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className={strategy?.advanced_enabled ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
-            高级调度 {strategy?.advanced_enabled ? "已开启" : "未开启"}
-          </Badge>
-          <Badge variant="outline" className={strategy?.sticky_weighted_enabled ? "border-success/30 text-success" : "text-muted-foreground"}>
-            粘性加权 {strategy?.sticky_weighted_enabled ? "开" : "关"}
-          </Badge>
-          <Badge variant="outline" className={strategy?.subscription_priority_enabled ? "border-success/30 text-success" : "text-muted-foreground"}>
-            订阅优先 {strategy?.subscription_priority_enabled ? "开" : "关"}
-          </Badge>
-          <Badge variant="outline" className={fastPolicy?.force_priority ? "border-success/30 text-success" : "text-muted-foreground"}>
-            Fast {fastPolicy?.force_priority ? "强制 priority" : "直通"}
-          </Badge>
-          <Badge variant="outline" className={dirty ? "border-warning/30 text-warning" : "text-muted-foreground"}>
+          <UiBadge variant="compound" tone={strategy?.advanced_enabled ? "success" : "warning"} prefix="高级调度">
+            {strategy?.advanced_enabled ? "已开启" : "未开启"}
+          </UiBadge>
+          <UiBadge variant="compound" tone={strategy?.sticky_weighted_enabled ? "success" : "neutral"} prefix="粘性加权">
+            {strategy?.sticky_weighted_enabled ? "开" : "关"}
+          </UiBadge>
+          <UiBadge variant="compound" tone={strategy?.subscription_priority_enabled ? "success" : "neutral"} prefix="订阅优先">
+            {strategy?.subscription_priority_enabled ? "开" : "关"}
+          </UiBadge>
+          <UiBadge variant="compound" tone={fastPolicy?.force_priority ? "success" : "neutral"} prefix="Fast">
+            {fastPolicy?.force_priority ? "强制 priority" : "直通"}
+          </UiBadge>
+          <UiBadge variant="dot" tone={dirty ? "warning" : "neutral"}>
             {dirty ? "草稿未保存" : "已同步"}
-          </Badge>
+          </UiBadge>
           <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={resetDraft} disabled={!dirty || saving}>
             <RotateCcw className="size-3.5" />
             恢复当前
@@ -251,7 +251,7 @@ export function SchedulerStrategyPanel({
         <div className="rounded-lg border border-border/70 bg-background/70 p-3">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-medium text-foreground">推荐预设</p>
-            <Badge variant="outline" className="text-muted-foreground">人工保存后生效</Badge>
+            <UiBadge variant="quiet">人工保存后生效</UiBadge>
           </div>
           <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
             {SCHEDULER_PRESETS.map((preset) => (
@@ -274,9 +274,9 @@ export function SchedulerStrategyPanel({
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-medium text-foreground">权重覆盖</p>
             <div className="flex items-center gap-2">
-              <Badge variant="outline" className="text-muted-foreground">
+              <UiBadge variant="quiet" mono>
                 已配置 {enabledWeights.length}/{weightRows.length}
-              </Badge>
+              </UiBadge>
               <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 px-2 text-xs" onClick={clearWeights} disabled={controlsDisabled}>
                 <RotateCcw className="size-3.5" />
                 清空权重

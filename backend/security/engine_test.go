@@ -55,14 +55,14 @@ func TestNormalizeRegistrationPrefixAndMask(t *testing.T) {
 	}
 }
 
-func TestEngineDetectsOPSLoginBruteForceAndChannelExhaustion(t *testing.T) {
+func TestEngineDetectsOPSLoginBruteForceAndIgnoresChannelBalanceExhaustion(t *testing.T) {
 	store, channels, dispatcher := openTestSecurityDB(t)
 	limiter := auth.NewLoginRateLimiter(3, 10*time.Minute)
 	for i := 0; i < 5; i++ {
 		limiter.RecordFailure("203.0.113.88")
 	}
 
-	bal := 0.0
+	bal := -1.63
 	err := channels.Create(&storage.Channel{
 		Name:           "Empty-Upstream",
 		Type:           storage.ChannelTypeSub2API,
@@ -90,8 +90,16 @@ func TestEngineDetectsOPSLoginBruteForceAndChannelExhaustion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("evaluate: %v", err)
 	}
-	if overview.CriticalCount < 2 {
-		t.Fatalf("expected at least 2 critical alerts, got %d (%+v)", overview.CriticalCount, overview.Alerts)
+	if overview.CriticalCount != 1 {
+		t.Fatalf("expected exactly 1 critical alert (login brute force only), got %d (%+v)", overview.CriticalCount, overview.Alerts)
+	}
+	if len(overview.FundAnomalies) != 0 {
+		t.Fatalf("channel balance exhaustion must not appear in security fund anomalies, got %+v", overview.FundAnomalies)
+	}
+	for _, a := range overview.Alerts {
+		if a.Fingerprint == "ops_channels_exhausted" || a.Category == CategoryFundAnomaly {
+			t.Fatalf("channel balance exhaustion must not emit security alert, got %+v", a)
+		}
 	}
 	if len(overview.SuspiciousIPs) != 1 || overview.SuspiciousIPs[0].ClientIP != "203.0.113.88" || !overview.SuspiciousIPs[0].OPSBlocked {
 		t.Fatalf("unexpected suspicious IPs: %+v", overview.SuspiciousIPs)
@@ -105,8 +113,8 @@ func TestEngineDetectsOPSLoginBruteForceAndChannelExhaustion(t *testing.T) {
 
 	// Verify event persisted and ack works
 	events, total, err := store.ListEvents(storage.SecurityEventFilter{})
-	if err != nil || total < 2 || len(events) < 2 {
-		t.Fatalf("expected persisted events, total=%d err=%v", total, err)
+	if err != nil || total != 1 || len(events) != 1 {
+		t.Fatalf("expected 1 persisted event, total=%d err=%v", total, err)
 	}
 	if _, err := store.AcknowledgeEvent(events[0].ID, true); err != nil {
 		t.Fatalf("ack event: %v", err)
@@ -649,16 +657,29 @@ func TestSecurityEnginePreservesSub2EventsWhenDisconnectedAndClearsNotifiedOnReo
 		t.Fatal(err)
 	}
 	opsEv, _, err := store.UpsertEventWithChange(storage.SecurityEvent{
-		Fingerprint: "ops_channels_exhausted",
-		Category:    CategoryFundAnomaly,
-		Severity:    SeverityCritical,
-		Title:       "Exhausted",
+		Fingerprint: "ops_channels_sync_failed",
+		Category:    CategoryServerAnomaly,
+		Severity:    SeverityWarning,
+		Title:       "Sync Failed",
 		LastSeenAt:  now,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := store.MarkNotified(opsEv.ID, now); err != nil {
+		t.Fatal(err)
+	}
+	legacyExhausted, _, err := store.UpsertEventWithChange(storage.SecurityEvent{
+		Fingerprint: "ops_channels_exhausted",
+		Category:    CategoryFundAnomaly,
+		Severity:    SeverityCritical,
+		Title:       "Legacy Exhausted",
+		LastSeenAt:  now,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MarkNotified(legacyExhausted.ID, now); err != nil {
 		t.Fatal(err)
 	}
 
@@ -683,13 +704,16 @@ func TestSecurityEnginePreservesSub2EventsWhenDisconnectedAndClearsNotifiedOnReo
 	if byFP[opsEv.Fingerprint].Status != "resolved" {
 		t.Fatalf("missing ops_* event should be resolved: %+v", byFP[opsEv.Fingerprint])
 	}
+	if byFP[legacyExhausted.Fingerprint].Status != "resolved" {
+		t.Fatalf("legacy ops_channels_exhausted event should be resolved silently: %+v", byFP[legacyExhausted.Fingerprint])
+	}
 
 	// Reopening the resolved event must clear notified_at = nil so it can notify immediately.
 	reopened, change, err := store.UpsertEventWithChange(storage.SecurityEvent{
-		Fingerprint: "ops_channels_exhausted",
-		Category:    CategoryFundAnomaly,
-		Severity:    SeverityCritical,
-		Title:       "Exhausted again",
+		Fingerprint: "ops_channels_sync_failed",
+		Category:    CategoryServerAnomaly,
+		Severity:    SeverityWarning,
+		Title:       "Sync Failed again",
 		LastSeenAt:  now.Add(time.Minute),
 	})
 	if err != nil {

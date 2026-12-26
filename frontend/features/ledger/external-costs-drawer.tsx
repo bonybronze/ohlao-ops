@@ -4,7 +4,7 @@ import { deferredDelete } from "@/lib/undo-stack"
 import { useState, type FormEvent } from "react"
 import { Plus, ReceiptText, Trash2 } from "lucide-react"
 import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -117,7 +117,7 @@ export function ExternalCostsDrawer({
             <DialogTitle className="flex items-center gap-2">
               <ReceiptText className="size-4 text-brand" />
               <span>外购成本流水</span>
-              <Badge variant="outline" className="ml-1 text-xs">{rangeLabel || range}</Badge>
+              <UiBadge variant="quiet" className="ml-1">{rangeLabel || range}</UiBadge>
             </DialogTitle>
             <DialogDescription>
               买号/代理/服务器等外购成本，日结自动带入。

@@ -3,7 +3,7 @@
 import { useId } from "react"
 import { monotoneCubicPath } from "@ai-design-system/effects"
 import { ChevronRight } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Card, CardContent } from "@/components/ui/card"
 import type { OHLaoRealChannelPricingSummary } from "@/lib/api-types"
 import { cnyMoney, decimal, formatRatio, money, officialDiscountLabel, relativeTime } from "@/lib/format"
@@ -12,7 +12,7 @@ import { percentText } from "@/features/ledger/accounting-range"
 import {
   channelMonogram,
   compactRatio,
-  feedTagClass,
+  feedTagTone,
   formatDriftPct,
   statusMeta,
 } from "@/features/pricing/shared"
@@ -158,16 +158,9 @@ export function PricingChannelCardsGrid({
                   </div>
                 </div>
 
-                <Badge variant="outline" className={cn("shrink-0 gap-1.5 text-xs", meta.badge)}>
-                  <span
-                    className={cn(
-                      "size-1.5 rounded-full",
-                      meta.dot,
-                      ch.health_status !== "idle" && "ops-dot-breathe",
-                    )}
-                  />
+                <UiBadge variant="dot" tone={meta.tone} className="shrink-0">
                   {meta.label}
-                </Badge>
+                </UiBadge>
               </div>
 
               {ch.abnormal_reasons && ch.abnormal_reasons.length > 0 ? (
@@ -246,20 +239,15 @@ export function PricingChannelCardsGrid({
                     topGroups.map((g) => {
                       const groupAbnormal = g.billing_kind !== "per_unit" && g.requests >= 10 && g.ratio_drift_pct != null && g.ratio_drift_pct > 38
                       return (
-                        <span
+                        <UiBadge
                           key={`${ch.channel_id}-${g.group_name}-${g.upstream_ratio}`}
-                          className={cn(
-                            "inline-flex items-center gap-1 ops-badge-radius border px-2 py-0.5 font-mono text-xs tabular-nums",
-                            groupAbnormal
-                              ? "border-danger/50 bg-danger/10 text-danger"
-                              : g.requests > 0
-                                ? "border-brand/35 bg-brand/8 text-foreground"
-                                : "border-border/70 bg-background/60 text-muted-foreground",
-                          )}
+                          variant="quiet"
+                          tone={groupAbnormal ? "danger" : g.requests > 0 ? "accent" : "neutral"}
+                          mono
                         >
                           <span className="max-w-40 truncate">{g.group_name}</span>
                           <span className="font-semibold">×{formatRatio(g.upstream_ratio)}</span>
-                        </span>
+                        </UiBadge>
                       )
                     })
                   )}
@@ -277,9 +265,9 @@ export function PricingChannelCardsGrid({
                 {priceFeed ? (
                   <>
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className={cn("shrink-0 rounded border px-1 py-px text-xs font-medium", feedTagClass(priceFeed.kind))}>
+                      <UiBadge variant="dot" tone={feedTagTone(priceFeed.kind)} className="shrink-0">
                         {priceFeed.tag}
-                      </span>
+                      </UiBadge>
                       <span className="truncate">{priceFeed.text}</span>
                     </div>
                     <span className="shrink-0 text-xs">{relativeTime(priceFeed.occurred_at)}</span>

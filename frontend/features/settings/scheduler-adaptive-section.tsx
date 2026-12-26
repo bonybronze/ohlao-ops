@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, type Dispatch, type SetStateAction } from "react";
 import { Link } from "react-router-dom";
 import { Clock3, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { UiBadge } from "@ai-design-system/react/core";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useOHLaoSchedulerAccounts, useSystemCapabilities } from "@/lib/queries";
@@ -254,9 +254,12 @@ export function SettingsSchedulerSection({
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-sm font-medium text-foreground">自动化调控与故障避险规则</p>
-                    <Badge variant="outline" className="text-xs">
+                    <UiBadge
+                      variant="dot"
+                      tone={form.scheduler.adaptive.enabled ? "success" : "neutral"}
+                    >
                       {form.scheduler.adaptive.enabled ? form.scheduler.adaptive.mode : "已关闭"}
-                    </Badge>
+                    </UiBadge>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     相关开关已统一到「智能调控」。

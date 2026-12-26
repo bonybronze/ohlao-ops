@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-react"
 import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { useConfirm } from "@/components/ui/confirm-dialog"
 import {
@@ -376,9 +376,9 @@ export function LocalGroupManagerDialog({
                         <span className="truncate">{g.name}</span>
                         <span className="text-muted-foreground">#{g.id}</span>
                         <PlatformBadge platform={g.platform} compact />
-                        <Badge variant="outline" className="h-4 px-1.5 text-[11px] font-normal">
+                        <UiBadge variant="quiet" mono>
                           {boundCount} 账号
-                        </Badge>
+                        </UiBadge>
                       </div>
                       <div className="truncate ops-text-2xs text-muted-foreground">
                         {g.platform || "-"} · ×{g.rate_multiplier} · {g.status || "-"}

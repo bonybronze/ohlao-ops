@@ -20,19 +20,6 @@ export const WINDOW_OPTIONS = [
   { value: "30d", label: "30 天" },
 ] as const
 
-export function severityBadgeClass(sev: SecuritySeverity | string) {
-  switch (sev) {
-    case "critical":
-      return "border-danger/45 bg-danger/12 text-danger"
-    case "high":
-      return "border-danger/35 bg-danger/10 text-danger"
-    case "warning":
-      return "border-warning/45 bg-warning/12 text-warning"
-    default:
-      return "border-border bg-muted/40 text-muted-foreground"
-  }
-}
-
 export function severityTone(sev: SecuritySeverity | string): "danger" | "warning" | "neutral" {
   switch (sev) {
     case "critical":

@@ -16,7 +16,7 @@ import {
   ShieldCheck,
 } from "lucide-react"
 import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -93,36 +93,31 @@ export function SettingsBasicOverviewSections({
         className={systemScope !== "basic" ? "hidden" : undefined}
       >
         <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
-          <Badge variant="outline" className="border-border bg-background">
-            当前版本 {versionInfo?.version || "加载中"}
-          </Badge>
+          <UiBadge variant="compound" prefix="当前版本" mono>
+            {versionInfo?.version || "加载中"}
+          </UiBadge>
           {versionInfo?.author ? (
-            <Badge variant="outline" className="border-border bg-background font-mono">
-              作者 {versionInfo.author}
-            </Badge>
+            <UiBadge variant="compound" prefix="作者" mono>
+              {versionInfo.author}
+            </UiBadge>
           ) : null}
           {versionInfo?.update_error ? (
-            <Badge
-              variant="outline"
-              className="border-transparent bg-warning/10 text-warning"
+            <UiBadge
+              variant="dot"
+              tone="warning"
               title={versionInfo.update_error}
             >
               检测失败
-            </Badge>
+            </UiBadge>
           ) : versionInfo?.latest_version ? (
-            <Badge
-              variant="outline"
-              className={cn(
-                "border-transparent",
-                versionInfo.update_available
-                  ? "bg-warning/12 text-warning"
-                  : "bg-success/12 text-success",
-              )}
+            <UiBadge
+              variant="dot"
+              tone={versionInfo.update_available ? "warning" : "success"}
             >
               {versionInfo.update_available
                 ? `可更新 ${versionInfo.latest_version}`
                 : "已是最新"}
-            </Badge>
+            </UiBadge>
           ) : null}
           <Button
             size="sm"
@@ -349,12 +344,12 @@ export function SettingsBasicOverviewSections({
                   <ShieldCheck className="size-3.5 text-success" />
                   登录鉴权与会话
                 </span>
-                <Badge
-                  variant="outline"
-                  className={form.auth.enabled ? "border-success/35 bg-success/10 text-success" : "border-warning/35 bg-warning/10 text-warning"}
+                <UiBadge
+                  variant="dot"
+                  tone={form.auth.enabled ? "success" : "warning"}
                 >
                   {form.auth.enabled ? "已开启" : "未开启"}
-                </Badge>
+                </UiBadge>
               </div>
               <p className="font-mono text-xs text-muted-foreground">
                 管理员 {form.auth.username || "未设置"} · 有效期 {form.auth.sessionTTLHours}h
@@ -371,9 +366,13 @@ export function SettingsBasicOverviewSections({
                   <Clock3 className="size-3.5 text-brand" />
                   采集与网关调度
                 </span>
-                <Badge variant="outline" className="font-mono text-xs">
+                <UiBadge
+                  variant="dot"
+                  tone={form.scheduler.adaptive.enabled ? "success" : "neutral"}
+                  mono
+                >
                   {form.scheduler.adaptive.enabled ? form.scheduler.adaptive.mode : "已关闭"}
-                </Badge>
+                </UiBadge>
               </div>
               <p className="font-mono text-xs text-muted-foreground">
                 并发 {form.scheduler.concurrency} · 用量留存 {form.scheduler.retention?.usageRecordsDays ?? 7} 天
@@ -390,12 +389,13 @@ export function SettingsBasicOverviewSections({
                   <Bell className="size-3.5 shrink-0 text-warning" />
                   多渠道通知出口
                 </span>
-                <Badge
-                  variant="outline"
-                  className={recentFailed > 0 ? "border-warning/35 bg-warning/10 text-warning" : "border-success/35 bg-success/10 text-success"}
+                <UiBadge
+                  variant="dot"
+                  tone={recentFailed > 0 ? "warning" : "success"}
+                  mono
                 >
                   {enabledNotificationCount} 启用 · {recentFailed} 失败
-                </Badge>
+                </UiBadge>
               </div>
               <p className="text-xs text-muted-foreground">
                 最近投递：{lastSent ? relativeTime(lastSent) : "暂无投递记录"}
@@ -412,12 +412,12 @@ export function SettingsBasicOverviewSections({
                   <Database className="size-3.5 text-brand" />
                   {!sub2Active && newapiCount > 0 ? "主站数据源（NewAPI）" : "Sub2API 账务数据源"}
                 </span>
-                <Badge
-                  variant="outline"
-                  className={
+                <UiBadge
+                  variant="dot"
+                  tone={
                     accountingSource?.connected || (!sub2Active && newapiCount > 0)
-                      ? "border-success/35 bg-success/10 text-success"
-                      : "border-warning/35 bg-warning/10 text-warning"
+                      ? "success"
+                      : "warning"
                   }
                 >
                   {!sub2Active && newapiCount > 0
@@ -425,7 +425,7 @@ export function SettingsBasicOverviewSections({
                     : accountingSource?.connected
                       ? "已连接"
                       : "未连接"}
-                </Badge>
+                </UiBadge>
               </div>
               <p className="truncate font-mono text-xs text-muted-foreground">
                 {!sub2Active && newapiCount > 0
@@ -446,9 +446,9 @@ export function SettingsBasicOverviewSections({
                   <Network className="size-3.5 text-brand" />
                   验证码与代理池
                 </span>
-                <Badge variant="outline" className="text-xs">
+                <UiBadge variant="quiet" mono>
                   {captchas.length} 个打码服务
-                </Badge>
+                </UiBadge>
               </div>
               <p className="truncate text-xs text-muted-foreground">
                 {captchas.length > 0
@@ -467,9 +467,9 @@ export function SettingsBasicOverviewSections({
                   <Archive className="size-3.5 shrink-0 text-muted-foreground" />
                   OPS 数据备份
                 </span>
-                <Badge variant="outline" className="font-mono text-xs">
+                <UiBadge variant="quiet" mono>
                   {backupInfo?.database_driver ? backupInfo.database_driver.toUpperCase() : "DB"} · {backupInfo?.backups?.length ?? 0} 份
-                </Badge>
+                </UiBadge>
               </div>
               <p className="truncate text-xs text-muted-foreground">
                 {backupInfo?.latest_backup

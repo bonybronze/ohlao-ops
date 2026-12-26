@@ -1,4 +1,4 @@
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
@@ -49,9 +49,9 @@ export function DataPagination({
       <div className="flex items-center gap-2">
         {onPageSizeChange ? (
           <>
-            <Badge variant="outline" className="text-xs font-normal">
+            <UiBadge variant="quiet">
               每页
-            </Badge>
+            </UiBadge>
             <Select
               value={showAll ? "all" : String(safePageSize)}
               onValueChange={(nextValue) => {

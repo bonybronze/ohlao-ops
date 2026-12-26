@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
@@ -324,9 +324,9 @@ export function DateRangePickerPopover({
           <span className="text-muted-foreground">~</span>
           <span className="font-mono tabular-nums">{end}</span>
           {totalDays > 0 ? (
-            <Badge variant="outline" className="ml-0.5 h-5 rounded-md border-border/70 bg-muted/50 px-1.5 font-mono text-xs font-normal text-muted-foreground">
+            <UiBadge variant="quiet" mono className="ml-0.5">
               {totalDays}天
-            </Badge>
+            </UiBadge>
           ) : null}
         </Button>
       </PopoverTrigger>

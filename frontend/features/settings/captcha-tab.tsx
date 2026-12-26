@@ -1,7 +1,7 @@
 "use client"
 
 import { KeyRound, PencilLine, Plus, RefreshCw, Trash2, Wallet } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import type { CaptchaConfig } from "@/lib/api-types"
 import { relativeTime } from "@/lib/format"
@@ -103,36 +103,19 @@ export function SettingsCaptchaTab({
                           <p className="text-sm font-semibold text-foreground">
                             {item.name}
                           </p>
-                          <Badge
-                            variant="outline"
-                            className="border-border bg-muted/40"
-                          >
+                          <UiBadge variant="quiet">
                             {captchaLabel(item.type)}
-                          </Badge>
-                          <Badge
-                            variant="outline"
-                            className="border-border bg-background font-mono text-[0.7rem]"
-                          >
+                          </UiBadge>
+                          <UiBadge variant="quiet" mono>
                             {captchaCurrencyBadgeLabel(item)}
-                          </Badge>
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              "border-transparent",
-                              item.enabled
-                                ? "bg-success/12 text-success"
-                                : "bg-muted text-muted-foreground",
-                            )}
-                          >
+                          </UiBadge>
+                          <UiBadge variant="dot" tone={item.enabled ? "success" : "neutral"}>
                             {item.enabled ? "启用中" : "已禁用"}
-                          </Badge>
+                          </UiBadge>
                           {item.proxy_enabled ? (
-                            <Badge
-                              variant="outline"
-                              className="border-transparent bg-brand/12 text-brand"
-                            >
+                            <UiBadge variant="quiet" tone="accent">
                               代理 IP
-                            </Badge>
+                            </UiBadge>
                           ) : null}
                           <span className="text-xs text-muted-foreground">
                             {item.endpoint

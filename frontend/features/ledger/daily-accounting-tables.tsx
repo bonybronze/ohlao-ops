@@ -9,7 +9,7 @@ import {
   LoaderCircle,
   RefreshCw,
 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { SingleDatePickerPopover } from "@/components/ui/date-picker"
@@ -77,9 +77,9 @@ export function PendingDatesCard({
                 <TableRow key={date}>
                   <TableCell className="w-36 pl-4 align-top font-medium">{displayDate(date)}</TableCell>
                   <TableCell className="whitespace-normal align-top">
-                    <Badge variant="outline" className="border-warning/40 bg-warning/5 text-warning">
+                    <UiBadge variant="dot" tone="warning">
                       {failedAttempt ? "等待补采核对" : "待确认"}
-                    </Badge>
+                    </UiBadge>
                     {failedAttempt ? (
                       <details className="mt-1 text-xs text-muted-foreground">
                         <summary className="cursor-pointer">{relativeTime(failedAttempt.collected_at)} · 查看失败详情</summary>
@@ -152,12 +152,12 @@ export function ClosedClosuresTableCard({
         <div className="flex flex-wrap items-center gap-2">
           <CardTitle className="text-sm">已结账日账（{items.length} 天）</CardTitle>
           {mismatchCount > 0 ? (
-            <Badge variant="outline" className="border-danger/40 bg-danger/5 text-danger">
-              <AlertTriangle className="mr-1 size-3" />不一致 {mismatchCount}
-            </Badge>
+            <UiBadge variant="dot" tone="danger" mono>
+              不一致 {mismatchCount}
+            </UiBadge>
           ) : null}
           {uncollectedRawCount > 0 ? (
-            <Badge variant="outline" className="text-muted-foreground">未采集原始账 {uncollectedRawCount}</Badge>
+            <UiBadge variant="quiet" mono>未采集原始账 {uncollectedRawCount}</UiBadge>
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -214,36 +214,26 @@ export function ClosedClosuresTableCard({
                     <p className="font-medium">{item.business_date}</p>
                     <p className="text-xs text-muted-foreground">核对账 {relativeTime(item.updated_at)}</p>
                     {!raw ? (
-                      <Badge
-                        variant={frozenRaw ? "warning" : "outline"}
-                        className="mt-1.5 ops-badge-radius px-2 py-[2px]"
+                      <UiBadge
+                        variant="dot"
+                        tone={frozenRaw ? "warning" : "neutral"}
+                        className="mt-1.5"
                       >
-                        <span
-                          className={cn(
-                            "size-1.5 shrink-0 rounded-full",
-                            frozenRaw ? "bg-warning shadow-[0_0_0_2.5px_rgba(245,158,11,0.20)]" : "bg-muted-foreground/55",
-                          )}
-                          aria-hidden="true"
-                        />
                         {frozenRaw ? "首采失败" : "待采原始账"}
-                      </Badge>
+                      </UiBadge>
                     ) : mismatch ? (
-                      <Badge variant="danger" className="mt-1.5 px-2 py-[2px]">
-                        <AlertTriangle className="size-3 shrink-0 stroke-[2.2]" />
+                      <UiBadge variant="dot" tone="danger" className="mt-1.5">
                         数据不一致
-                      </Badge>
+                      </UiBadge>
                     ) : (
-                      <Badge
-                        variant="success"
-                        className="mt-1.5 px-2 py-[2px]"
+                      <UiBadge
+                        variant="dot"
+                        tone="success"
+                        className="mt-1.5"
                         title={usingLatestBaseline ? "首采部分失败，已按最新完整重采结果核对一致" : undefined}
                       >
-                        <span
-                          className="size-1.5 shrink-0 rounded-full bg-success shadow-[0_0_0_2.5px_rgba(16,185,129,0.22)] dark:bg-success"
-                          aria-hidden="true"
-                        />
                         {usingLatestBaseline ? "补采已一致" : "两账一致"}
-                      </Badge>
+                      </UiBadge>
                     )}
                     {frozenRaw ? (
                       <p className="mt-1 whitespace-normal text-xs text-muted-foreground" title={frozenRaw.collection_error}>

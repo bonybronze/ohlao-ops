@@ -1,6 +1,6 @@
 import { ArrowLeft, Layers3 } from "lucide-react"
 import { Link } from "react-router-dom"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 
@@ -16,12 +16,12 @@ export function InstanceDataNotice({ title, detail }: { title: string; detail: s
           <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">{detail}</p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <Badge variant="outline" className="border-brand/30 bg-brand/5 text-brand">
+          <UiBadge variant="dot" tone="accent">
             副站实例隔离
-          </Badge>
-          <Badge variant="outline" className="text-muted-foreground">
+          </UiBadge>
+          <UiBadge variant="quiet">
             独立数据源
-          </Badge>
+          </UiBadge>
         </div>
         <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
           <Button

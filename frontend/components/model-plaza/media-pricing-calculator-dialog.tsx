@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { Calculator, Copy, ExternalLink, Link2, RotateCcw, ShieldQuestion } from "lucide-react"
 import { toast } from "sonner"
 
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -349,18 +349,19 @@ function sourceHost(url: string): string {
   }
 }
 
-function confidenceClass(confidence: ModelNameMatch["confidence"] | undefined): string {
+function confidenceTone(
+  confidence: ModelNameMatch["confidence"] | undefined,
+): "accent" | "success" | "warning" | "danger" {
   switch (confidence) {
     case "manual":
-      return "border-brand/30 bg-brand/10 text-brand"
+      return "accent"
     case "high":
-      return "border-success/30 bg-success/10 text-success"
+      return "success"
     case "medium":
-      return "border-warning/35 bg-warning/10 text-warning"
     case "low":
-      return "border-warning/50 bg-warning/15 text-warning"
+      return "warning"
     default:
-      return "border-danger/35 bg-danger/10 text-danger"
+      return "danger"
   }
 }
 
@@ -1095,17 +1096,17 @@ export function MediaPricingCalculatorDialog({
 
             {mode === "linked" ? (
               selectedRow ? (
-                <Badge variant="secondary" className="gap-1">
+                <UiBadge variant="quiet" tone="accent" className="gap-1">
                   <Link2 className="h-3 w-3" />
                   {[selectedRow.channelName, selectedRow.groupName, selectedRow.modelName]
                     .filter(Boolean)
                     .join(" · ")}
-                </Badge>
+                </UiBadge>
               ) : (
-                <Badge variant="secondary">关联渠道模型</Badge>
+                <UiBadge variant="quiet">关联渠道模型</UiBadge>
               )
             ) : (
-              <Badge variant="secondary">官方 / 参考价格表 · 折扣可调</Badge>
+              <UiBadge variant="quiet">官方 / 参考价格表 · 折扣可调</UiBadge>
             )}
             {catalogLoading && mode === "linked" ? (
               <span className="text-xs text-muted-foreground">加载渠道模型…</span>
@@ -1196,15 +1197,9 @@ export function MediaPricingCalculatorDialog({
           <div className="space-y-2 rounded-md border bg-background/80 p-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold text-foreground">模型识别</span>
-              <Badge
-                variant="secondary"
-                className={cn(
-                  "px-1.5 py-0 ops-text-2xs font-medium",
-                  confidenceClass(matchBadgeConfidence),
-                )}
-              >
+              <UiBadge variant="dot" tone={confidenceTone(matchBadgeConfidence)}>
                 {match ? CONFIDENCE_LABELS[match.confidence] : "未填写原始模型名"}
-              </Badge>
+              </UiBadge>
               {match ? (
                 <span className="ops-text-2xs text-muted-foreground">{match.rule}</span>
               ) : mode === "preset" ? (
@@ -1240,9 +1235,9 @@ export function MediaPricingCalculatorDialog({
                       <span className="truncate">
                         {activeProfile.vendorLabel} · {activeProfile.modelLabel}
                       </span>
-                      <Badge variant="outline" className="ml-auto shrink-0 px-1.5 py-0 text-[11px]">
+                      <UiBadge variant="quiet" className="ml-auto shrink-0">
                         {PRICING_KIND_LABELS[activeProfile.pricingKind]}
-                      </Badge>
+                      </UiBadge>
                     </>
                   ) : (
                     <span className="text-xs text-muted-foreground">
@@ -1967,9 +1962,9 @@ export function MediaPricingCalculatorDialog({
                         >
                           {cell}
                           {index === 0 && row.selected ? (
-                            <Badge variant="secondary" className="ml-1.5 px-1.5 py-0 text-[11px]">
+                            <UiBadge variant="dot" tone="accent" className="ml-1.5">
                               当前
-                            </Badge>
+                            </UiBadge>
                           ) : null}
                         </td>
                       ))}

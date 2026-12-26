@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useState } from "react"
 import { Activity, ChevronRight, Layers } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Card, CardContent } from "@/components/ui/card"
 import { PlatformBadge } from "@/components/ui/platform-badge"
 import {
@@ -33,9 +33,9 @@ import {
   formatRateMultiplier,
   hasMonitorStatusSample,
   isMonitorStatusRowEnabled,
-  toneBadgeClass,
   toneDotClass,
   toneTextClass,
+  toneUiTone,
   type AccountGroupStatus,
   type StatusFilter,
   type StatusTone,
@@ -553,12 +553,12 @@ export function GroupStatusCards({
               {selectedCard ? <span className={cn("size-2.5 rounded-full", toneDotClass(selectedCard.tone))} /> : null}
               <span>{selectedCard?.name}</span>
               {selectedCard?.rateMultiplier != null && selectedCard.rateMultiplier > 0 ? (
-                <Badge variant="outline" className="font-mono text-xs">x{formatRateMultiplier(selectedCard.rateMultiplier)}</Badge>
+                <UiBadge variant="quiet" mono>x{formatRateMultiplier(selectedCard.rateMultiplier)}</UiBadge>
               ) : null}
               {selectedCard ? (
-                <Badge variant="outline" className={cn("text-xs", toneBadgeClass(selectedCard.tone))}>
+                <UiBadge variant="dot" tone={toneUiTone(selectedCard.tone)}>
                   {selectedCard.statusLabel}
-                </Badge>
+                </UiBadge>
               ) : null}
               {selectedCard?.fingerprint ? <FingerprintBadge fingerprint={selectedCard.fingerprint} /> : null}
             </DialogTitle>
@@ -619,13 +619,14 @@ export function GroupStatusCards({
               {selectedCard.detailGroup && selectedCard.detailGroup.channelGroups.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
                   {selectedCard.detailGroup.channelGroups.map((channel) => (
-                    <Badge
+                    <UiBadge
                       key={`${selectedCard.key}:${channel.name}`}
-                      variant="outline"
-                      className={cn("px-2 py-0.5 text-xs", toneBadgeClass(channel.tone))}
+                      variant="dot"
+                      tone={toneUiTone(channel.tone)}
+                      mono
                     >
                       {channel.name} · {channel.rows.length} 路
-                    </Badge>
+                    </UiBadge>
                   ))}
                 </div>
               ) : null}
@@ -656,12 +657,12 @@ export function GroupStatusCards({
                             {row.errorText || row.subline}
                           </p>
                         </div>
-                        <Badge
-                          variant="outline"
-                          className={cn("w-fit px-1.5 py-0 text-xs", toneBadgeClass(hasMonitorStatusSample(row) ? row.tone : "idle"))}
+                        <UiBadge
+                          variant="dot"
+                          tone={toneUiTone(hasMonitorStatusSample(row) ? row.tone : "idle")}
                         >
                           {hasMonitorStatusSample(row) ? row.statusLabel : isMonitorStatusRowEnabled(row) ? "无调用" : "已暂停"}
-                        </Badge>
+                        </UiBadge>
                         <span className="truncate text-muted-foreground" title={row.account ? accountChannelLabel(row.account) : row.sourceLabel}>
                           {row.account ? accountChannelLabel(row.account) : row.sourceLabel}
                         </span>

@@ -15,7 +15,7 @@ import {
   Trash2,
   X,
 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -490,9 +490,9 @@ export function ChannelKeysTableCard({
           className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-brand/25 bg-brand/[0.06] px-4 py-2 backdrop-blur-xs animate-in fade-in-0 slide-in-from-top-1 duration-[var(--ops-dur-fast)] dark:bg-brand/[0.12]"
         >
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center ops-badge-radius bg-brand/15 px-2 py-0.5 font-medium text-brand tabular-nums">
+            <UiBadge variant="quiet" tone="accent" mono>
               已选 {selectedVisibleItems.length} 项
-            </span>
+            </UiBadge>
             <span className="text-muted-foreground tabular-nums">
               已接入 {selectedVisibleItems.length - selectedUnsyncedItems.length} · 未接入 {selectedUnsyncedItems.length}
             </span>
@@ -990,9 +990,9 @@ export function ChannelKeysTableCard({
           <div className="space-y-3 text-xs">
             <div className="flex flex-wrap gap-1.5 ops-radius border border-border bg-muted/20 p-2.5">
               {fillPreviewGroups.map((g) => (
-                <Badge key={g} variant="outline" className="bg-background font-normal">
+                <UiBadge key={g} variant="quiet" mono>
                   {g}
-                </Badge>
+                </UiBadge>
               ))}
             </div>
 
