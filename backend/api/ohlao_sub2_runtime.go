@@ -32,6 +32,10 @@ func OpenSub2Database(ctx context.Context) (*sql.DB, error) {
 	return openSub2DB(ctx)
 }
 
+func (b *BackgroundRunner) OpenSub2Database(ctx context.Context) (*sql.DB, error) {
+	return openSub2DB(ctx)
+}
+
 // CloseExternalDatabases closes cached external PostgreSQL/MySQL/Redis pools during shutdown.
 func CloseExternalDatabases() {
 	sub2DBPool.Close()

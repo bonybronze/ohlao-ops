@@ -17,6 +17,7 @@ import (
 
 	"github.com/bejix/upstream-ops/backend/channel"
 	"github.com/bejix/upstream-ops/backend/connector"
+	"github.com/bejix/upstream-ops/backend/controlplane"
 	"github.com/bejix/upstream-ops/backend/progress"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/gin-gonic/gin"
@@ -401,8 +402,8 @@ func updateChannel(c *gin.Context, d *Deps) {
 		return
 	}
 	if in.AssignedKeyIDs != nil {
-		autopilotMutationMu.Lock()
-		defer autopilotMutationMu.Unlock()
+		unlock := controlplane.Default().LockMutation("channels.update_assignment")
+		defer unlock()
 	}
 	updated, err := d.ChannelSvc.Update(id, channel.UpdateInput{
 		Name:                   in.Name,

@@ -3,6 +3,8 @@ package api
 import (
 	"strings"
 	"testing"
+
+	"github.com/bejix/upstream-ops/backend/newapiadmin"
 )
 
 func TestParseNewAPIDatabaseDSNPostgresAndMySQL(t *testing.T) {
@@ -43,7 +45,7 @@ func TestParseNewAPIDatabaseDSNPostgresAndMySQL(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			driver, dsn, ok := parseNewAPIDatabaseDSN(tc.raw)
+			driver, dsn, ok := newapiadmin.ParseDatabaseDSN(tc.raw)
 			if ok != tc.wantOK {
 				t.Fatalf("ok = %v, want %v (dsn=%q)", ok, tc.wantOK, dsn)
 			}

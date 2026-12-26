@@ -13,9 +13,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/controlplane"
 	"github.com/bejix/upstream-ops/backend/notify"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/bejix/upstream-ops/backend/sub2api"
@@ -24,9 +24,8 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// Serialize local reconciliation and operator actions across independent schedulers.
+// Test-injectable Sub2API handles for autopilot unit tests.
 var (
-	autopilotMutationMu    sync.Mutex
 	autopilotOpenSub2DB    = openSub2DB
 	autopilotNewSub2Writer = newSub2APIWriter
 )
@@ -1376,7 +1375,7 @@ func isExcludedFreeAccountName(name string) bool {
 
 // RunOHLaoAutopilotCycle runs one ordered single-loop reconciliation:
 // customer sample hints -> group matrix diagnostics -> T0 stop-loss/priority rebalance -> T1 standby promotion.
-// All slow upstream HTTP reads run outside autopilotMutationMu so manual actions never stall behind periodic scans.
+// All slow upstream HTTP reads run outside controlplane.Coordinator so manual actions never stall behind periodic scans.
 func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlaoAutopilotRunResult, error) {
 	now := time.Now()
 	res := ohlaoAutopilotRunResult{
@@ -1436,8 +1435,8 @@ func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlao
 	}
 
 	// Enter mutation critical section only after all slow upstream HTTP fetches finish.
-	autopilotMutationMu.Lock()
-	defer autopilotMutationMu.Unlock()
+	unlockMutation := controlplane.Default().LockMutation("autopilot.cycle")
+	defer unlockMutation()
 
 	// Reload policy under lock in case user changed mode during HTTP fetch.
 	policy = loadOHLaoAutopilotPolicy(ctx, d.DB)
@@ -2507,8 +2506,8 @@ func ohlaoRunAutopilot(c *gin.Context, d *Deps) {
 }
 
 func ohlaoApplyAutopilotAction(c *gin.Context, d *Deps) {
-	autopilotMutationMu.Lock()
-	defer autopilotMutationMu.Unlock()
+	unlockMutation := controlplane.Default().LockMutation("autopilot.apply")
+	defer unlockMutation()
 	if d == nil || d.DB == nil {
 		fail(c, http.StatusInternalServerError, errors.New("database not configured"))
 		return
@@ -2729,8 +2728,8 @@ func ohlaoApplyAutopilotAction(c *gin.Context, d *Deps) {
 }
 
 func ohlaoRollbackAutopilotAction(c *gin.Context, d *Deps) {
-	autopilotMutationMu.Lock()
-	defer autopilotMutationMu.Unlock()
+	unlockMutation := controlplane.Default().LockMutation("autopilot.rollback")
+	defer unlockMutation()
 	if d == nil || d.DB == nil {
 		fail(c, http.StatusInternalServerError, errors.New("database not configured"))
 		return
@@ -2946,8 +2945,8 @@ func ohlaoRollbackAutopilotAction(c *gin.Context, d *Deps) {
 }
 
 func ohlaoDismissAutopilotAction(c *gin.Context, d *Deps) {
-	autopilotMutationMu.Lock()
-	defer autopilotMutationMu.Unlock()
+	unlockMutation := controlplane.Default().LockMutation("autopilot.dismiss")
+	defer unlockMutation()
 	if d == nil || d.DB == nil {
 		fail(c, http.StatusInternalServerError, errors.New("database not configured"))
 		return
@@ -2994,8 +2993,8 @@ func ohlaoDismissAutopilotAction(c *gin.Context, d *Deps) {
 // 并设置静默期（默认 24 小时），避免下一轮巡检立即把同样的建议重新生成。
 // 支持按 kind / severity 过滤，未传则清理全部待办；已执行/回滚/待核对的记录不受影响。
 func ohlaoClearAutopilotActions(c *gin.Context, d *Deps) {
-	autopilotMutationMu.Lock()
-	defer autopilotMutationMu.Unlock()
+	unlockMutation := controlplane.Default().LockMutation("autopilot.clear")
+	defer unlockMutation()
 	if d == nil || d.DB == nil {
 		fail(c, http.StatusInternalServerError, errors.New("database not configured"))
 		return

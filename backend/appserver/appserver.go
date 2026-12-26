@@ -135,7 +135,6 @@ func Run(ctx context.Context, opts Options) error {
 	} else if backfilled > 0 {
 		log.Info("upstream model classification backfilled", "rows", backfilled)
 	}
-	api.ConfigureModelPlazaAutoSync(cfg.Scheduler.ModelPlazaCron != "", cfg.Scheduler.ModelPlazaCron)
 
 	channelSvc := channel.NewService(channels, authSessions, captchas, rates, monLogs, cipher)
 	channelSvc.UpdateProxyConfig(cfg.Proxy)
@@ -143,116 +142,6 @@ func Run(ctx context.Context, opts Options) error {
 	dispatcher := notify.NewDispatcher(notifies, cipher, log, runtimeconfig.BuildNotifyPolicy(cfg))
 	dispatcher.UpdateProxyConfig(cfg.Proxy)
 	monitorSvc := monitor.NewService(channels, announcements, rates, monLogs, channelSvc, dispatcher, log)
-
-	var apiDeps *api.Deps
-	schedulerFactory := func(scfg config.SchedulerConfig, pcfg config.ProxyConfig) *scheduler.Scheduler {
-		monitorSvc.ConfigureConcurrency(scfg.Concurrency)
-		api.ConfigureModelPlazaAutoSync(strings.TrimSpace(scfg.ModelPlazaCron) != "", scfg.ModelPlazaCron)
-		sch := scheduler.New(scfg, monitorSvc, monLogs, rates, notifies, announcements, captchas, cipher, pcfg, log)
-		sch.ConfigureAdaptive(db, api.OpenSub2Database, dispatcher)
-		sch.ConfigureAdaptiveHooks(api.NewSub2APIWriter(), func(ctx context.Context, accountID int64) (bool, string) {
-			subDB, err := api.OpenSub2Database(ctx)
-			if err != nil {
-				return false, ""
-			}
-			return api.ProbeSub2APIAccountByID(ctx, subDB, resolvedConfigPath, accountID)
-		})
-		sch.ConfigureRateGuard(func(ctx context.Context) error {
-			if apiDeps == nil {
-				return errors.New("rate margin guard dependencies are not ready")
-			}
-			return api.RunOHLaoRateMarginGuard(ctx, apiDeps)
-		})
-		sch.ConfigureAdaptiveCostLedger(func(ctx context.Context) error {
-			if apiDeps == nil {
-				return errors.New("adaptive account cost ledger dependencies are not ready")
-			}
-			return api.SyncOHLaoAdaptiveAccountCostLedger(ctx, apiDeps)
-		})
-		sch.ConfigureDailyAccounting(func(ctx context.Context, date time.Time, collectionErr error) error {
-			if apiDeps == nil {
-				return errors.New("daily accounting dependencies are not ready")
-			}
-			return api.RunOHLaoDailyAccountingFreeze(ctx, apiDeps, date, collectionErr)
-		})
-		sch.ConfigureSecurityGuard(func(ctx context.Context) error {
-			if apiDeps == nil {
-				return nil
-			}
-			return api.RunScheduledSecurityGuard(ctx, apiDeps)
-		})
-		sch.ConfigureAutopilot(func(ctx context.Context) error {
-			if apiDeps == nil {
-				return nil
-			}
-			_ = api.ForEachChannelInstance(ctx, apiDeps, func(ctx context.Context) error {
-				_, err := api.SyncOHLaoUpstreamKeyHub(ctx, apiDeps)
-				return err
-			})
-			_, err := api.RunOHLaoAutopilotCycle(ctx, apiDeps, "cron")
-			api.RunScheduledUpstreamGroupSync(ctx, apiDeps)
-			return err
-		})
-		sch.ConfigureOwnedSiteProbe(func(ctx context.Context) error {
-			if apiDeps == nil {
-				return nil
-			}
-			return api.RunScheduledOwnedSiteProbes(ctx, apiDeps)
-		})
-		sch.ConfigureModelPlazaSync(func(ctx context.Context) error {
-			if apiDeps == nil {
-				return errors.New("model plaza sync dependencies are not ready")
-			}
-			return api.ForEachChannelInstance(ctx, apiDeps, func(ctx context.Context) error {
-				result, err := api.RunOHLaoModelPlazaSync(ctx, apiDeps, nil)
-				if result != nil {
-					log.Info("model plaza auto sync finished", "ok", result.OK, "failed", result.Failed, "saved", result.Saved, "elapsed", result.Elapsed)
-				}
-				return err
-			})
-		})
-		sch.ConfigureDigest(cfg.Notifications.MorningDigestCron, cfg.Notifications.EveningDigestCron, func(ctx context.Context, kind string) error {
-			if apiDeps == nil {
-				return nil
-			}
-			_, err := api.RunOHLaoAutopilotDigest(ctx, apiDeps, kind, true)
-			return err
-		})
-		return sch
-	}
-	sch := schedulerFactory(cfg.Scheduler, cfg.Proxy)
-
-	cpuGuard := cpuguard.New(cpuguard.Config{
-		Enabled:         cfg.Scheduler.CPUGuard.Enabled,
-		IntervalSeconds: cfg.Scheduler.CPUGuard.IntervalSeconds,
-		CPUThreshold:    cfg.Scheduler.CPUGuard.CPUThreshold,
-		LoadThreshold:   cfg.Scheduler.CPUGuard.LoadThreshold,
-		CooldownSeconds: cfg.Scheduler.CPUGuard.CooldownSeconds,
-		RetentionDays:   cfg.Scheduler.CPUGuard.RetentionDays,
-	}, filepath.Join(filepath.Dir(resolvedConfigPath), "cpu-guard"), log)
-
-	runtimeMgr := runtimeconfig.New(
-		resolvedConfigPath,
-		cfg.Security.AppSecret,
-		log,
-		dispatcher,
-		channelSvc,
-		cpuGuard,
-		authSvc,
-		sch,
-		cfg.Proxy,
-		cfg.Upstream,
-		schedulerFactory,
-	)
-
-	gin.SetMode(cfg.Server.Mode)
-	router := gin.New()
-	router.Use(gin.Recovery())
-	trustedProxies := effectiveTrustedProxies(cfg.Server.TrustedProxies)
-	if err := router.SetTrustedProxies(trustedProxies); err != nil {
-		return fmt.Errorf("configure trusted proxies: %w", err)
-	}
-	log.Info("trusted proxies configured", "proxies", strings.Join(trustedProxies, ","))
 
 	var frontendFS fs.FS
 	if web.HasFrontend() {
@@ -265,14 +154,22 @@ func Run(ctx context.Context, opts Options) error {
 	rootCtx, rootCancel := context.WithCancel(ctx)
 	defer rootCancel()
 
+	cpuGuard := cpuguard.New(cpuguard.Config{
+		Enabled:         cfg.Scheduler.CPUGuard.Enabled,
+		IntervalSeconds: cfg.Scheduler.CPUGuard.IntervalSeconds,
+		CPUThreshold:    cfg.Scheduler.CPUGuard.CPUThreshold,
+		LoadThreshold:   cfg.Scheduler.CPUGuard.LoadThreshold,
+		CooldownSeconds: cfg.Scheduler.CPUGuard.CooldownSeconds,
+		RetentionDays:   cfg.Scheduler.CPUGuard.RetentionDays,
+	}, filepath.Join(filepath.Dir(resolvedConfigPath), "cpu-guard"), log)
+
 	jobRunner := jobs.NewRunner(log)
-	apiDeps = &api.Deps{
+	apiDeps := &api.Deps{
 		ShutdownCtx:    rootCtx,
 		JobRunner:      jobRunner,
 		LoginLimiter:   auth.NewLoginRateLimiter(10, 10*time.Minute),
 		DB:             db,
 		Cipher:         cipher,
-		Runtime:        runtimeMgr,
 		Channels:       channels,
 		OwnedSites:     ownedSites,
 		ProxyPools:     proxyPools,
@@ -290,11 +187,58 @@ func Run(ctx context.Context, opts Options) error {
 		Log:            log,
 		Frontend:       frontendFS,
 	}
+	ops := api.NewBackgroundRunner(apiDeps, resolvedConfigPath)
+	ops.ConfigureModelPlazaAutoSync(cfg.Scheduler.ModelPlazaCron)
+
+	schedulerFactory := func(scfg config.SchedulerConfig, pcfg config.ProxyConfig) *scheduler.Scheduler {
+		monitorSvc.ConfigureConcurrency(scfg.Concurrency)
+		ops.ConfigureModelPlazaAutoSync(scfg.ModelPlazaCron)
+		sch := scheduler.New(scfg, monitorSvc, monLogs, rates, notifies, announcements, captchas, cipher, pcfg, log)
+		sch.ConfigureAdaptive(db, ops.OpenSub2Database, dispatcher)
+		sch.ConfigureAdaptiveHooks(ops.NewSub2APIWriter(), ops.ProbeSub2APIAccount)
+		sch.ConfigureRateGuard(ops.RunRateMarginGuard)
+		sch.ConfigureAdaptiveCostLedger(ops.SyncAdaptiveAccountCostLedger)
+		sch.ConfigureDailyAccounting(ops.RunDailyAccountingFreeze)
+		sch.ConfigureSecurityGuard(ops.RunSecurityGuard)
+		sch.ConfigureAutopilot(ops.RunAutopilotAndGroupSync)
+		sch.ConfigureOwnedSiteProbe(ops.RunOwnedSiteProbes)
+		sch.ConfigureModelPlazaSync(func(ctx context.Context) error {
+			return ops.RunModelPlazaSync(ctx, log)
+		})
+		sch.ConfigureDigest(cfg.Notifications.MorningDigestCron, cfg.Notifications.EveningDigestCron, ops.RunAutopilotDigest)
+		return sch
+	}
+	sch := schedulerFactory(cfg.Scheduler, cfg.Proxy)
+
+	runtimeMgr := runtimeconfig.New(
+		resolvedConfigPath,
+		cfg.Security.AppSecret,
+		log,
+		dispatcher,
+		channelSvc,
+		cpuGuard,
+		authSvc,
+		sch,
+		cfg.Proxy,
+		cfg.Upstream,
+		schedulerFactory,
+	)
+	apiDeps.BindRuntime(runtimeMgr)
+
+	gin.SetMode(cfg.Server.Mode)
+	router := gin.New()
+	router.Use(gin.Recovery())
+	trustedProxies := effectiveTrustedProxies(cfg.Server.TrustedProxies)
+	if err := router.SetTrustedProxies(trustedProxies); err != nil {
+		return fmt.Errorf("configure trusted proxies: %w", err)
+	}
+	log.Info("trusted proxies configured", "proxies", strings.Join(trustedProxies, ","))
+
 	api.Register(router, apiDeps)
-	if err := api.AssignLegacyChannels(apiDeps); err != nil {
+	if err := ops.AssignLegacyChannels(); err != nil {
 		return fmt.Errorf("migrate channel owners: %w", err)
 	}
-	dispatcher.SetRateImpactEnricher(api.BuildOHLaoRateImpactEnricher(apiDeps))
+	dispatcher.SetRateImpactEnricher(ops.RateImpactEnricher())
 
 	var cleanupOnce sync.Once
 	cleanup := func(srv *http.Server) {
@@ -315,7 +259,7 @@ func Run(ctx context.Context, opts Options) error {
 			if err := apiDeps.WaitAsync(shutdownCtx); err != nil {
 				log.Warn("async handler tasks shutdown timeout", "err", err)
 			}
-			api.CloseExternalDatabases()
+			ops.CloseExternalDatabases()
 			if sqlDB, err := db.DB(); err == nil {
 				_ = sqlDB.Close()
 			}
@@ -330,10 +274,8 @@ func Run(ctx context.Context, opts Options) error {
 		log.Warn("start cpu guard failed", "err", err)
 	}
 
-	jobRunner.RegisterPeriodic("ai_advisor", 15*time.Second, 30*time.Second, func(ctx context.Context) error {
-		return api.RunScheduledAIAdvisorTick(ctx, apiDeps)
-	})
-	api.RegisterRuntimeHotStateJob(jobRunner, log)
+	jobRunner.RegisterPeriodic("ai_advisor", 15*time.Second, 30*time.Second, ops.RunAIAdvisorTick)
+	ops.RegisterRuntimeHotStateJob(jobRunner, log)
 	jobRunner.Start(rootCtx)
 
 	listenHost := strings.TrimSpace(opts.ListenHost)

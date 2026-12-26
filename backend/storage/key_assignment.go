@@ -102,3 +102,11 @@ func (r *Channels) writeAssignment(c *Channel, keyID int64, check assignmentChec
 		return tx.Omit(channelTelemetryFields...).Save(c).Error
 	})
 }
+
+// syncOHLaoUpstreamKeyGroupRename propagates upstream group renames recorded by
+// Rates.SyncChannelRates into OHLaoUpstreamKeySnapshot rows inside the same tx.
+func syncOHLaoUpstreamKeyGroupRename(tx *gorm.DB, channelID uint, rename RateRename) error {
+	return tx.Model(&OHLaoUpstreamKeySnapshot{}).
+		Where("channel_id = ? AND (upstream_group_id = ? OR (upstream_group_id = 0 AND upstream_group = ?))", channelID, rename.GroupID, rename.OldName).
+		Updates(map[string]any{"upstream_group_id": rename.GroupID, "upstream_group": rename.NewName}).Error
+}

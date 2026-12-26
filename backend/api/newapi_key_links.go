@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/connector"
+	"github.com/bejix/upstream-ops/backend/newapiadmin"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm/clause"
@@ -198,7 +199,7 @@ func splitNewAPIChannelSecrets(raw string) []string {
 func loadNewAPIGroupRatiosFromDB(ctx context.Context, db *sql.DB) (map[string]float64, bool) {
 	out := map[string]float64{}
 	var rawRatio string
-	keyCol := newAPIQuoteIdent(db, "key")
+	keyCol := newapiadmin.QuoteIdent(db, "key")
 	if err := db.QueryRowContext(ctx, fmt.Sprintf(`SELECT coalesce(value, '') FROM options WHERE %s = 'GroupRatio' LIMIT 1`, keyCol)).Scan(&rawRatio); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return out, true
@@ -233,8 +234,8 @@ func loadNewAPIGroupRatiosFromDB(ctx context.Context, db *sql.DB) (map[string]fl
 }
 
 func loadNewAPIChannelsFromDB(ctx context.Context, db *sql.DB) ([]ownedSiteNewAPIChannel, []string, error) {
-	grpCol := newAPIQuoteIdent(db, "group")
-	keyCol := newAPIQuoteIdent(db, "key")
+	grpCol := newapiadmin.QuoteIdent(db, "group")
+	keyCol := newapiadmin.QuoteIdent(db, "key")
 	hasPriority := true
 	rows, err := db.QueryContext(ctx, fmt.Sprintf(`
 		SELECT id, coalesce(name, ''), coalesce(type, 0), coalesce(%s, ''), coalesce(status, 0),

@@ -88,3 +88,42 @@ func (p *DBPool) Close() {
 		p.dsn = ""
 	}
 }
+
+// DBProbeResult summarizes a one-shot Sub2API PostgreSQL connectivity and
+// required-table readiness probe.
+type DBProbeResult struct {
+	OK            bool
+	Error         string
+	TablesOK      bool
+	MissingTables []string
+}
+
+// ProbeDatabase opens an ephemeral PostgreSQL connection against dsn, pings it,
+// verifies that every table in requiredTables exists under public schema, and
+// closes the connection before returning.
+func ProbeDatabase(ctx context.Context, dsn string, requiredTables []string) DBProbeResult {
+	db, err := sql.Open("postgres", strings.TrimSpace(dsn))
+	if err != nil {
+		return DBProbeResult{Error: err.Error()}
+	}
+	defer db.Close()
+	if err := db.PingContext(ctx); err != nil {
+		return DBProbeResult{Error: err.Error()}
+	}
+	missing := make([]string, 0)
+	for _, tbl := range requiredTables {
+		var exists bool
+		if qErr := db.QueryRowContext(
+			ctx,
+			`select to_regclass($1) is not null`,
+			"public."+tbl,
+		).Scan(&exists); qErr != nil || !exists {
+			missing = append(missing, tbl)
+		}
+	}
+	return DBProbeResult{
+		OK:            true,
+		TablesOK:      len(missing) == 0,
+		MissingTables: missing,
+	}
+}

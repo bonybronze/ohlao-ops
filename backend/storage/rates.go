@@ -147,9 +147,7 @@ func (r *Rates) SyncChannelRates(channelID uint, batch RateSyncBatch) error {
 			if result.RowsAffected != 1 {
 				return fmt.Errorf("rate snapshot changed during rename: %d", rename.ID)
 			}
-			if err := tx.Model(&OHLaoUpstreamKeySnapshot{}).
-				Where("channel_id = ? AND (upstream_group_id = ? OR (upstream_group_id = 0 AND upstream_group = ?))", channelID, rename.GroupID, rename.OldName).
-				Updates(map[string]any{"upstream_group_id": rename.GroupID, "upstream_group": rename.NewName}).Error; err != nil {
+			if err := syncOHLaoUpstreamKeyGroupRename(tx, channelID, rename); err != nil {
 				return err
 			}
 		}
@@ -509,46 +507,6 @@ func (r *Rates) FindChannelUsageCapture(channelID uint, date string) (*ChannelUs
 		return nil, nil
 	}
 	return &capture, err
-}
-
-// DeleteArchivedUsageRecordsBefore removes detailed usage rows before cutoff
-// only when their business date has an operator-confirmed daily closure. The
-// aggregate capture, daily cost and closure rows are intentionally retained.
-// Deletes are chunked to bound each transaction's work.
-func (r *Rates) DeleteArchivedUsageRecordsBefore(cutoff string) (int64, error) {
-	if _, err := time.Parse("2006-01-02", cutoff); err != nil {
-		return 0, fmt.Errorf("invalid usage retention cutoff: %w", err)
-	}
-	const batchSize = 5000
-	var deleted int64
-	for {
-		var ids []uint
-		if err := r.db.Raw(`
-			SELECT r.id
-			FROM channel_usage_records r
-			WHERE r.cost_date < ?
-			  AND EXISTS (
-				SELECT 1
-				FROM ohlao_daily_accounting_closures c
-				WHERE c.business_date = r.cost_date
-				  AND c.confirmed_at > ?
-			  )
-			ORDER BY r.id
-			LIMIT ?`, cutoff, time.Time{}, batchSize).Scan(&ids).Error; err != nil {
-			return deleted, err
-		}
-		if len(ids) == 0 {
-			return deleted, nil
-		}
-		result := r.db.Where("id IN ?", ids).Delete(&ChannelUsageRecord{})
-		if result.Error != nil {
-			return deleted, result.Error
-		}
-		deleted += result.RowsAffected
-		if result.RowsAffected == 0 {
-			return deleted, nil
-		}
-	}
 }
 
 func (r *Rates) UpsertChannelRechargeTotal(channelID uint, completedOrders int, totalAmount float64, sampledAt time.Time) error {

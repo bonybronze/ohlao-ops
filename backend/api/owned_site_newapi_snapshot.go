@@ -212,7 +212,7 @@ func parseRawNewAPISiteCredential(secret string) newAPISiteCredential {
 			cred.Password = strings.TrimSpace(cred.Password)
 			cred.DSN = strings.TrimSpace(cred.DSN)
 		}
-	} else if isLikelyNewAPIDatabaseDSN(trimmed) {
+	} else if newapiadmin.IsLikelyDatabaseDSN(trimmed) {
 		cred.Mode = "db"
 		cred.DSN = trimmed
 	} else {
@@ -420,14 +420,14 @@ func canWriteNewAPISite(cred newAPISiteCredential) (bool, string) {
 
 func runNewAPIDBPreflight(ctx context.Context, db *sql.DB) newAPIDBPreflightResult {
 	grantSQL := newAPIMinimalReadOnlyGrantSQL
-	if newAPIDBIsMySQL(db) {
-		grantSQL = newAPIMinimalMySQLReadOnlyGrantSQL
+	if newapiadmin.IsMySQL(db) {
+		grantSQL = newapiadmin.MinimalMySQLReadOnlyGrantSQL
 	}
 	res := newAPIDBPreflightResult{
 		MinimalGrantSQL: grantSQL,
 	}
-	grpCol := newAPIQuoteIdent(db, "group")
-	keyCol := newAPIQuoteIdent(db, "key")
+	grpCol := newapiadmin.QuoteIdent(db, "group")
+	keyCol := newapiadmin.QuoteIdent(db, "key")
 	checks := []struct {
 		name  string
 		query string
@@ -833,9 +833,9 @@ func loadOwnedSiteNewAPISnapshot(ctx context.Context, db *sql.DB, siteID uint, s
 		RecentErrors: []ownedSiteNewAPIRecentError{},
 	}
 
-	keyCol := newAPIQuoteIdent(db, "key")
-	grpCol := newAPIQuoteIdent(db, "group")
-	p1 := newAPIPlaceholder(db, 1)
+	keyCol := newapiadmin.QuoteIdent(db, "key")
+	grpCol := newapiadmin.QuoteIdent(db, "group")
+	p1 := newapiadmin.Placeholder(db, 1)
 
 	quotaPerUnit := newAPIQuotaPerUnit
 	var rawUnit string

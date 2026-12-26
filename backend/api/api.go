@@ -108,6 +108,14 @@ type Deps struct {
 	Frontend fs.FS
 }
 
+// BindRuntime attaches the runtime configuration manager once scheduler
+// initialization completes, avoiding circular construction in appserver.
+func (d *Deps) BindRuntime(r *runtimeconfig.Manager) {
+	if d != nil {
+		d.Runtime = r
+	}
+}
+
 // Register 把所有路由挂到给定 gin engine。
 func Register(r *gin.Engine, d *Deps) {
 	r.Use(securityHeadersMiddleware(), gzipMiddleware(), maxRequestBodyMiddleware(10<<20))

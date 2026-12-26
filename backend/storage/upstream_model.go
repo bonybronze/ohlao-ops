@@ -1,42 +1,40 @@
 package storage
 
 import (
-	"encoding/json"
-	"fmt"
 	"math"
-	"sort"
 	"strings"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/modelcatalog"
 	"gorm.io/gorm"
 )
 
 // 模型分类常量，对应上游模型广场的「分类」筛选。
 const (
-	CategoryText      = "text"
-	CategoryImage     = "image"
-	CategoryVideo     = "video"
-	CategoryAudio     = "audio"
-	CategoryEmbedding = "embedding"
-	CategoryOther     = "other"
+	CategoryText      = modelcatalog.CategoryText
+	CategoryImage     = modelcatalog.CategoryImage
+	CategoryVideo     = modelcatalog.CategoryVideo
+	CategoryAudio     = modelcatalog.CategoryAudio
+	CategoryEmbedding = modelcatalog.CategoryEmbedding
+	CategoryOther     = modelcatalog.CategoryOther
 )
 
 // 计费口径常量，对应上游模型广场的「计费方式」筛选。
 const (
-	BillingKindToken      = "token"
-	BillingKindPerRequest = "per_request"
-	BillingKindPerSecond  = "per_second"
-	BillingKindExpr       = "expr"
-	BillingKindOther      = "other"
+	BillingKindToken      = modelcatalog.BillingKindToken
+	BillingKindPerRequest = modelcatalog.BillingKindPerRequest
+	BillingKindPerSecond  = modelcatalog.BillingKindPerSecond
+	BillingKindExpr       = modelcatalog.BillingKindExpr
+	BillingKindOther      = modelcatalog.BillingKindOther
 )
 
 // 模型变更状态常量，用于模型广场列表高亮与近期异动流水。
 const (
-	ModelChangeAdded     = "added"
-	ModelChangePriceUp   = "price_up"
-	ModelChangePriceDown = "price_down"
-	ModelChangeChanged   = "changed"
-	ModelChangeRemoved   = "removed"
+	ModelChangeAdded     = modelcatalog.ChangeAdded
+	ModelChangePriceUp   = modelcatalog.ChangePriceUp
+	ModelChangePriceDown = modelcatalog.ChangePriceDown
+	ModelChangeChanged   = modelcatalog.ChangeChanged
+	ModelChangeRemoved   = modelcatalog.ChangeRemoved
 
 	modelChangeRetentionWindow = 72 * time.Hour
 	modelChangeLogRetention    = 14 * 24 * time.Hour
@@ -396,21 +394,38 @@ func sameTimePtr(a, b *time.Time) bool {
 	return a.Equal(*b)
 }
 
-// CanonicalUpstreamModelKey 生成跨渠道聚合与官价对齐用的规范模型键：
-// 小写去空白，若带有已知厂商命名空间前缀（如 MiniMaxAI/MiniMax-M2.5、Qwen/Qwen3-14B），剥离前缀统一对齐本体。
+func upstreamModelToCatalogSpec(row *UpstreamModel) *modelcatalog.ModelSpec {
+	if row == nil {
+		return nil
+	}
+	return &modelcatalog.ModelSpec{
+		ModelName:       row.ModelName,
+		Platform:        row.Platform,
+		Description:     row.Description,
+		Vendor:          row.Vendor,
+		BillingMode:     row.BillingMode,
+		BillingExpr:     row.BillingExpr,
+		Category:        row.Category,
+		BillingKind:     row.BillingKind,
+		Endpoints:       row.Endpoints,
+		GroupRatio:      row.GroupRatio,
+		InputPrice:      row.InputPrice,
+		OutputPrice:     row.OutputPrice,
+		CacheReadPrice:  row.CacheReadPrice,
+		CacheWritePrice: row.CacheWritePrice,
+		PerRequestPrice: row.PerRequestPrice,
+		ModelRatio:      row.ModelRatio,
+		CompletionRatio: row.CompletionRatio,
+		ModelPrice:      row.ModelPrice,
+		QuotaType:       row.QuotaType,
+		PricingJSON:     row.PricingJSON,
+		RawJSON:         row.RawJSON,
+	}
+}
+
+// CanonicalUpstreamModelKey delegates to backend/modelcatalog.
 func CanonicalUpstreamModelKey(modelName string) string {
-	key := strings.ToLower(strings.TrimSpace(modelName))
-	if key == "" {
-		return ""
-	}
-	if slash := strings.IndexByte(key, '/'); slash > 0 && slash < len(key)-1 {
-		ns := key[:slash]
-		rest := strings.TrimSpace(key[slash+1:])
-		if rest != "" && vendorFromNamespace(ns) != "" {
-			return rest
-		}
-	}
-	return key
+	return modelcatalog.CanonicalModelKey(modelName)
 }
 
 func upstreamModelRowKey(groupName, modelName string) string {
@@ -422,501 +437,35 @@ func NormalizeUpstreamModelRow(row *UpstreamModel) {
 	if row == nil {
 		return
 	}
-	row.Category, row.BillingKind = ClassifyUpstreamModel(row)
-	if ratio := ExtractUpstreamGroupRatio(row); ratio > 0 {
-		row.GroupRatio = ratio
-	}
-	row.Vendor = InferUpstreamModelVendor(row.ModelName, row.Platform, row.Vendor)
+	spec := upstreamModelToCatalogSpec(row)
+	modelcatalog.Normalize(spec)
+	row.Category = spec.Category
+	row.BillingKind = spec.BillingKind
+	row.GroupRatio = spec.GroupRatio
+	row.Vendor = spec.Vendor
 }
 
-// ExtractUpstreamGroupRatio 从字段、PricingJSON 或 Sub2API RawJSON 提取有效分组倍率。
+// ExtractUpstreamGroupRatio delegates to backend/modelcatalog.
 func ExtractUpstreamGroupRatio(row *UpstreamModel) float64 {
-	if row == nil {
-		return 0
-	}
-	if raw := strings.TrimSpace(row.RawJSON); raw != "" {
-		var meta struct {
-			Group struct {
-				RateMultiplier       float64 `json:"rate_multiplier"`
-				ImageRateIndependent bool    `json:"image_rate_independent"`
-				ImageRateMultiplier  float64 `json:"image_rate_multiplier"`
-				VideoRateIndependent bool    `json:"video_rate_independent"`
-				VideoRateMultiplier  float64 `json:"video_rate_multiplier"`
-			} `json:"group"`
-		}
-		if json.Unmarshal([]byte(raw), &meta) == nil {
-			if row.Category == CategoryImage && meta.Group.ImageRateIndependent && meta.Group.ImageRateMultiplier > 0 {
-				return meta.Group.ImageRateMultiplier
-			}
-			if row.Category == CategoryVideo && meta.Group.VideoRateIndependent && meta.Group.VideoRateMultiplier > 0 {
-				return meta.Group.VideoRateMultiplier
-			}
-			if meta.Group.RateMultiplier > 0 {
-				return meta.Group.RateMultiplier
-			}
-		}
-	}
-	if pricing := strings.TrimSpace(row.PricingJSON); pricing != "" {
-		var p struct {
-			GroupRatio          float64 `json:"group_ratio"`
-			ImageRateMultiplier float64 `json:"image_rate_multiplier"`
-			VideoRateMultiplier float64 `json:"video_rate_multiplier"`
-		}
-		if json.Unmarshal([]byte(pricing), &p) == nil {
-			if row.Category == CategoryImage && p.ImageRateMultiplier > 0 {
-				return p.ImageRateMultiplier
-			}
-			if row.Category == CategoryVideo && p.VideoRateMultiplier > 0 {
-				return p.VideoRateMultiplier
-			}
-			if p.GroupRatio > 0 {
-				return p.GroupRatio
-			}
-		}
-	}
-	if row.GroupRatio > 0 {
-		return row.GroupRatio
-	}
-	return 0
+	return modelcatalog.ExtractGroupRatio(upstreamModelToCatalogSpec(row))
 }
 
-func effectiveGroupRatio(ratio float64) float64 {
-	if ratio > 0 && !math.IsNaN(ratio) && !math.IsInf(ratio, 0) {
-		return ratio
-	}
-	return 1
-}
-
-// InferUpstreamModelVendor 规范化已有厂商名，或从模型名前缀 / 关键字 / 平台推断模型厂商。
+// InferUpstreamModelVendor delegates to backend/modelcatalog.
 func InferUpstreamModelVendor(modelName, platform, existing string) string {
-	if normalized := normalizeVendorName(existing); normalized != "" {
-		return normalized
-	}
-	name := strings.ToLower(strings.TrimSpace(modelName))
-	if name == "" {
-		return vendorFromPlatform(platform)
-	}
-
-	if slash := strings.IndexByte(name, '/'); slash > 0 {
-		ns := name[:slash]
-		if v := vendorFromNamespace(ns); v != "" {
-			return v
-		}
-		// 去掉组织前缀后继续用模型本体推断（如 accounts/fireworks/models/...）
-		name = name[slash+1:]
-	}
-
-	type vendorRule struct {
-		vendor  string
-		needles []string
-	}
-	rules := []vendorRule{
-		{vendor: "Anthropic", needles: []string{"claude", "anthropic"}},
-		{vendor: "OpenAI", needles: []string{"gpt-", "gpt4", "gpt5", "gpt6", "chatgpt", "codex", "dall-e", "sora", "whisper", "tts-", "text-embedding", "omni-moderation", "davinci", "babbage"}},
-		{vendor: "Google", needles: []string{"gemini", "imagen", "veo", "gemma", "learnlm", "nano-banana", "banana"}},
-		{vendor: "DeepSeek", needles: []string{"deepseek"}},
-		{vendor: "xAI", needles: []string{"grok"}},
-		{vendor: "Moonshot", needles: []string{"kimi", "moonshot"}},
-		{vendor: "MiniMax", needles: []string{"minimax", "abab", "hailuo"}},
-		{vendor: "Qwen", needles: []string{"qwen", "qwq", "qvq", "wan2", "wanx", "cosyvoice", "paraformer"}},
-		{vendor: "Zhipu", needles: []string{"glm-", "glm4", "glm5", "chatglm", "cogvideo", "cogview", "codegeex", "zhipu"}},
-		{vendor: "ByteDance", needles: []string{"doubao", "seedance", "seedream", "dola", "jimeng", "即梦", "豆包"}},
-		{vendor: "Kling", needles: []string{"kling", "kolors", "可灵"}},
-		{vendor: "Black Forest Labs", needles: []string{"flux"}},
-		{vendor: "Midjourney", needles: []string{"midjourney", "mj-"}},
-		{vendor: "Meta", needles: []string{"llama"}},
-		{vendor: "Mistral", needles: []string{"mistral", "mixtral", "codestral", "pixtral", "ministral", "devstral"}},
-		{vendor: "NousResearch", needles: []string{"hermes-"}},
-		{vendor: "Suno", needles: []string{"suno"}},
-		{vendor: "Runway", needles: []string{"runway", "gen-3", "gen-4"}},
-		{vendor: "Vidu", needles: []string{"vidu"}},
-		{vendor: "PixVerse", needles: []string{"pixverse"}},
-		{vendor: "Tencent", needles: []string{"hunyuan", "混元"}},
-		{vendor: "Baidu", needles: []string{"ernie", "wenxin"}},
-		{vendor: "StepFun", needles: []string{"step-"}},
-		{vendor: "01.AI", needles: []string{"yi-"}},
-		{vendor: "Cohere", needles: []string{"command-r", "command-a", "embed-english", "embed-multilingual", "rerank-"}},
-		{vendor: "Perplexity", needles: []string{"sonar", "pplx"}},
-		{vendor: "Stability", needles: []string{"stable-diffusion", "sdxl", "sd3"}},
-		{vendor: "BAAI", needles: []string{"bge-"}},
-	}
-	for _, rule := range rules {
-		for _, needle := range rule.needles {
-			if strings.Contains(name, needle) {
-				return rule.vendor
-			}
-		}
-	}
-
-	// OpenAI o1 / o3 / o4 推理系列（精准前缀避免误伤其他词）
-	for _, prefix := range []string{"o1", "o3", "o4"} {
-		if name == prefix || strings.HasPrefix(name, prefix+"-") || strings.HasPrefix(name, prefix+"_") {
-			return "OpenAI"
-		}
-	}
-
-	return vendorFromPlatform(platform)
-}
-
-var canonicalVendorNames = map[string]string{
-	"openai":            "OpenAI",
-	"anthropic":         "Anthropic",
-	"claude":            "Anthropic",
-	"google":            "Google",
-	"gemini":            "Google",
-	"deepseek":          "DeepSeek",
-	"deepseek-ai":       "DeepSeek",
-	"xai":               "xAI",
-	"x-ai":              "xAI",
-	"moonshot":          "Moonshot",
-	"moonshotai":        "Moonshot",
-	"minimax":           "MiniMax",
-	"minimaxai":         "MiniMax",
-	"qwen":              "Qwen",
-	"alibaba":           "Qwen",
-	"aliyun":            "Qwen",
-	"zhipu":             "Zhipu",
-	"zhipuai":           "Zhipu",
-	"zai-org":           "Zhipu",
-	"bytedance":         "ByteDance",
-	"volcengine":        "ByteDance",
-	"doubao":            "ByteDance",
-	"kling":             "Kling",
-	"kuaishou":          "Kling",
-	"meta":              "Meta",
-	"meta-llama":        "Meta",
-	"mistral":           "Mistral",
-	"mistralai":         "Mistral",
-	"nousresearch":      "NousResearch",
-	"midjourney":        "Midjourney",
-	"black-forest-labs": "Black Forest Labs",
-	"bfl":               "Black Forest Labs",
-	"stability":         "Stability",
-	"stabilityai":       "Stability",
-	"cohere":            "Cohere",
-	"perplexity":        "Perplexity",
-	"tencent":           "Tencent",
-	"baidu":             "Baidu",
-	"stepfun":           "StepFun",
-	"01-ai":             "01.AI",
-	"01.ai":             "01.AI",
-	"baai":              "BAAI",
-	"thudm":             "Zhipu",
-	"google-deepmind":   "Google",
-	"nvidia":            "NVIDIA",
-	"microsoft":         "Microsoft",
-	"amazon":            "Amazon",
-}
-
-func normalizeVendorName(raw string) string {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return ""
-	}
-	if hit, ok := canonicalVendorNames[strings.ToLower(trimmed)]; ok {
-		return hit
-	}
-	return trimmed
-}
-
-func vendorFromNamespace(ns string) string {
-	return canonicalVendorNames[strings.ToLower(strings.TrimSpace(ns))]
-}
-
-func vendorFromPlatform(platform string) string {
-	switch strings.ToLower(strings.TrimSpace(platform)) {
-	case "openai":
-		return "OpenAI"
-	case "anthropic":
-		return "Anthropic"
-	case "gemini", "google":
-		return "Google"
-	default:
-		return ""
-	}
-}
-
-func isCNYModelPriceRow(row *UpstreamModel) bool {
-	if row == nil {
-		return false
-	}
-	return strings.EqualFold(strings.TrimSpace(row.Platform), "third_party_media")
-}
-
-func modelPriceCurrencySymbol(row *UpstreamModel) string {
-	if isCNYModelPriceRow(row) {
-		return "¥"
-	}
-	return "$"
-}
-
-func normalizeSortedCSV(raw string) string {
-	if strings.TrimSpace(raw) == "" {
-		return ""
-	}
-	parts := strings.Split(raw, ",")
-	seen := make(map[string]bool, len(parts))
-	out := make([]string, 0, len(parts))
-	for _, p := range parts {
-		trimmed := strings.TrimSpace(p)
-		if trimmed == "" || seen[trimmed] {
-			continue
-		}
-		seen[trimmed] = true
-		out = append(out, trimmed)
-	}
-	sort.Strings(out)
-	return strings.Join(out, ",")
+	return modelcatalog.InferVendor(modelName, platform, existing)
 }
 
 func compareUpstreamModelRows(prev, curr *UpstreamModel) (changeType, summary, beforeMetric, afterMetric string, deltaPct float64) {
-	prevGR := effectiveGroupRatio(prev.GroupRatio)
-	currGR := effectiveGroupRatio(curr.GroupRatio)
-	sym := modelPriceCurrencySymbol(curr)
-
-	// 1. 按次/按秒固定单价比较（第三方媒体 / NewAPI ModelPrice / Sub2API PerRequestPrice）
-	if prev.ModelPrice > 0 || curr.ModelPrice > 0 {
-		prevVal := prev.ModelPrice * prevGR
-		currVal := curr.ModelPrice * currGR
-		if prevVal > 0 && currVal > 0 {
-			if math.Abs(currVal-prevVal)/prevVal > 0.001 {
-				pct := (currVal - prevVal) / prevVal * 100
-				beforeMetric = fmt.Sprintf("%s%.4f", sym, prevVal)
-				afterMetric = fmt.Sprintf("%s%.4f", sym, currVal)
-				if currVal > prevVal {
-					return ModelChangePriceUp, fmt.Sprintf("单价 %s → %s (+%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
-				}
-				return ModelChangePriceDown, fmt.Sprintf("单价 %s → %s (%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
-			}
-		} else if (prev.ModelPrice > 0) != (curr.ModelPrice > 0) {
-			return ModelChangeChanged, "计费模式切换（按次 ↔ 按量）", formatUpstreamPriceMetric(prev), formatUpstreamPriceMetric(curr), 0
-		}
-	}
-	if prev.PerRequestPrice > 0 || curr.PerRequestPrice > 0 {
-		prevVal := prev.PerRequestPrice * prevGR
-		currVal := curr.PerRequestPrice * currGR
-		if prevVal > 0 && currVal > 0 {
-			if math.Abs(currVal-prevVal)/prevVal > 0.001 {
-				pct := (currVal - prevVal) / prevVal * 100
-				beforeMetric = fmt.Sprintf("$%.4f/次", prevVal)
-				afterMetric = fmt.Sprintf("$%.4f/次", currVal)
-				if currVal > prevVal {
-					return ModelChangePriceUp, fmt.Sprintf("按次价 %s → %s (+%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
-				}
-				return ModelChangePriceDown, fmt.Sprintf("按次价 %s → %s (%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
-			}
-		} else if (prev.PerRequestPrice > 0) != (curr.PerRequestPrice > 0) {
-			return ModelChangeChanged, "计费模式切换（按次 ↔ 按量）", formatUpstreamPriceMetric(prev), formatUpstreamPriceMetric(curr), 0
-		}
-	}
-
-	// 2. Sub2API Token 折后单价比较（input_price / output_price × group_ratio + 缓存价）
-	if (prev.InputPrice > 0 || prev.OutputPrice > 0) && (curr.InputPrice > 0 || curr.OutputPrice > 0) {
-		prevIn := prev.InputPrice * 1_000_000 * prevGR
-		prevOut := prev.OutputPrice * 1_000_000 * prevGR
-		currIn := curr.InputPrice * 1_000_000 * currGR
-		currOut := curr.OutputPrice * 1_000_000 * currGR
-		prevSum := prevIn + prevOut
-		currSum := currIn + currOut
-		if prevSum > 0 && math.Abs(currSum-prevSum)/prevSum > 0.001 {
-			pct := (currSum - prevSum) / prevSum * 100
-			baseUnchanged := math.Abs(prev.InputPrice-curr.InputPrice) <= 1e-12 && math.Abs(prev.OutputPrice-curr.OutputPrice) <= 1e-12
-			if baseUnchanged && math.Abs(prevGR-currGR) > 1e-6 {
-				beforeMetric = fmt.Sprintf("%.4g× ($%.4g/$%.4g)", prevGR, prevIn, prevOut)
-				afterMetric = fmt.Sprintf("%.4g× ($%.4g/$%.4g)", currGR, currIn, currOut)
-				if currSum > prevSum {
-					return ModelChangePriceUp, fmt.Sprintf("分组倍率 %.4g× → %.4g× (+%.1f%%)", prevGR, currGR, pct), beforeMetric, afterMetric, pct
-				}
-				return ModelChangePriceDown, fmt.Sprintf("分组倍率 %.4g× → %.4g× (%.1f%%)", prevGR, currGR, pct), beforeMetric, afterMetric, pct
-			}
-			beforeMetric = fmt.Sprintf("$%.4g / $%.4g", prevIn, prevOut)
-			afterMetric = fmt.Sprintf("$%.4g / $%.4g", currIn, currOut)
-			if currSum > prevSum {
-				return ModelChangePriceUp, fmt.Sprintf("折后每百万 %s → %s (+%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
-			}
-			return ModelChangePriceDown, fmt.Sprintf("折后每百万 %s → %s (%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
-		}
-		// 输入输出反向调价但总和抵消，不漏报
-		inChanged := prevIn > 0 && math.Abs(currIn-prevIn)/prevIn > 0.001
-		outChanged := prevOut > 0 && math.Abs(currOut-prevOut)/prevOut > 0.001
-		if inChanged || outChanged {
-			beforeMetric = fmt.Sprintf("$%.4g / $%.4g", prevIn, prevOut)
-			afterMetric = fmt.Sprintf("$%.4g / $%.4g", currIn, currOut)
-			return ModelChangeChanged, fmt.Sprintf("输入/输出结构调价 %s → %s", beforeMetric, afterMetric), beforeMetric, afterMetric, 0
-		}
-		// 缓存读/写价变更监测
-		prevCache := (prev.CacheReadPrice + prev.CacheWritePrice) * 1_000_000 * prevGR
-		currCache := (curr.CacheReadPrice + curr.CacheWritePrice) * 1_000_000 * currGR
-		if prevCache > 0 && currCache > 0 && math.Abs(currCache-prevCache)/prevCache > 0.005 {
-			pct := (currCache - prevCache) / prevCache * 100
-			beforeMetric = fmt.Sprintf("缓存 $%.4g", prevCache)
-			afterMetric = fmt.Sprintf("缓存 $%.4g", currCache)
-			if currCache > prevCache {
-				return ModelChangePriceUp, fmt.Sprintf("缓存价 %s → %s (+%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
-			}
-			return ModelChangePriceDown, fmt.Sprintf("缓存价 %s → %s (%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
-		}
-	}
-
-	// 3. NewAPI 模型倍率 × 分组倍率（同时监测 CompletionRatio 输出倍率变化）
-	if prev.ModelRatio > 0 && curr.ModelRatio > 0 {
-		prevIn := prev.ModelRatio * prevGR
-		currIn := curr.ModelRatio * currGR
-		prevComp := prev.CompletionRatio
-		currComp := curr.CompletionRatio
-		prevEff := prevIn
-		currEff := currIn
-		if prevComp > 0 && currComp > 0 {
-			prevEff = prevIn * (1 + prevComp)
-			currEff = currIn * (1 + currComp)
-		}
-		if prevEff > 0 && math.Abs(currEff-prevEff)/prevEff > 0.001 {
-			pct := (currEff - prevEff) / prevEff * 100
-			if math.Abs(prevIn-currIn) <= 1e-9 && math.Abs(prevComp-currComp) > 1e-6 {
-				beforeMetric = fmt.Sprintf("输出 %.4g×", prevComp)
-				afterMetric = fmt.Sprintf("输出 %.4g×", currComp)
-				if currEff > prevEff {
-					return ModelChangePriceUp, fmt.Sprintf("补全倍率 %s → %s (+%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
-				}
-				return ModelChangePriceDown, fmt.Sprintf("补全倍率 %s → %s (%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
-			}
-			beforeMetric = fmt.Sprintf("%.4g×", prevIn)
-			afterMetric = fmt.Sprintf("%.4g×", currIn)
-			if currEff > prevEff {
-				return ModelChangePriceUp, fmt.Sprintf("有效倍率 %s → %s (+%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
-			}
-			return ModelChangePriceDown, fmt.Sprintf("有效倍率 %s → %s (%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
-		}
-		if prevIn > 0 && math.Abs(currIn-prevIn)/prevIn > 0.001 {
-			beforeMetric = fmt.Sprintf("%.4g× / 输出 %.4g×", prevIn, prevComp)
-			afterMetric = fmt.Sprintf("%.4g× / 输出 %.4g×", currIn, currComp)
-			return ModelChangeChanged, fmt.Sprintf("输入/补全倍率调整 %s → %s", beforeMetric, afterMetric), beforeMetric, afterMetric, 0
-		}
-	}
-
-	// 4. 无单价行但分组倍率发生变化
-	if prev.GroupRatio > 0 && curr.GroupRatio > 0 && math.Abs(curr.GroupRatio-prev.GroupRatio)/prev.GroupRatio > 0.001 {
-		pct := (curr.GroupRatio - prev.GroupRatio) / prev.GroupRatio * 100
-		beforeMetric = fmt.Sprintf("%.4g×", prev.GroupRatio)
-		afterMetric = fmt.Sprintf("%.4g×", curr.GroupRatio)
-		if curr.GroupRatio > prev.GroupRatio {
-			return ModelChangePriceUp, fmt.Sprintf("分组倍率 %s → %s (+%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
-		}
-		return ModelChangePriceDown, fmt.Sprintf("分组倍率 %s → %s (%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
-	}
-
-	// 5. 计费模式/表达式/端点实质变更（端点先排序去重防顺序抖动误报）
-	if strings.TrimSpace(prev.BillingMode) != strings.TrimSpace(curr.BillingMode) ||
-		strings.TrimSpace(prev.BillingExpr) != strings.TrimSpace(curr.BillingExpr) {
-		return ModelChangeChanged, "计费规则变更", strings.TrimSpace(prev.BillingMode), strings.TrimSpace(curr.BillingMode), 0
-	}
-	if normalizeSortedCSV(prev.Endpoints) != normalizeSortedCSV(curr.Endpoints) {
-		return ModelChangeChanged, "支持端点变更", normalizeSortedCSV(prev.Endpoints), normalizeSortedCSV(curr.Endpoints), 0
-	}
-	return "", "", "", "", 0
+	return modelcatalog.CompareRows(upstreamModelToCatalogSpec(prev), upstreamModelToCatalogSpec(curr))
 }
 
 func formatUpstreamPriceMetric(row *UpstreamModel) string {
-	if row == nil {
-		return ""
-	}
-	gr := effectiveGroupRatio(row.GroupRatio)
-	if row.ModelPrice > 0 {
-		return fmt.Sprintf("%s%.4g", modelPriceCurrencySymbol(row), row.ModelPrice*gr)
-	}
-	if row.PerRequestPrice > 0 {
-		return fmt.Sprintf("$%.4g/次", row.PerRequestPrice*gr)
-	}
-	if row.InputPrice > 0 || row.OutputPrice > 0 {
-		return fmt.Sprintf("$%.4g / $%.4g (%.4g×)", row.InputPrice*1_000_000*gr, row.OutputPrice*1_000_000*gr, gr)
-	}
-	if row.ModelRatio > 0 {
-		return fmt.Sprintf("%.4g×", row.ModelRatio*gr)
-	}
-	if row.GroupRatio > 0 {
-		return fmt.Sprintf("分组 %.4g×", row.GroupRatio)
-	}
-	return ""
+	return modelcatalog.FormatPriceMetric(upstreamModelToCatalogSpec(row))
 }
 
-// ClassifyUpstreamModel 根据端点、模型名、描述推断模型分类；
-// 根据计费模式、quota_type、价格字段推断计费口径。纯函数，便于回填历史数据。
+// ClassifyUpstreamModel delegates to backend/modelcatalog.
 func ClassifyUpstreamModel(row *UpstreamModel) (category, billingKind string) {
-	endpoints := strings.ToLower(row.Endpoints)
-	name := strings.ToLower(row.ModelName)
-	description := strings.ToLower(row.Description)
-	if raw := strings.TrimSpace(row.RawJSON); raw != "" {
-		var meta struct {
-			DisplayCategory string `json:"display_category"`
-			Tags            string `json:"tags"`
-		}
-		if json.Unmarshal([]byte(raw), &meta) == nil {
-			endpoints += " " + strings.ToLower(meta.Tags)
-			description += " " + strings.ToLower(meta.DisplayCategory)
-		}
-	}
-	containsAny := func(hay string, needles ...string) bool {
-		for _, needle := range needles {
-			if strings.Contains(hay, needle) {
-				return true
-			}
-		}
-		return false
-	}
-
-	// 先判计费口径；按秒计费的基本都是视频模型，可作为分类兜底。
-	mode := strings.ToLower(row.BillingMode)
-	expr := strings.ToLower(row.BillingExpr)
-	switch {
-	case mode == "per_second" || strings.Contains(expr, "second"):
-		billingKind = BillingKindPerSecond
-	case mode == "per_request" || row.QuotaType == 1 || row.ModelPrice > 0 || row.PerRequestPrice > 0 ||
-		strings.Contains(expr, "image_count") || strings.Contains(expr, "video_count") || strings.Contains(expr, "request_count"):
-		billingKind = BillingKindPerRequest
-	case mode == "token" || row.QuotaType == 0 && (row.ModelRatio > 0 || row.InputPrice > 0 || row.OutputPrice > 0):
-		billingKind = BillingKindToken
-	case strings.TrimSpace(row.BillingExpr) != "":
-		billingKind = BillingKindExpr
-	default:
-		billingKind = BillingKindOther
-	}
-
-	imageName := []string{"image", "dall-e", "midjourney", "mj-", "flux", "banana", "seedream", "imagen", "kolors", "stable-diffusion", "绘图", "生图", "图片", "图像", "即梦"}
-	videoName := []string{"seedance", "sora", "kling", "veo", "runway", "pixverse", "hailuo", "cogvideo", "video", "happywan", "minimax-h3", "h3-", "mirr-vr", "图生视频", "文生视频"}
-	audioName := []string{"audio", "tts", "whisper", "speech", "asr", "suno", "music", "语音", "配音", "音乐"}
-	switch {
-	case containsAny(endpoints, "video", "sora", "seedance", "kling", "veo", "runway", "pixverse", "hailuo", "vidu", "cogvideo"):
-		category = CategoryVideo
-	case containsAny(endpoints, "audio", "tts", "speech", "whisper", "transcri", "asr", "music", "suno", "voice"):
-		category = CategoryAudio
-	case containsAny(endpoints, "image", "dall-e", "midjourney", "flux", "banana", "imagen"):
-		category = CategoryImage
-	case containsAny(endpoints, "embedding", "rerank", "moderation"):
-		category = CategoryEmbedding
-	// 模型名里的图片特征优先于视频特征：dola-seedream 是生图，dola2.x 是视频。
-	case containsAny(name, imageName...):
-		category = CategoryImage
-	case containsAny(name, audioName...):
-		category = CategoryAudio
-	case containsAny(name, videoName...):
-		category = CategoryVideo
-	case containsAny(name, "embedding", "rerank", "embed"):
-		category = CategoryEmbedding
-	case containsAny(description, "图生视频", "文生视频", "视频生成", "视频模型"):
-		category = CategoryVideo
-	case containsAny(description, "语音合成", "语音识别", "文字转语音", "tts", "音乐生成"):
-		category = CategoryAudio
-	case containsAny(description, "文生图", "图生图", "图像生成", "图片生成", "绘图"):
-		category = CategoryImage
-	case billingKind == BillingKindPerSecond:
-		category = CategoryVideo
-	default:
-		category = CategoryText
-	}
-	if category == "" {
-		category = CategoryOther
-	}
-	return category, billingKind
+	return modelcatalog.Classify(upstreamModelToCatalogSpec(row))
 }
 
 // BackfillClassification 启动时仅扫描缺失分类/计费口径/厂商或分组倍率的行并按单事务批量补齐，避免每次启动全表扫描与逐行提交。

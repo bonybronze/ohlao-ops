@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/newapiadmin"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -193,7 +194,7 @@ func (s *newAPISupplySite) groups(ctx context.Context, db *gorm.DB) ([]OHLaoGrou
 func (s *newAPISupplySite) telemetry(ctx context.Context) map[int64]supplyOffer {
 	now := time.Now()
 	if s.db != nil {
-		p1, p2 := newAPIPlaceholder(s.db, 1), newAPIPlaceholder(s.db, 2)
+		p1, p2 := newapiadmin.Placeholder(s.db, 1), newapiadmin.Placeholder(s.db, 2)
 		rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
 			SELECT channel_id,
 			       count(*),

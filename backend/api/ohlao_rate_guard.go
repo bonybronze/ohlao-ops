@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/config"
+	"github.com/bejix/upstream-ops/backend/controlplane"
 	"github.com/bejix/upstream-ops/backend/notify"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/bejix/upstream-ops/backend/sub2api"
@@ -117,31 +118,23 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 		allChannels = monitored
 	}
 
-	// Execute all upstream HTTP key/rate fetches OUTSIDE autopilotMutationMu so
+	// Execute all upstream HTTP key/rate fetches OUTSIDE controlplane.Coordinator so
 	// 1-minute scans never lock out manual autopilot clicks or 10-minute cycles.
 	items, itemErrors := buildOHLaoRateMonitorItems(ctx, d, monitored, accounts, nil)
 
-	autopilotMutationMu.Lock()
-	defer autopilotMutationMu.Unlock()
+	unlockMutation := controlplane.Default().LockMutation("rate_guard.run")
+	defer unlockMutation()
 
-	var unresolved int64
-	if err := d.DB.WithContext(ctx).Model(&storage.OHLaoAutopilotAction{}).Where("status = ?", "applying").Count(&unresolved).Error; err != nil {
+	if err := controlplane.RequireNoApplyingActions(ctx, d.DB, "倍率守护写入"); err != nil {
 		return err
-	}
-	if unresolved > 0 {
-		return errors.New("存在结果待核对的操作，倍率守护写入已冻结")
 	}
 
 	// Re-read policy under mutation lock in case mode changed during HTTP scan.
 	autopilotPolicy = loadOHLaoAutopilotPolicy(ctx, d.DB)
 	rgEnabled = rateGuardWriteEnabled(autopilotPolicy)
-	writeDisabled = sub2api.IsSchedulerWriteDisabled() || !rgEnabled
-	writeDisabledReason := ""
-	if sub2api.IsSchedulerWriteDisabled() {
-		writeDisabledReason = "全局只读保护已开启（SUB2API_SCHEDULER_WRITE_DISABLED=true）"
-	} else if !rgEnabled {
-		writeDisabledReason = "倍率守卫自动移出开关已关闭，请前往「智能调控」开启倒挂止损"
-	}
+	guard := controlplane.CheckSub2SchedulerWriteGuard(rgEnabled, "倍率守卫自动移出开关已关闭，请前往「智能调控」开启倒挂止损")
+	writeDisabled = !guard.Allowed
+	writeDisabledReason := guard.Reason
 	writer := newSub2APIWriter()
 	guardConfig, err := loadOHLaoRateGuardConfig(d)
 	if err != nil {
@@ -196,11 +189,8 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 			syncEffectiveCostsToSub2API(ctx, d, db, writer, items, autopilotPolicy)
 			// Cost synchronization can leave an unknown result in this very scan.
 			// Recheck before any of the following group mutations are attempted.
-			if err := d.DB.WithContext(ctx).Model(&storage.OHLaoAutopilotAction{}).Where("status = ?", "applying").Count(&unresolved).Error; err != nil {
+			if err := controlplane.RequireNoApplyingActions(ctx, d.DB, "成本同步结果待核对，本轮后续倍率守护写入"); err != nil {
 				return err
-			}
-			if unresolved > 0 {
-				return errors.New("成本同步结果待核对，本轮后续倍率守护写入已冻结")
 			}
 		}
 	} else {

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/newapiadmin"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 )
@@ -235,8 +236,8 @@ func getOwnedSiteNewAPIChannelDetail(c *gin.Context, d *Deps) {
 			fail(c, http.StatusServiceUnavailable, dbErr)
 			return
 		}
-		grpCol := newAPIQuoteIdent(db, "group")
-		p1 := newAPIPlaceholder(db, 1)
+		grpCol := newapiadmin.QuoteIdent(db, "group")
+		p1 := newapiadmin.Placeholder(db, 1)
 		var out newAPIChannelDetailView
 		if err := db.QueryRowContext(ctx, fmt.Sprintf(`
 			SELECT id, coalesce(name, ''), coalesce(type, 0), coalesce(%s, ''), coalesce(status, 0),

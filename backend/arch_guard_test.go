@@ -44,22 +44,28 @@ func TestBackendArchitectureBoundaries(t *testing.T) {
 	}
 
 	domainPackagesNoGinOrAPI := map[string]bool{
-		"storage":     true,
-		"dispatch":    true,
-		"security":    true,
-		"scheduler":   true,
-		"monitor":     true,
-		"channel":     true,
-		"notify":      true,
-		"sub2api":     true,
-		"newapiadmin": true,
-		"connector":   true,
-		"jobs":        true,
-		"cpuguard":    true,
-		"captcha":     true,
-		"outbound":    true,
-		"crypto":      true,
-		"progress":    true,
+		"storage":      true,
+		"dispatch":     true,
+		"security":     true,
+		"scheduler":    true,
+		"monitor":      true,
+		"channel":      true,
+		"notify":       true,
+		"sub2api":      true,
+		"newapiadmin":  true,
+		"controlplane": true,
+		"modelcatalog": true,
+		"connector":    true,
+		"jobs":         true,
+		"cpuguard":     true,
+		"captcha":      true,
+		"outbound":     true,
+		"crypto":       true,
+		"progress":     true,
+	}
+
+	pureDomainNoDB := map[string]bool{
+		"modelcatalog": true,
 	}
 
 	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, walkErr error) error {
@@ -93,6 +99,13 @@ func TestBackendArchitectureBoundaries(t *testing.T) {
 			if domainPackagesNoGinOrAPI[topPkg] || topPkg == "app" {
 				if impPath == modulePrefix+"backend/api" || impPath == "github.com/gin-gonic/gin" {
 					t.Errorf("[layer-inversion] %s must not import %s", rel, impPath)
+				}
+			}
+
+			// 2b. Pure domain packages must stay persistence-free.
+			if pureDomainNoDB[topPkg] {
+				if impPath == "database/sql" || impPath == "gorm.io/gorm" || impPath == "github.com/lib/pq" || impPath == "github.com/go-sql-driver/mysql" {
+					t.Errorf("[pure-domain] %s must not import persistence package %s", rel, impPath)
 				}
 			}
 
@@ -152,11 +165,11 @@ func TestBackendArchitectureBoundaries(t *testing.T) {
 		t.Errorf("[config-boundary] backend/sub2api must read env vars via backend/config, found: %v", sub2Metrics.envCalls)
 	}
 
-	// Ratcheted ceilings for backend/api leaky imports (Phase 3 drove mysql=0, pq=15; Phase 4 will lower sql/gorm/pq further).
+	// Ratcheted ceilings for backend/api leaky imports (Phase 3 drove mysql=0, pq=15; Phase 4 drove sql=34, pq=14).
 	const (
-		maxAPISQLFiles   = 36
+		maxAPISQLFiles   = 34
 		maxAPIGORMFiles  = 23
-		maxAPIPQFiles    = 15
+		maxAPIPQFiles    = 14
 		maxAPIMySQLFiles = 0
 	)
 	if apiMetrics.sqlFiles > maxAPISQLFiles {

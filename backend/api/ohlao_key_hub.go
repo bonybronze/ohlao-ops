@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/connector"
+	"github.com/bejix/upstream-ops/backend/controlplane"
 	"github.com/bejix/upstream-ops/backend/notify"
 	"github.com/bejix/upstream-ops/backend/outbound"
 	"github.com/bejix/upstream-ops/backend/storage"
@@ -178,7 +179,7 @@ func syncUpstreamKeyInventory(ctx context.Context, d *Deps, allowActions bool) (
 		}
 
 	}
-	// Fetch upstream keys concurrently OUTSIDE autopilotMutationMu (20s per channel so 429 backoff has room).
+	// Fetch upstream keys concurrently OUTSIDE controlplane.Coordinator (20s per channel so 429 backoff has room).
 	type fetchOut struct {
 		keys       []connector.APIKey
 		groups     []connector.APIKeyGroup
@@ -205,8 +206,8 @@ func syncUpstreamKeyInventory(ctx context.Context, d *Deps, allowActions bool) (
 	})
 
 	// Enter mutation critical section only after all slow HTTP fetches finish.
-	autopilotMutationMu.Lock()
-	defer autopilotMutationMu.Unlock()
+	unlockMutation := controlplane.Default().LockMutation("key_hub.sync")
+	defer unlockMutation()
 
 	var policy OHLaoAutopilotPolicy
 	var writer sub2api.Writer

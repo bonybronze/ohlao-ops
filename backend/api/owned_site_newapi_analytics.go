@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/newapiadmin"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 )
@@ -551,11 +552,11 @@ func (c *newAPIAdminClient) loadAnalysisData(ctx context.Context, dr newAPIAnaly
 }
 
 func loadNewAPIAnalysisDataFromDB(ctx context.Context, db *sql.DB, dr newAPIAnalyticsDateRange) (rawNewAPIAnalysisData, error) {
-	keyCol := newAPIQuoteIdent(db, "key")
-	grpCol := newAPIQuoteIdent(db, "group")
-	p1, p2 := newAPIPlaceholder(db, 1), newAPIPlaceholder(db, 2)
-	dayExprL := newAPIDayKeyExpr(db, "l.created_at")
-	dayExpr := newAPIDayKeyExpr(db, "created_at")
+	keyCol := newapiadmin.QuoteIdent(db, "key")
+	grpCol := newapiadmin.QuoteIdent(db, "group")
+	p1, p2 := newapiadmin.Placeholder(db, 1), newapiadmin.Placeholder(db, 2)
+	dayExprL := newapiadmin.DayKeyExpr(db, "l.created_at")
+	dayExpr := newapiadmin.DayKeyExpr(db, "created_at")
 
 	quotaPerUnit := newAPIQuotaPerUnit
 	var rawUnit string
@@ -1075,7 +1076,7 @@ func getOwnedSiteNewAPIStatus(c *gin.Context, d *Deps) {
 		db, dbErr := openNewAPIInstanceDBForDSN(ctx, cred.DSN)
 		if dbErr == nil {
 			if snap, sErr := loadOwnedSiteNewAPISnapshot(ctx, db, site.ID, site.Name); sErr == nil {
-				p1, p2 := newAPIPlaceholder(db, 1), newAPIPlaceholder(db, 2)
+				p1, p2 := newapiadmin.Placeholder(db, 1), newapiadmin.Placeholder(db, 2)
 				qRows, qErr := db.QueryContext(ctx, fmt.Sprintf(`
 					select id, coalesce(created_at, 0), coalesce(type, 0), coalesce(channel_id, 0), coalesce(channel_name, ''),
 					       coalesce(model_name, ''), coalesce(use_time, 0), coalesce(completion_tokens, 0)

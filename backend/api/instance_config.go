@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
@@ -13,7 +12,6 @@ import (
 	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/bejix/upstream-ops/backend/sub2api"
 	"github.com/gin-gonic/gin"
-	_ "github.com/lib/pq"
 )
 
 type mainInstanceConfigView struct {
@@ -300,31 +298,11 @@ func testMainInstanceConnection(c *gin.Context, d *Deps) {
 	defer cancel()
 
 	if res.DBConfigured {
-		db, err := sql.Open("postgres", dsn)
-		if err != nil {
-			res.DBError = err.Error()
-		} else {
-			defer db.Close()
-			if err := db.PingContext(ctx); err != nil {
-				res.DBError = err.Error()
-			} else {
-				res.DBOK = true
-				required := []string{"accounts", "groups", "usage_logs", "users"}
-				missing := []string{}
-				for _, tbl := range required {
-					var exists bool
-					if qErr := db.QueryRowContext(
-						ctx,
-						`select to_regclass($1) is not null`,
-						"public."+tbl,
-					).Scan(&exists); qErr != nil || !exists {
-						missing = append(missing, tbl)
-					}
-				}
-				res.MissingTables = missing
-				res.DBTablesOK = len(missing) == 0
-			}
-		}
+		probe := sub2api.ProbeDatabase(ctx, dsn, []string{"accounts", "groups", "usage_logs", "users"})
+		res.DBOK = probe.OK
+		res.DBError = probe.Error
+		res.DBTablesOK = probe.TablesOK
+		res.MissingTables = probe.MissingTables
 	}
 
 	if res.APIConfigured {
