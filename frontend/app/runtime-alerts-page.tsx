@@ -1,6 +1,4 @@
-"use client"
-
-import { RuntimeWorkspace } from "@/app/runtime-page"
+import { RuntimeWorkspace } from "@/features/runtime/runtime-workspace"
 
 export default function RuntimeAlertsPage() {
   return <RuntimeWorkspace view="alerts" />

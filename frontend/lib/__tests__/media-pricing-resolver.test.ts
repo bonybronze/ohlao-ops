@@ -6,7 +6,7 @@ import {
   removeAliasMapping,
   resolveModelName,
   saveAliasMapping,
-} from "@/lib/media-pricing/resolver"
+} from "@/features/model-plaza/media-pricing/resolver"
 
 describe("media pricing model name resolver", () => {
   beforeEach(() => {

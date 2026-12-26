@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { PROFILES_BY_ID } from "@/lib/media-pricing/catalog"
+import { PROFILES_BY_ID } from "@/features/model-plaza/media-pricing/catalog"
 import {
   computeQuote,
   dimensionsForResolution,
   type QuoteInputs,
-} from "@/lib/media-pricing/engine"
+} from "@/features/model-plaza/media-pricing/engine"
 
 function profile(id: string) {
   const found = PROFILES_BY_ID.get(id)

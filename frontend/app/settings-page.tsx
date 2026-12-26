@@ -58,12 +58,12 @@ import {
 } from "@/features/settings/system-sections"
 
 const CaptchaFormDialog = lazy(() =>
-  import("@/components/monitor/captcha-form-dialog").then((m) => ({
+  import("@/features/settings/captcha-form-dialog").then((m) => ({
     default: m.CaptchaFormDialog,
   })),
 )
 const NotificationFormDialog = lazy(() =>
-  import("@/components/monitor/notification-form-dialog").then((m) => ({
+  import("@/features/settings/notification-form-dialog").then((m) => ({
     default: m.NotificationFormDialog,
   })),
 )

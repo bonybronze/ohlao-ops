@@ -28,7 +28,7 @@ import {
   vendorOptions,
   type MediaType,
   type ModelProfile,
-} from "@/lib/media-pricing/catalog"
+} from "@/features/model-plaza/media-pricing/catalog"
 import {
   ASPECT_RATIOS,
   computeQuote,
@@ -39,7 +39,7 @@ import {
   type AspectRatioKey,
   type QuoteInputs,
   type QuoteResult,
-} from "@/lib/media-pricing/engine"
+} from "@/features/model-plaza/media-pricing/engine"
 import {
   CONFIDENCE_LABELS,
   aliasKeyOf,
@@ -49,7 +49,7 @@ import {
   saveAliasMapping,
   type ModelAliasMap,
   type ModelNameMatch,
-} from "@/lib/media-pricing/resolver"
+} from "@/features/model-plaza/media-pricing/resolver"
 
 export type MediaPricingSource = {
   id?: number | string

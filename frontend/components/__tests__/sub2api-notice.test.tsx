@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
-import { InstanceDataNotice } from '@/components/monitor/instance-data-notice'
-import { Sub2APIRequiredNotice } from '@/components/monitor/sub2api-required-notice'
+import { InstanceDataNotice } from '@/entities/workspace/instance-data-notice'
+import { Sub2APIRequiredNotice } from '@/entities/workspace/sub2api-required-notice'
 
 describe('Sub2APIRequiredNotice & InstanceDataNotice', () => {
   it('renders unified card notice for Sub2API requirement and guides users to settings', () => {

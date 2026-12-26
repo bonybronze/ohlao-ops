@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo } from "react"
-import { ChannelCards as OperationsChannelCards } from "@/components/monitor/channel-cards"
+import { ChannelCards as OperationsChannelCards } from "@/features/channels/channel-cards"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useAnnouncements, useChannels, useRateChanges } from "@/lib/queries"
 import { useManualRefresh } from "@/lib/use-manual-refresh"

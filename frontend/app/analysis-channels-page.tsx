@@ -15,8 +15,8 @@ import { Segmented } from "@/components/ui/segmented"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
-import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
+import { InstanceDataNotice } from "@/entities/workspace/instance-data-notice"
+import { Sub2APIRequiredNotice } from "@/entities/workspace/sub2api-required-notice"
 import {
   buildClosureQuery,
   percentText,

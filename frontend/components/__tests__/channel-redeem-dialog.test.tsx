@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { ChannelRedeemDialog } from "@/components/monitor/channel-redeem-dialog"
+import { ChannelRedeemDialog } from "@/features/channels/channel-redeem-dialog"
 import type { Channel } from "@/lib/api-types"
 
 const apiFetchMock = vi.fn()

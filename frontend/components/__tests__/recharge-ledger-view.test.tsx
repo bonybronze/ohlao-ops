@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { RechargeLedgerView } from '@/app/recharge-ledger-view'
+import { RechargeLedgerView } from '@/features/ledger/recharge-ledger-view'
 import type { OHLaoRechargeLedgerSnapshot } from '@/lib/api-types'
 
 const mockUseOHLaoRechargeLedger = vi.fn()

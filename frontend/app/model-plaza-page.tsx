@@ -40,11 +40,11 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { EmptyState, ErrorAlert, PageLoading } from "@/components/ui/state-feedback"
-import type { MediaPricingSource } from "@/components/model-plaza/media-pricing-calculator-dialog"
+import type { MediaPricingSource } from "@/features/model-plaza/media-pricing-calculator-dialog"
 import type { ModelPricingSyncSource } from "@/features/model-plaza/model-pricing-sync-dialog"
 
 const MediaPricingCalculatorDialog = lazy(() =>
-  import("@/components/model-plaza/media-pricing-calculator-dialog").then((m) => ({
+  import("@/features/model-plaza/media-pricing-calculator-dialog").then((m) => ({
     default: m.MediaPricingCalculatorDialog,
   })),
 )

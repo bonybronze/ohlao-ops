@@ -30,4 +30,5 @@ export {
 } from "@/lib/ops-workspace-context"
 
 export { InstanceDataNotice } from "./instance-data-notice"
+export { InstanceGate, type InstanceGateProps } from "./instance-gate"
 export { Sub2APIRequiredNotice } from "./sub2api-required-notice"

@@ -6,7 +6,7 @@ import { LoginPage } from '@/components/auth/login-page'
 import AccountPoolsPage from '@/app/account-pools-page'
 import GroupStatusPage from '@/app/group-status-page'
 import SchedulerPage from '@/app/scheduler-page'
-import { ChannelCards } from '@/components/monitor/channel-cards'
+import { ChannelCards } from '@/features/channels/channel-cards'
 
 const mockApiFetch = vi.fn()
 const mockRefresh = vi.fn()

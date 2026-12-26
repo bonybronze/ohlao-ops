@@ -76,35 +76,35 @@ import { syncAllChannelsStream, syncChannelStream, testLoginStream, type Progres
 import type { Channel, ChannelRedeemResult, RateChangeLog, RateSnapshot } from "@/lib/api-types"
 import {
   ChannelSubscriptionUsageMetricTiles,
-} from "@/components/monitor/channel-subscription-usage-dialog"
+} from "@/features/channels/channel-subscription-usage-dialog"
 
 const ChannelFormDialog = lazy(() =>
-  import("@/components/monitor/channel-form-dialog").then((m) => ({
+  import("@/features/channels/channel-form-dialog").then((m) => ({
     default: m.ChannelFormDialog,
   })),
 )
 const QuickBootstrapDialog = lazy(() =>
-  import("@/components/monitor/quick-bootstrap-dialog").then((m) => ({
+  import("@/entities/channels/quick-bootstrap-dialog").then((m) => ({
     default: m.QuickBootstrapDialog,
   })),
 )
 const ChannelRedeemDialog = lazy(() =>
-  import("@/components/monitor/channel-redeem-dialog").then((m) => ({
+  import("@/features/channels/channel-redeem-dialog").then((m) => ({
     default: m.ChannelRedeemDialog,
   })),
 )
 const ChannelRechargeDialog = lazy(() =>
-  import("@/components/monitor/channel-recharge-dialog").then((m) => ({
+  import("@/features/channels/channel-recharge-dialog").then((m) => ({
     default: m.ChannelRechargeDialog,
   })),
 )
 const ChannelRechargeHistoryDialog = lazy(() =>
-  import("@/components/monitor/channel-recharge-history-dialog").then((m) => ({
+  import("@/features/channels/channel-recharge-history-dialog").then((m) => ({
     default: m.ChannelRechargeHistoryDialog,
   })),
 )
 const ChannelAPIKeysDialog = lazy(() =>
-  import("@/components/monitor/channel-api-keys-dialog").then((m) => ({
+  import("@/features/channels/channel-api-keys-dialog").then((m) => ({
     default: m.ChannelAPIKeysDialog,
   })),
 )

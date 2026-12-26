@@ -13,7 +13,7 @@ import {
 import { toast } from "sonner"
 
 const ChannelFormDialog = lazy(() =>
-  import("@/components/monitor/channel-form-dialog").then((m) => ({
+  import("@/features/channels/channel-form-dialog").then((m) => ({
     default: m.ChannelFormDialog,
   })),
 )
@@ -27,8 +27,8 @@ import { RouteViewTabs } from "@/components/ui/route-view-tabs"
 import { SearchInput } from "@/components/ui/search-input"
 import { ErrorAlert } from "@/components/ui/state-feedback"
 import { Switch } from "@/components/ui/switch"
-import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
-import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
+import { InstanceDataNotice } from "@/entities/workspace/instance-data-notice"
+import { Sub2APIRequiredNotice } from "@/entities/workspace/sub2api-required-notice"
 import { apiFetch } from "@/lib/api"
 import type { Channel, SystemConfigResponse } from "@/lib/api-types"
 import { cnyMoney, DEFAULT_OFFICIAL_USD_CNY_RATE, decimal, officialDiscountLabel } from "@/lib/format"

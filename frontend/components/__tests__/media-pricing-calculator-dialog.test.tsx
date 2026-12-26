@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 
-import { MediaPricingCalculatorDialog } from "@/components/model-plaza/media-pricing-calculator-dialog"
-import { MODEL_ALIAS_STORAGE_KEY } from "@/lib/media-pricing/resolver"
+import { MediaPricingCalculatorDialog } from "@/features/model-plaza/media-pricing-calculator-dialog"
+import { MODEL_ALIAS_STORAGE_KEY } from "@/features/model-plaza/media-pricing/resolver"
 
 const apiFetchMock = vi.fn()
 

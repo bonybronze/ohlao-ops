@@ -18,9 +18,9 @@ import { Button } from "@/components/ui/button"
 import { useConfirm } from "@/components/ui/confirm-dialog"
 import { PageHeader } from "@/components/ui/page-header"
 import { Segmented } from "@/components/ui/segmented"
-import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
-import { RateGuardStatus } from "@/components/monitor/rate-guard-status"
-import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
+import { InstanceDataNotice } from "@/entities/workspace/instance-data-notice"
+import { RateGuardStatus } from "@/features/scheduler/rate-guard-status"
+import { Sub2APIRequiredNotice } from "@/entities/workspace/sub2api-required-notice"
 import { apiFetch } from "@/lib/api"
 import { todayShanghaiDate } from "@/lib/date"
 import { toastWithUndo } from "@/lib/undo-stack"
@@ -85,12 +85,12 @@ import { LocalGroupManagerDialog } from "@/features/scheduler/local-group-manage
 import { GroupRateMonitorPanel } from "@/features/operations/rate-monitor-panel"
 
 const ChannelAPIKeysDialog = lazy(() =>
-  import("@/components/monitor/channel-api-keys-dialog").then((m) => ({
+  import("@/features/channels/channel-api-keys-dialog").then((m) => ({
     default: m.ChannelAPIKeysDialog,
   })),
 )
 const ChannelFormDialog = lazy(() =>
-  import("@/components/monitor/channel-form-dialog").then((m) => ({
+  import("@/features/channels/channel-form-dialog").then((m) => ({
     default: m.ChannelFormDialog,
   })),
 )

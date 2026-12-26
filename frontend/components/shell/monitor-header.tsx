@@ -49,7 +49,7 @@ import { channelTypeLabel, relativeTime } from "@/lib/format"
 import { workspaceInstances } from "@/lib/instance-scope"
 import { toast } from "sonner"
 
-const LazyAppearancePickerPanel = lazy(() => import("@/components/monitor/appearance-picker-panel"))
+const LazyAppearancePickerPanel = lazy(() => import("@/components/shell/appearance-picker-panel"))
 
 const MAIN_INSTANCE_NAME_KEY = "ohlao_ops_main_instance_name_v1"
 const DEFAULT_MAIN_INSTANCE_NAME = "Sub2API 主站"

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { QuickBootstrapDialog } from "@/components/monitor/quick-bootstrap-dialog"
+import { QuickBootstrapDialog } from "@/entities/channels/quick-bootstrap-dialog"
 import RealModelPricingPage from "@/app/real-model-pricing-page"
 import { cnyMoney, officialDiscountLabel } from "@/lib/format"
 import type { OHLaoRealModelPricingSnapshot } from "@/lib/api-types"
@@ -29,7 +29,7 @@ vi.mock("@/lib/queries", () => ({
   useChannels: () => mockUseChannels(),
 }))
 
-vi.mock("@/components/monitor/channel-form-dialog", () => ({
+vi.mock("@/features/channels/channel-form-dialog", () => ({
   ChannelFormDialog: () => null,
 }))
 

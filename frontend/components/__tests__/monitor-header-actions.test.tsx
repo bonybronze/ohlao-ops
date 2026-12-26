@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { SidebarProvider } from "@/components/ui/sidebar"
-import { MonitorHeader } from "@/components/monitor/monitor-header"
+import { MonitorHeader } from "@/components/shell/monitor-header"
 import { WorkspaceSidebar } from "@/components/workspace-sidebar"
 
 const mockUseSystemCapabilities = vi.fn()

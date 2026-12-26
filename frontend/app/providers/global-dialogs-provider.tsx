@@ -4,13 +4,13 @@ import { AddOwnedSiteContext } from "@/lib/add-owned-site-context"
 import type { Channel, OwnedSite } from "@/lib/api-types"
 
 const ChannelFormDialog = lazy(() =>
-  import("@/components/monitor/channel-form-dialog").then((m) => ({
+  import("@/features/channels/channel-form-dialog").then((m) => ({
     default: m.ChannelFormDialog,
   })),
 )
 
 const OwnedSiteFormDialog = lazy(() =>
-  import("@/components/monitor/owned-site-form-dialog").then((m) => ({
+  import("@/features/pools/owned-site-form-dialog").then((m) => ({
     default: m.OwnedSiteFormDialog,
   })),
 )

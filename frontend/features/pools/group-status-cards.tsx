@@ -40,7 +40,7 @@ import {
   type StatusFilter,
   type StatusTone,
 } from "@/features/pools/shared"
-import { ErrorIgnoreChips } from "@/components/monitor/error-ignore-chips"
+import { ErrorIgnoreChips } from "@/entities/runtime/error-ignore-chips"
 import type { IgnoredErrorClassKey } from "@/lib/error-ignore-filter"
 import { StatusOverviewMetric } from "@/features/pools/pool-cards"
 

@@ -7,8 +7,8 @@ import {
   compareChannelsByMode,
   matchesChannelQuickFilter,
   matchesChannelSearch,
-} from "@/components/monitor/channel-cards"
-import { ChannelFormDialog, formatRatePreviewValue } from "@/components/monitor/channel-form-dialog"
+} from "@/features/channels/channel-cards"
+import { ChannelFormDialog, formatRatePreviewValue } from "@/features/channels/channel-form-dialog"
 import type { Channel } from "@/lib/api-types"
 
 if (typeof globalThis.ResizeObserver === "undefined") {

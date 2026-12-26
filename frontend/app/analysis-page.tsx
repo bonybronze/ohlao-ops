@@ -15,8 +15,8 @@ import {
   type FinanceDailyPoint,
 } from "@/components/charts/finance-charts"
 import { RollingNumber, UiWaterfallBridge, type WaterfallStepInput } from "@/components/charts/kinetic"
-import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
-import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
+import { InstanceDataNotice } from "@/entities/workspace/instance-data-notice"
+import { Sub2APIRequiredNotice } from "@/entities/workspace/sub2api-required-notice"
 import { apiDownload } from "@/lib/api"
 import { safeRound4, shanghaiDate } from "@/lib/date"
 import { useChannels, useManualQuery, useOHLaoCashflowSummary, useOHLaoRateMonitor, useOwnedSites, useSystemCapabilities } from "@/lib/queries"

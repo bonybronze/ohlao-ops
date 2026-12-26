@@ -1,7 +1,7 @@
 "use client"
 
 import { useNavigate, useSearchParams } from "react-router-dom"
-import { RechargeLedgerView } from "@/app/recharge-ledger-view"
+import { RechargeLedgerView } from "@/features/ledger/recharge-ledger-view"
 
 export default function RechargeEventsPage() {
   const navigate = useNavigate()

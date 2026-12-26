@@ -13,23 +13,13 @@ const SCAN_DIRS = ['src', 'app', 'components', 'entities', 'features', 'hooks', 
 
 const EXTENSIONS = ['', '.ts', '.tsx', '/index.ts', '/index.tsx']
 
-// Temporary ratcheted allowlists for legacy files scheduled for Phase 2 relocation.
-// Entries may only be REMOVED, never added.
-const ALLOWED_FEATURE_TO_LEGACY_MONITOR = new Set([
-  'features/dashboard/onboarding-guide.tsx -> components/monitor/quick-bootstrap-dialog.tsx',
-  'features/pools/group-status-cards.tsx -> components/monitor/error-ignore-chips.tsx',
-  'features/runtime/newapi-runtime-workspace.tsx -> components/monitor/channel-form-dialog.tsx',
-])
+// Zero legacy ratchets remain after Phase 2 relocation!
+const ALLOWED_FEATURE_TO_LEGACY_MONITOR = new Set([])
 
-const ALLOWED_APP_TO_APP_PEERS = new Set([
-  'app/ledger-history-page.tsx -> app/daily-accounting-view.tsx',
-  'app/recharge-events-page.tsx -> app/recharge-ledger-view.tsx',
-  'app/recharge-ledger-page.tsx -> app/recharge-ledger-view.tsx',
-  'app/runtime-alerts-page.tsx -> app/runtime-page.tsx',
-])
+const ALLOWED_APP_TO_APP_PEERS = new Set([])
 
-const MAX_LEGACY_MONITOR_FILES = 18
-const MAX_LEGACY_MODEL_PLAZA_FILES = 1
+const MAX_LEGACY_MONITOR_FILES = 0
+const MAX_LEGACY_MODEL_PLAZA_FILES = 0
 
 function walk(dir, out = []) {
   if (!fs.existsSync(dir)) return out

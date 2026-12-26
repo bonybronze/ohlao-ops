@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import { RateGuardStatus } from '@/components/monitor/rate-guard-status'
+import { RateGuardStatus } from '@/features/scheduler/rate-guard-status'
 import type { Channel, OHLaoRateGuardStatus } from '@/lib/api-types'
 
 const mockStatus: OHLaoRateGuardStatus = {
