@@ -35,25 +35,25 @@
   --ops-num-tracking-hero: -0.035em;
   --ops-num-tracking-primary: -0.025em;
   --ops-num-tracking-secondary: -0.01em;
-  /* 状态色立住：fg 压深（小字对比 ≥6.4）、bg 轻雾通透（去塑料硬色块）、border 极细发丝、solid 实心配白字 */
-  --ops-status-success-fg: color-mix(in srgb, var(--ui-success) 82%, #000000 18%);
-  --ops-status-success-bg: color-mix(in oklch, var(--ui-success) 9%, var(--ops-surface-panel) 91%);
-  --ops-status-success-border: color-mix(in oklch, var(--ops-status-success-fg) 20%, transparent);
+  /* 状态色立住：承接上游 C2 琉璃薄釉 token（高纯度清透底 + 极细发丝边） */
+  --ops-status-success-fg: var(--ui-success-ink, color-mix(in srgb, var(--ui-success) 82%, #000000 18%));
+  --ops-status-success-bg: var(--ui-success-fill, color-mix(in oklch, var(--ui-success) 9%, var(--ops-surface-panel) 91%));
+  --ops-status-success-border: var(--ui-success-border, color-mix(in oklch, var(--ops-status-success-fg) 20%, transparent));
   --ops-status-success-solid: color-mix(in srgb, var(--ui-success) 88%, #000000 12%);
   --ops-status-success-on-inverse: color-mix(in srgb, var(--ui-success) 42%, #ffffff 58%);
-  --ops-status-warning-fg: color-mix(in srgb, var(--ui-warning) 82%, #000000 18%);
-  --ops-status-warning-bg: color-mix(in oklch, var(--ui-warning) 10%, var(--ops-surface-panel) 90%);
-  --ops-status-warning-border: color-mix(in oklch, var(--ops-status-warning-fg) 22%, transparent);
+  --ops-status-warning-fg: var(--ui-warning-ink, color-mix(in srgb, var(--ui-warning) 82%, #000000 18%));
+  --ops-status-warning-bg: var(--ui-warning-fill, color-mix(in oklch, var(--ui-warning) 10%, var(--ops-surface-panel) 90%));
+  --ops-status-warning-border: var(--ui-warning-border, color-mix(in oklch, var(--ops-status-warning-fg) 22%, transparent));
   --ops-status-warning-solid: color-mix(in srgb, var(--ui-warning) 88%, #000000 12%);
   --ops-status-warning-on-inverse: color-mix(in srgb, var(--ui-warning) 38%, #ffffff 62%);
-  --ops-status-danger-fg: color-mix(in srgb, var(--ui-danger) 82%, #000000 18%);
-  --ops-status-danger-bg: color-mix(in oklch, var(--ui-danger) 9%, var(--ops-surface-panel) 91%);
-  --ops-status-danger-border: color-mix(in oklch, var(--ops-status-danger-fg) 20%, transparent);
+  --ops-status-danger-fg: var(--ui-danger-ink, color-mix(in srgb, var(--ui-danger) 82%, #000000 18%));
+  --ops-status-danger-bg: var(--ui-danger-fill, color-mix(in oklch, var(--ui-danger) 9%, var(--ops-surface-panel) 91%));
+  --ops-status-danger-border: var(--ui-danger-border, color-mix(in oklch, var(--ops-status-danger-fg) 20%, transparent));
   --ops-status-danger-solid: color-mix(in srgb, var(--ui-danger) 88%, #000000 12%);
   --ops-status-danger-on-inverse: color-mix(in srgb, var(--ui-danger) 40%, #ffffff 60%);
-  --ops-status-info-fg: color-mix(in srgb, var(--ui-info) 82%, #000000 18%);
-  --ops-status-info-bg: color-mix(in oklch, var(--ui-info) 9%, var(--ops-surface-panel) 91%);
-  --ops-status-info-border: color-mix(in oklch, var(--ops-status-info-fg) 20%, transparent);
+  --ops-status-info-fg: var(--ui-info-ink, color-mix(in srgb, var(--ui-info) 82%, #000000 18%));
+  --ops-status-info-bg: var(--ui-info-fill, color-mix(in oklch, var(--ui-info) 9%, var(--ops-surface-panel) 91%));
+  --ops-status-info-border: var(--ui-info-border, color-mix(in oklch, var(--ops-status-info-fg) 20%, transparent));
   --ops-status-info-solid: color-mix(in srgb, var(--ui-info) 88%, #000000 12%);
   --ops-status-info-on-inverse: color-mix(in srgb, var(--ui-info) 40%, #ffffff 60%);
   --background: var(--ops-surface-canvas);
@@ -86,7 +86,7 @@
     0 1px 2px -0.5px rgba(15, 23, 42, 0.045),
     0 6px 14px -4px rgba(15, 23, 42, 0.065);
   --ops-shadow-control:
-    0 1px 1px rgba(15, 23, 42, 0.04);
+    var(--ui-btn-shadow, 0 1px 1px rgba(15, 23, 42, 0.04));
   --ops-shadow-primary:
     0 1px 2px rgba(15, 23, 42, 0.12);
   --ops-shadow-destructive:
@@ -191,7 +191,7 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.095),
     0 4px 14px -4px rgba(0, 0, 0, 0.52);
   --ops-shadow-control:
-    0 1px 2px rgba(0, 0, 0, 0.28);
+    var(--ui-btn-shadow, 0 1px 2px rgba(0, 0, 0, 0.28));
   --ops-shadow-primary:
     0 1px 2px rgba(0, 0, 0, 0.30);
   --ops-shadow-destructive:
