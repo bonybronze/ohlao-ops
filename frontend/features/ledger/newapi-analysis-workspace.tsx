@@ -167,7 +167,7 @@ export function NewAPIAnalysisWorkspace({
         icon={modeMeta.icon}
         title={modeMeta.title}
         filters={
-          <div className="flex flex-wrap items-center gap-2">
+          <>
             <Segmented
               ariaLabel="经营时间范围"
               value={range}
@@ -186,11 +186,11 @@ export function NewAPIAnalysisWorkspace({
                 }}
               />
             ) : null}
-          </div>
+          </>
         }
         status={sourceBadge}
         actions={
-          <div className="flex flex-wrap items-center gap-1.5">
+          <>
             {mode === "overview" ? (
               <>
                 <Button asChild variant="outline" size="sm" className="h-8 gap-1 text-xs">
@@ -263,7 +263,7 @@ export function NewAPIAnalysisWorkspace({
                 导出 CSV
               </Button>
             ) : null}
-          </div>
+          </>
         }
         onRefresh={() => void triggerRefresh()}
         refreshing={refreshing}

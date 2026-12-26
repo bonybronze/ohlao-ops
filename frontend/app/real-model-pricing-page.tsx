@@ -243,7 +243,7 @@ export function RealModelPricingPage() {
         icon={<Coins className="size-4" />}
         title="实扣成本核验"
         filters={
-          <div className="flex flex-wrap items-center gap-2">
+          <>
             <RouteViewTabs
               ariaLabel="上游模型与核验视图切换"
               activePath="/channels/pricing"
@@ -263,10 +263,10 @@ export function RealModelPricingPage() {
                 试算中
               </UiBadge>
             ) : null}
-          </div>
+          </>
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <>
             <SearchInput
               value={searchTerm}
               onChange={setSearchTerm}
@@ -289,7 +289,7 @@ export function RealModelPricingPage() {
               <SlidersHorizontal className="size-3.5" />
               汇率
             </Button>
-          </div>
+          </>
         }
         onRefresh={() => void triggerRefresh()}
         refreshing={manualRefreshing}

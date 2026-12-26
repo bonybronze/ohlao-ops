@@ -1425,4 +1425,125 @@ html[data-ops-scrolling="true"] .ops-shell::before{animation-play-state:paused}
   html.ui-theme[data-ops-base='ambient'] .ops-shell::before,
   html.ui-theme.dark[data-ops-base='ambient'] .ops-shell::before{animation:none;opacity:.9}
 }
+
+/* ---------- 全站 PageHeader 容器自适应（@container/page-header，随主内容区宽度与根字号实时缩放） ---------- */
+[data-slot="page-header"] {
+  container-type: inline-size;
+  container-name: page-header;
+}
+
+/* 中等宽度（40rem–60rem，如分屏/平板带侧栏）：筛选与操作优先同排左右锚定，状态收至次行贴左，告别半行留白 */
+@container page-header (40rem <= width < 60rem) {
+  [data-slot="page-header-row"][data-has-filters="true"] > [data-slot="page-header-right"][data-has-status="true"][data-has-actions="true"] {
+    display: contents;
+  }
+
+  [data-slot="page-header-row"][data-has-filters="true"] [data-slot="page-header-status"] {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: flex-start;
+  }
+
+  [data-slot="page-header-row"][data-has-filters="true"] [data-slot="page-header-actions"] {
+    order: 2;
+    margin-left: auto;
+  }
+
+  [data-slot="page-header-row"]:not([data-has-filters="true"]) [data-slot="page-header-right"] {
+    flex: 1 1 auto;
+    margin-left: 0;
+    justify-content: space-between;
+  }
+
+  [data-slot="page-header-row"]:not([data-has-filters="true"]) [data-slot="page-header-status"] {
+    justify-content: flex-start;
+  }
+
+  [data-slot="page-header-row"]:not([data-has-filters="true"]) [data-slot="page-header-actions"] {
+    margin-left: auto;
+  }
+}
+
+/* 窄屏与移动端（< 40rem，如手机/窄窗口/收窄分屏）：分段与标签铺满容器宽度均分，状态贴左，多按钮操作条铺满均分 */
+@container page-header (width < 40rem) {
+  [data-slot="page-header-row"]:not([data-filters-only-refresh="true"]) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.625rem;
+  }
+
+  [data-slot="page-header-row"][data-filters-only-refresh="true"] [data-slot="page-header-filters"] {
+    flex: 1 1 14rem;
+  }
+
+  [data-slot="page-header-row"][data-filters-only-refresh="true"] [data-slot="page-header-right"] {
+    width: auto;
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+
+  [data-slot="page-header-row"]:not([data-filters-only-refresh="true"]) [data-slot="page-header-filters"] {
+    width: 100%;
+  }
+
+  [data-slot="page-header-filters"] .ops-spring-track {
+    display: flex;
+    width: 100%;
+  }
+
+  [data-slot="page-header-filters"] .ops-spring-track > :is(button, a) {
+    flex: 1 0 auto;
+    justify-content: center;
+  }
+
+  [data-slot="page-header-filters"] [data-slot="select-trigger"] {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  [data-slot="page-header-filters"] [aria-haspopup="dialog"] {
+    width: 100%;
+    justify-content: center;
+  }
+
+  [data-slot="page-header-row"]:not([data-filters-only-refresh="true"]) [data-slot="page-header-right"] {
+    width: 100%;
+    flex: 0 0 auto;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  [data-slot="page-header-status"] {
+    justify-content: flex-start;
+  }
+
+  [data-slot="page-header-right"][data-has-actions="true"]:not([data-single-action="true"]) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  [data-slot="page-header-right"][data-has-actions="true"]:not([data-single-action="true"]) [data-slot="page-header-actions"] {
+    width: 100%;
+    margin-left: 0;
+    justify-content: stretch;
+  }
+
+  [data-slot="page-header-right"][data-has-actions="true"]:not([data-single-action="true"]) [data-slot="page-header-actions"] > :is(button, a, [data-slot="button"], label) {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  [data-slot="page-header-right"][data-has-actions="true"]:not([data-single-action="true"]) [data-slot="page-header-actions"] > [data-slot="search-input"] {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+
+/* 极窄屏（< 30rem，如手机竖屏）：4 按钮操作条改为均衡 2×2 网格，避免 3+1 孤儿拉满按钮 */
+@container page-header (width < 30rem) {
+  [data-slot="page-header-right"][data-has-actions="true"]:not([data-single-action="true"]) [data-slot="page-header-actions"]:has(> :nth-child(4):last-child) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 }

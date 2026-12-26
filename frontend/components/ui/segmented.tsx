@@ -143,7 +143,7 @@ export function Segmented<T extends string = string>({
             {option.count !== undefined ? (
               <span
                 className={cn(
-                  "rounded-[var(--ops-badge-radius,999px)] px-1.5 py-px text-[11px] leading-4 font-medium tabular-nums",
+                  "rounded-[var(--ops-badge-radius,999px)] px-1.5 py-px text-[0.6875rem] leading-4 font-medium tabular-nums",
                   active ? "bg-foreground/[0.07] text-foreground/70" : "bg-foreground/[0.055] text-muted-foreground",
                   option.count === 0 && "text-muted-foreground/75",
                 )}
@@ -188,7 +188,7 @@ export function Segmented<T extends string = string>({
                 {option.icon ? <span className="flex shrink-0 items-center">{option.icon}</span> : null}
                 <span className="flex-1">{option.label}</span>
                 {option.count !== undefined ? (
-                  <span className="text-[11px] tabular-nums text-muted-foreground">{option.count}</span>
+                  <span className="text-[0.6875rem] tabular-nums text-muted-foreground">{option.count}</span>
                 ) : null}
               </DropdownMenuItem>
             ))}

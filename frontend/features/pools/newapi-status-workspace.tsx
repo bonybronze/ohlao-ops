@@ -76,7 +76,7 @@ export function NewAPIStatusWorkspace({ site }: { site: OwnedSite }) {
         icon={<Server className="size-4" />}
         title={`${site.name} · 状态监控`}
         filters={
-          <div className="flex flex-wrap items-center gap-2">
+          <>
             <Segmented
               ariaLabel="状态时间窗口"
               value={windowKey}
@@ -97,7 +97,7 @@ export function NewAPIStatusWorkspace({ site }: { site: OwnedSite }) {
                 { value: "tps", label: "吐字速率" },
               ]}
             />
-          </div>
+          </>
         }
         status={
           data ? (

@@ -95,7 +95,7 @@ export function SearchInput({
   }
 
   return (
-    <div className={cn("group relative", className)}>
+    <div data-slot="search-input" className={cn("group relative", className)}>
       <Search
         className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-muted-foreground transition-colors duration-[var(--ops-dur-fast)] group-focus-within:text-brand"
         aria-hidden="true"

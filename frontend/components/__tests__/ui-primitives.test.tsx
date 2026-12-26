@@ -46,14 +46,42 @@ describe('Wave 1 shared UI primitives', () => {
 
     const root = container.firstElementChild as HTMLElement
     expect(root.className).toContain('border-b')
+    expect(root).toHaveAttribute('data-slot', 'page-header')
     expect(screen.getByRole('heading', { level: 2, name: '渠道经营分析' })).toHaveClass('sr-only')
     expect(screen.getByRole('status')).toHaveTextContent('数据采集于 刚刚')
     expect(screen.getByRole('button', { name: '导出' })).toBeInTheDocument()
     const filtersRow = container.querySelector('[data-slot="page-header-filters"]') as HTMLElement
+    const rightGroup = container.querySelector('[data-slot="page-header-right"]') as HTMLElement
+    const actionsGroup = container.querySelector('[data-slot="page-header-actions"]') as HTMLElement
     expect(filtersRow).toBeInTheDocument()
     expect(filtersRow).toHaveTextContent('筛选区')
+    expect(rightGroup).toHaveAttribute('data-has-status', 'true')
+    expect(rightGroup).toHaveAttribute('data-has-actions', 'true')
+    expect(rightGroup).not.toHaveAttribute('data-single-action')
+    expect(actionsGroup).toHaveTextContent('导出')
     fireEvent.click(screen.getByRole('button', { name: '刷新' }))
     expect(onRefresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('marks filters-plus-refresh-only PageHeader for compact single-row responsive behavior and wires @container page-header CSS', () => {
+    const { container } = render(
+      <PageHeader
+        title="套餐与订阅账本"
+        filters={<span>时间范围</span>}
+        onRefresh={vi.fn()}
+      />,
+    )
+
+    const row = container.querySelector('[data-slot="page-header-row"]') as HTMLElement
+    const right = container.querySelector('[data-slot="page-header-right"]') as HTMLElement
+    expect(row).toHaveAttribute('data-filters-only-refresh', 'true')
+    expect(right).toHaveAttribute('data-single-action', 'true')
+
+    const surfacesCss = fs.readFileSync(path.resolve(__dirname, '../../styles/app-surfaces.css'), 'utf8')
+    expect(surfacesCss).toContain('container-name: page-header;')
+    expect(surfacesCss).toContain('@container page-header (40rem <= width < 60rem)')
+    expect(surfacesCss).toContain('@container page-header (width < 40rem)')
+    expect(surfacesCss).toContain('@container page-header (width < 30rem)')
   })
 
   it('places description and actions on one single toolbar row when filters are absent', () => {

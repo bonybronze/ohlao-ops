@@ -39,13 +39,16 @@ export function PageHeader({
   className,
 }: PageHeaderProps) {
   const topbarSlot = useTopbarPageSlot()
+  const hasFilters = Boolean(filters)
   const hasRefresh = Boolean(onRefresh)
   const hasStatus = Boolean(status)
   const hasActions = Boolean(actions)
-  const hasRight = hasStatus || hasActions || hasRefresh
-  const hasVisible = Boolean(description || filters || hasRight)
+  const hasActionControls = hasActions || hasRefresh
+  const hasRight = hasStatus || hasActionControls
+  const filtersOnlyRefresh = hasFilters && !hasStatus && !hasActions && hasRefresh
+  const hasVisible = Boolean(description || hasFilters || hasRight)
   const canLiftToTopbar = Boolean(
-    !filters && !description && hasRight && topbarSlot?.slotEl && topbarSlot.isDesktop,
+    !hasFilters && !description && hasRight && topbarSlot?.slotEl && topbarSlot.isDesktop,
   )
   const setLiftedMeta = topbarSlot?.setLiftedMeta
 
@@ -99,48 +102,65 @@ export function PageHeader({
 
   return (
     <div
+      data-slot="page-header"
       className={cn(
-        "flex flex-col gap-2 border-b border-border/75 pb-3",
+        "@container/page-header flex flex-col gap-2 border-b border-border/75 pb-3",
         className,
       )}
     >
       <h2 className="sr-only">{title}</h2>
-      {filters && description ? (
-        <p className="min-w-0 truncate text-xs text-muted-foreground">{description}</p>
+      {hasFilters && description ? (
+        <p className="min-w-0 text-xs text-muted-foreground @min-[48rem]/page-header:truncate">{description}</p>
       ) : null}
 
-      {filters || hasRight || (!filters && description) ? (
+      {hasFilters || hasRight || (!hasFilters && description) ? (
         <div
           data-slot="page-header-row"
-          className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2"
+          data-has-filters={hasFilters ? "true" : undefined}
+          data-filters-only-refresh={filtersOnlyRefresh ? "true" : undefined}
+          className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2"
         >
-          {filters ? (
+          {hasFilters ? (
             <div data-slot="page-header-filters" className="flex min-w-0 flex-wrap items-center gap-2">
               {filters}
             </div>
           ) : description ? (
-            <p className="min-w-0 truncate text-xs text-muted-foreground">{description}</p>
+            <p className="min-w-0 text-xs text-muted-foreground @min-[48rem]/page-header:truncate">{description}</p>
           ) : null}
 
           {hasRight ? (
-            <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+            <div
+              data-slot="page-header-right"
+              data-has-status={hasStatus ? "true" : undefined}
+              data-has-actions={hasActionControls ? "true" : undefined}
+              data-single-action={hasRefresh && !hasActions ? "true" : undefined}
+              className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-2"
+            >
               {status ? (
                 <div
                   role="status"
-                  className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-xs text-muted-foreground"
+                  data-slot="page-header-status"
+                  className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1 text-xs text-muted-foreground"
                 >
                   {status}
                 </div>
               ) : null}
-              {actions}
-              {onRefresh ? (
-                <RefreshActionButton
-                  refreshing={refreshing}
-                  onClick={onRefresh}
-                  label={refreshLabel}
-                  loadingLabel={refreshLoadingLabel}
-                  disabled={refreshDisabled}
-                />
+              {hasActionControls ? (
+                <div
+                  data-slot="page-header-actions"
+                  className="flex min-w-0 flex-wrap items-center justify-end gap-2"
+                >
+                  {actions}
+                  {onRefresh ? (
+                    <RefreshActionButton
+                      refreshing={refreshing}
+                      onClick={onRefresh}
+                      label={refreshLabel}
+                      loadingLabel={refreshLoadingLabel}
+                      disabled={refreshDisabled}
+                    />
+                  ) : null}
+                </div>
               ) : null}
             </div>
           ) : null}

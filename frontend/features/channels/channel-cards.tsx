@@ -678,7 +678,7 @@ export function ChannelCards({
         onRefresh={() => void triggerLocalRefresh()}
         refreshing={manualRefreshing}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <>
             {extraActions}
             <Button
               variant="outline"
@@ -720,7 +720,7 @@ export function ChannelCards({
               <Plus className="size-3.5" />
               {"新增"}
             </Button>
-          </div>
+          </>
         }
       />
 

@@ -306,35 +306,61 @@ export default function AnalysisPage() {
   const showRealtimeStatus =
     analysisRange === "today" && (Boolean(rateMonitor.error) || rateMonitor.refreshing || Boolean(currentRateMonitor?.has_snapshot))
 
-  const headerStatus = showRealtimeStatus ? (
+  const caliberStatus = analysisRange === "today" ? (
+    <span
+      className="inline-flex items-center gap-1.5"
+      title="实时口径，不含外购/分摊；入账看历史/核账。"
+    >
+      <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground/65" aria-hidden="true" />
+      <span>实时估值（未含外购分摊）</span>
+    </span>
+  ) : (
+    <span
+      className="inline-flex items-center gap-1.5"
+      title="基于已冻结/可复核的日结账本汇总，含渠道采购与外购分摊成本"
+    >
+      <span className="size-1.5 shrink-0 rounded-full bg-foreground/65" aria-hidden="true" />
+      <span>已确认日结账本口径</span>
+    </span>
+  )
+
+  const headerStatus = (
     <>
-      {rateMonitor.error ? (
-        <span className="text-warning">采集失败：{rateMonitor.error}</span>
-      ) : rateMonitor.refreshing ? (
-        <span className="inline-flex items-center gap-1.5">
-          <RefreshCw className="size-3 animate-spin" />
-          {currentRateMonitor?.has_snapshot ? "后台更新中" : "正在首次采集"}
-        </span>
-      ) : null}
-      {currentRateMonitor?.has_snapshot ? (
-        <span title="实时数据持续变化，不含外购号池/月度分摊成本；正式入账请以财务核账日结为准">
-          实时看板 · 数据采集于 {relativeTime(currentRateMonitor.generated_at)}
-        </span>
-      ) : null}
-      {rateMonitor.error ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="h-7 ops-radius px-2 text-xs"
-          onClick={rateMonitor.forceRefetch}
-          disabled={rateMonitor.refreshing}
-        >
-          重试采集
-        </Button>
+      {caliberStatus}
+      {showRealtimeStatus ? (
+        <>
+          {rateMonitor.error ? (
+            <span className="text-warning">采集失败：{rateMonitor.error}</span>
+          ) : rateMonitor.refreshing ? (
+            <span className="inline-flex items-center gap-1.5">
+              <RefreshCw className="size-3 animate-spin" />
+              {currentRateMonitor?.has_snapshot ? "后台更新中" : "正在首次采集"}
+            </span>
+          ) : null}
+          {currentRateMonitor?.has_snapshot ? (
+            <>
+              <span aria-hidden="true" className="hidden text-muted-foreground/45 @min-[28rem]/page-header:inline">·</span>
+              <span title="实时数据持续变化，不含外购号池/月度分摊成本；正式入账请以财务核账日结为准">
+                实时看板 · 数据采集于 {relativeTime(currentRateMonitor.generated_at)}
+              </span>
+            </>
+          ) : null}
+          {rateMonitor.error ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 ops-radius px-2 text-xs"
+              onClick={rateMonitor.forceRefetch}
+              disabled={rateMonitor.refreshing}
+            >
+              重试采集
+            </Button>
+          ) : null}
+        </>
       ) : null}
     </>
-  ) : undefined
+  )
 
   return (
     <div className="space-y-4">
@@ -348,23 +374,6 @@ export default function AnalysisPage() {
               options={ANALYSIS_RANGE_OPTIONS}
               ariaLabel="经营分析时间范围"
             />
-            {analysisRange === "today" ? (
-              <span
-                className="inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground"
-                title="实时口径，不含外购/分摊；入账看历史/核账。"
-              >
-                <span className="size-1.5 rounded-full bg-muted-foreground/65" aria-hidden="true" />
-                实时估值（未含外购分摊）
-              </span>
-            ) : (
-              <span
-                className="inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground"
-                title="基于已冻结/可复核的日结账本汇总，含渠道采购与外购分摊成本"
-              >
-                <span className="size-1.5 rounded-full bg-foreground/65" aria-hidden="true" />
-                已确认日结账本口径
-              </span>
-            )}
             {analysisRange === "custom" ? (
               <DateRangePickerPopover
                 ariaLabel="分析自定义日期范围"
