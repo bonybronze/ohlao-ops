@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v2.7.2](https://img.shields.io/badge/Release-v2.7.2-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.7.2)
+[![Release: v2.7.3](https://img.shields.io/badge/Release-v2.7.3-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.7.3)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://margetrp-hub.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
@@ -96,7 +96,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.7.2`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.7.3`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -140,8 +140,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
 
-### 近期重要更新（v1.12.0 ~ v2.7.2）
+### 近期重要更新（v1.12.0 ~ v2.7.3）
 
+- **v2.7.3**　**同步 `@ai-design-system/*` `v1.44.0`（含 `v1.43.1` / `v1.43.2`）与单源令牌、C2 琉璃薄釉及同心圆角升级**：① 升级 5 个 `@ai-design-system/*@1.44.0` 依赖包并接入 `tailwind-bridge.css`，清零下游对 `--ui-*` 的设计语言覆写，统一委托上游 `.ui-optical-surface` 双层光学聚光与 `designsDark` 深色发丝边；② 落地 **C2 琉璃薄釉**状态色阶与 **B2 玉瓷双边扫光**次级按钮阴影，收口液态主题 **20 / 14 / 10 / 7px** 全同心圆角阶梯；③ 修复 21 路由实机视觉巡检细节问题并保持 `ui audit --downstream` 0 问题通过。
 - **v2.7.2**　**同步 `@ai-design-system/*` `v1.42.2` 与上游光学指针微光引擎收口**：① 全量同步 5 个 `@ai-design-system/*@1.42.2` 依赖包（合入暗色模式分段高光/发丝边治理、`UiGlowBorder` 透明玻璃零渗入外溢光晕遮罩及统一控件圆角词元）；② `frontend/lib/pointer-glow.ts` 去除重复阻尼追踪实现（净删 113 行），统一委托上游 `mountOpticalPointerGlow` 引擎。
 - **v2.7.1**　**移动端悬浮底栏深色精修 + 全站 `PageHeader` 容器自适应 + 光学指针微光动效升级 + NewAPI 分站经营分析演示补齐**：① 升级 `@ai-design-system/*` 至 `v1.42.1`，将深色 `frosted-lens` 底部导航外框发白描边与悬浮镜片高光收敛至暗色发丝质感并修正反色投影，同时引入 `.ui-bottom-nav-scrim` 底部渐隐高斯模糊托底；② 全站 `PageHeader` 切换为 `@container/page-header` 容器查询自适应（宽屏单行、中等分屏筛选与操作同排锚定、窄屏/移动端轨道与按钮铺满均分对齐、极窄竖屏 4 按钮 `2×2` 网格防孤儿按钮），并收口经营分析页口径与状态行混排；③ 指针微光升级为阻尼物理跟随（`lib/pointer-glow.ts`，首次划入瞬时对齐入点、移动指数阻尼亚像素滑行、收敛零空闲开销）叠加双层光学渲染（圆形多阶柔光 + `1px` 玻璃棱边反光 + 快显缓退），彻底告别暗色灰雾椭圆；④ 补齐 `NewAPI 分站` 经营分析演示 mock（`/owned-sites/:id/newapi-analysis`）并为 NewAPI 经营分析/首页/运行态工作区补齐缺失 `summary` 时的空态安全兜底。
 - **v2.7.0**　**全栈 5 阶段分层解耦重构 + 自动化架构边界护栏**：① 前端建立严格单向 DAG（`lib → components/ui → entities → features/<domain> → components/shell → app/src`），通过 `scripts/check-frontend-arch.mjs`（`pnpm check:arch`）在 CI 中强制 0 环依赖、0 反向导入、0 跨 feature 横向导入、0 处 `app/`/`components/` 直调 `apiFetch` 与 0 处死指令 `"use client"`；清空遗留 `components/{monitor,model-plaza}/` 与 `hooks/`，抽取 8 个类型化领域 `api.ts` + `<InstanceGate>` 统一实例分流，并将 `queries.ts`、`demo-mock.ts`、`channel-cards.tsx`、`notification-form-dialog.tsx` 等大文件拆解为高内聚模块；② 后端通过 `backend/arch_guard_test.go` 守卫分层边界与数据库依赖单向棘轮（`sql=34, gorm=23, pq=14, mysql=0`）：环境变量收口至 `backend/config/env.go`，Sub2API outbox/schema/Redis/错误过滤/探库统一归 `backend/sub2api`，NewAPI 双驱动池隔离至 `backend/newapiadmin`，新建 `backend/controlplane`（统一互斥与写库护栏）与纯领域包 `backend/modelcatalog`（零 DB 依赖），拆解 `security/engine.go`（8 文件）、`dispatch/service.go`、`channel/service.go` 与 4 个核心 API 大文件，并以 `BackgroundRunner` + `BindRuntime` 消除 `appserver ↔ api` 17 个晚绑定回调；③ 同步补齐 NewAPI 分站状态监控演示 mock、空态兜底与 Google AI 降级态枚举对齐。
