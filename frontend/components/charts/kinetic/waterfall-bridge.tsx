@@ -278,6 +278,7 @@ export const UiWaterfallBridge = memo(function UiWaterfallBridge({
           "ops-chart-detail flex h-10 items-center justify-between gap-3 overflow-hidden px-3.5 ops-text-2xs",
           hovered ? "ops-chart-detail-active" : "text-muted-foreground",
         )}
+        data-ui-spotlight="soft"
       >
         {hovered ? (
           <>

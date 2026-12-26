@@ -49,10 +49,12 @@ describe('visual weight token ladder', () => {
     expect(globalsCss).not.toContain('rgba(255,205,170')
   })
 
-  it('prevents chalk-white wireframe borders in dark mode across ios/glass designs', () => {
-    expect(globalsCss).toContain("html.ui-theme.dark[data-ui-design='ios']")
-    expect(globalsCss).toContain('--ops-style-border:rgba(255,255,255,.075)')
-    expect(globalsCss).toContain('0 0 0 1px rgba(0,0,0,.45)')
+  it('inherits dark-mode anti-plastic borders & shadows directly from upstream @ai-design-system/tokens without local design overrides', () => {
+    expect(globalsCss).toContain("@import '@ai-design-system/styles/tailwind-bridge.css' layer(app);")
+    expect(globalsCss).toContain('--ops-style-border:var(--ui-frame,var(--ops-base-border))')
+    expect(globalsCss).toContain('--ops-style-card-shadow:var(--ui-shadow,none)')
+    const localDesignOverridePattern = new RegExp(`data-ui-design=['"][^'"]+['"]\\{` + `--ui-radius:`)
+    expect(globalsCss).not.toMatch(localDesignOverridePattern)
     expect(globalsCss).toContain('@keyframes ops-aurora-breathe')
     expect(globalsCss).toContain('html[data-ops-scrolling="true"] .ops-shell::before{animation-play-state:paused}')
     expect(globalsCss).not.toContain('backdrop-filter: blur(var(--ui-blur-lg)) saturate(1.45);')
@@ -64,7 +66,7 @@ describe('visual weight token ladder', () => {
     expect(globalsCss).not.toContain('90%,#fff3df')
   })
 
-  it('prevents subpixel blur on primary button hover, ghost pill shadows, and glossy plastic status badges', () => {
+  it('prevents subpixel blur on primary button hover, ghost pill shadows, and delegates optical spotlight upstream', () => {
     expect(globalsCss).not.toContain('translateY(-.5px)')
     expect(globalsCss).not.toContain('translateY(0.5px)')
     expect(globalsCss).not.toContain('filter:brightness(1.06)')
@@ -73,24 +75,25 @@ describe('visual weight token ladder', () => {
     expect(globalsCss).toContain('--text-xs: 0.8125rem;')
     expect(globalsCss).toContain('--text-sm: 0.9375rem;')
     expect(globalsCss).toContain('--ops-radius-inner:max(0px,calc(var(--ops-radius-panel) - 6px))')
-    expect(globalsCss).toContain('--ops-style-control-radius:8px;--ops-style-topbar-radius:16px;--ops-style-nav-radius:8px')
+    expect(globalsCss).toContain('--ops-style-control-radius:min(var(--ui-radius-control-capped,var(--ui-radius,6px)),12px)')
     expect(globalsCss).not.toContain('--ops-style-control-radius:999px')
     expect(globalsCss).not.toContain('min(var(--ops-radius-control),8px)')
     // 防止全局未限定 [data-state='checked'] 污染 Checkbox / Switch 顶缘白边，且禁止主按钮多层渐变+黑框叠影
     expect(globalsCss).not.toContain(":is([aria-selected='true'],[data-state='checked']")
     expect(globalsCss).not.toContain("background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.11)")
     expect(globalsCss).toContain("[data-slot='dialog-content']")
-    // 侧栏逐项收紧聚光（禁止 20rem 11rem 全侧栏泛白）+ 动效与全局统一卡片光学双层悬停
+    // 指针聚光统一委托上游 .ui-optical-surface / .ui-optical-nav + --ui-spot-x/--ui-spot-y（禁止本地重复 radial-gradient）
     expect(globalsCss).not.toContain('radial-gradient(20rem 11rem')
     expect(globalsCss).not.toContain('radial-gradient(9rem 5rem')
+    expect(globalsCss).not.toContain('--ops-mx')
     expect(globalsCss).toContain('--ops-nav-glow-color:')
-    expect(globalsCss).toContain('radial-gradient(6rem 2.5rem at var(--ops-mx,50%) var(--ops-my,50%),var(--ops-nav-glow-color)')
+    expect(globalsCss).toContain('--ui-spot-nav:var(--ops-nav-glow-color)')
     expect(globalsCss).toContain('@keyframes ops-submenu-in')
     expect(globalsCss).toContain('--ops-card-glow-core:')
     expect(globalsCss).toContain('--ops-card-glow-color:')
     expect(globalsCss).toContain('--ops-card-rim-color:')
-    expect(globalsCss).toContain('radial-gradient(12rem circle at var(--ops-mx,50%) var(--ops-my,50%),var(--ops-card-glow-core)')
-    expect(globalsCss).toContain('radial-gradient(10rem circle at var(--ops-mx,50%) var(--ops-my,50%),var(--ops-card-rim-color)')
+    expect(globalsCss).toContain('--ui-spot-glow-core:var(--ops-card-glow-core)')
+    expect(globalsCss).toContain('--ui-spot-rim:var(--ops-card-rim-color)')
     expect(globalsCss).toContain('.ops-kpi-cue')
     expect(globalsCss).toContain("button:not([data-slot='switch']):not([data-slot='checkbox']):not([data-slot='card']):not(.ops-back-to-top)")
     expect(globalsCss).not.toContain('--ops-base-border:var(--ops-surface-border)')

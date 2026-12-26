@@ -194,7 +194,7 @@ export function WorkspaceSidebar() {
                         data-parent-active={matchedChild ? "true" : undefined}
                         tooltip={item.label}
                         className={cn(
-                          "ops-navigation-link group-data-[collapsible=icon]:size-[34px]! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:justify-center",
+                          "ui-optical-nav ops-navigation-link group-data-[collapsible=icon]:size-[34px]! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:justify-center",
                           matchedChild && "font-medium text-foreground",
                         )}
                       >
@@ -270,7 +270,7 @@ export function WorkspaceSidebar() {
                             const subActive = normalizedPath === sub.path
                             return (
                               <SidebarMenuSubItem key={sub.path}>
-                                <SidebarMenuSubButton asChild size="md" isActive={subActive} className="ops-navigation-sublink">
+                                <SidebarMenuSubButton asChild size="md" isActive={subActive} className="ui-optical-nav ops-navigation-sublink">
                                   <Link
                                     to={sub.path}
                                     aria-current={subActive ? "page" : undefined}
@@ -335,7 +335,7 @@ export function WorkspaceSidebar() {
         </nav>
       </SidebarContent>
       <SidebarFooter className="hidden border-t border-sidebar-border/60 p-2 md:block group-data-[collapsible=icon]:px-1.5">
-        <div className="ops-sidebar-dock flex items-center justify-between gap-1.5 rounded-[min(var(--ui-radius),8px)] border border-sidebar-border/75 bg-muted/40 px-2 py-1.5 text-[0.72rem] text-muted-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0">
+        <div data-ui-spotlight="soft" className="ops-sidebar-dock flex items-center justify-between gap-1.5 rounded-[min(var(--ui-radius),8px)] border border-sidebar-border/75 bg-muted/40 px-2 py-1.5 text-[0.72rem] text-muted-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0">
           <button
             type="button"
             onClick={() => {

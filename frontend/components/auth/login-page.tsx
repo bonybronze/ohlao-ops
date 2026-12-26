@@ -60,7 +60,7 @@ export function LoginPage() {
 
   return (
     <div className="ops-shell ops-login ops-workspace-scroll relative flex min-h-dvh items-center justify-center overflow-hidden px-4 py-8 sm:px-6">
-      <div className="ops-login-card relative z-10 grid w-full max-w-4xl overflow-hidden lg:grid-cols-12">
+      <div data-ui-spotlight="soft" className="ops-login-card relative z-10 grid w-full max-w-4xl overflow-hidden lg:grid-cols-12">
         <div className="ops-login-brand relative hidden flex-col justify-between overflow-hidden p-9 lg:col-span-6 lg:flex">
           <div className="space-y-4">
             <div className="flex items-center gap-3">
@@ -81,19 +81,19 @@ export function LoginPage() {
           </div>
 
           <div className="space-y-2.5 pt-6">
-            <div className="ops-login-feature flex items-center gap-3 p-3">
+            <div data-ui-spotlight="soft" className="ops-login-feature flex items-center gap-3 p-3">
               <span className="ops-login-feature-icon text-brand"><ShieldCheck className="size-4" /></span>
               <div>
                 <p className="text-xs font-medium text-foreground">倍率守护与自动保供</p>
               </div>
             </div>
-            <div className="ops-login-feature flex items-center gap-3 p-3">
+            <div data-ui-spotlight="soft" className="ops-login-feature flex items-center gap-3 p-3">
               <span className="ops-login-feature-icon text-success"><Activity className="size-4" /></span>
               <div>
                 <p className="text-xs font-medium text-foreground">号池与调度健康观测</p>
               </div>
             </div>
-            <div className="ops-login-feature flex items-center gap-3 p-3">
+            <div data-ui-spotlight="soft" className="ops-login-feature flex items-center gap-3 p-3">
               <span className="ops-login-feature-icon text-warning"><ReceiptText className="size-4" /></span>
               <div>
                 <p className="text-xs font-medium text-foreground">消耗与现金双轨核账</p>

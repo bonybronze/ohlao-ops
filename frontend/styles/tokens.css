@@ -462,32 +462,17 @@
   --ops-surface-border: rgba(125, 211, 252, 0.28);
 }
 
+/* iOS / Glass 材质由 @ai-design-system/tokens 驱动几何与阴影，此处仅保留 OPS 专属表面氛围变量 */
 .ui-theme[data-ui-design='ios'],
 .ui-theme[data-ui-design='glass'] {
-  --ui-radius: 8px;
-  --ui-panel-radius: 16px;
-  --ui-badge-radius: 6px;
-  --ui-frame: rgba(255, 255, 255, 0.82);
-  --ui-heading-size: 2.4em;
-  --ui-heading-tracking: -0.03em;
-  --ui-section-padding: 24px;
-  --ui-section-border: 1px;
   --ops-surface-border: rgba(255, 255, 255, 0.86);
   --ops-surface-border-hover: color-mix(in srgb, var(--ui-accent) 28%, rgba(255, 255, 255, 0.94));
   --ops-surface-highlight: rgba(255, 255, 255, 0.98);
-  --ops-shadow-surface:
-    inset 0 1px 0 rgba(255, 255, 255, 0.98),
-    0 0 0 1px rgba(15, 23, 42, 0.06),
-    0 6px 20px -10px rgba(15, 35, 75, 0.11);
+  --ops-shadow-surface: var(--ui-shadow);
   --ops-shadow-surface-hover:
     inset 0 1px 0 rgba(255, 255, 255, 1),
     0 0 0 1px color-mix(in srgb, var(--ui-accent) 16%, rgba(15, 23, 42, 0.08)),
     0 12px 28px -12px rgba(15, 35, 75, 0.16);
-  --ui-shadow: var(--ops-shadow-surface);
-  --ui-overlay-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.94),
-    0 0 0 1px rgba(15, 23, 42, 0.07),
-    0 16px 40px -10px rgba(15, 35, 75, 0.18);
 }
 
 .ui-theme[data-ui-design='glass'] {
@@ -496,79 +481,23 @@
 
 .ui-theme[data-ui-design='ios'][data-ui-mode='dark'],
 .ui-theme[data-ui-design='glass'][data-ui-mode='dark'] {
-  --ui-frame: rgba(148, 197, 255, 0.14);
   --ops-surface-border: rgba(148, 197, 255, 0.14);
   --ops-surface-border-hover: rgba(148, 197, 255, 0.28);
   --ops-surface-highlight: rgba(255, 255, 255, 0.14);
-  --ops-shadow-surface:
-    inset 0 1px 0 rgba(255, 255, 255, 0.13),
-    0 1px 2px rgba(0, 0, 0, 0.44),
-    0 10px 28px -12px rgba(0, 0, 0, 0.56);
+  --ops-shadow-surface: var(--ui-shadow);
   --ops-shadow-surface-hover:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
     0 2px 6px rgba(0, 0, 0, 0.48),
     0 16px 34px -12px rgba(0, 0, 0, 0.66);
-  --ui-shadow: var(--ops-shadow-surface);
-  --ui-overlay-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.15),
-    0 16px 44px -10px rgba(0, 0, 0, 0.72);
 }
 
 .ui-theme[data-ui-design='glass'][data-ui-mode='dark'] {
   --ui-section-fill: linear-gradient(180deg, rgba(25, 31, 46, 0.84) 0%, rgba(16, 20, 31, 0.78) 100%);
 }
 
-.ui-theme[data-ui-design='material'],
-.ui-theme[data-ui-design='bento'] {
-  --ui-radius: 9px;
-  --ui-panel-radius: 14px;
-  --ui-badge-radius: 6px;
-  --ui-frame: color-mix(in srgb, var(--ui-border) 88%, var(--ui-text) 6%);
-  --ui-shadow: var(--ops-shadow-surface);
-  --ui-overlay-shadow: var(--ops-shadow-overlay);
-}
-
-.ui-theme[data-ui-design='atelier'],
-.ui-theme[data-ui-design='astryx'],
-.ui-theme[data-ui-design='obsidian'] {
-  --ui-radius: 8px;
-  --ui-panel-radius: 12px;
-  --ui-badge-radius: 6px;
-  --ui-shadow: var(--ops-shadow-surface);
-  --ui-overlay-shadow: var(--ops-shadow-overlay);
-}
-
-.ui-theme[data-ui-design='nexus'] {
-  --ui-radius: 6px;
-  --ui-panel-radius: 10px;
-  --ui-badge-radius: 5px;
-  --ui-shadow: var(--ops-shadow-surface);
-  --ui-overlay-shadow: var(--ops-shadow-overlay);
-}
-
-.ui-theme[data-ui-design='geist'] {
-  --ui-radius: 6px;
-  --ui-panel-radius: 8px;
-  --ui-badge-radius: 5px;
-}
-
-.ui-theme[data-ui-design='carbon'] {
-  --ui-radius: 0px;
-  --ui-panel-radius: 0px;
-  --ui-badge-radius: 0px;
-  --ops-badge-radius: 0px;
-}
-
-/* ---------- 字体基础变量（具体字体包由 @layer app 与设计库派生） ---------- */
+/* ---------- 等宽字体栈补充（其余 9 套字体与 12 套主题几何直接继承 @ai-design-system/tokens） ---------- */
 .ui-theme {
   --ui-font-mono: 'Geist Mono Variable', 'JetBrains Mono', 'Cascadia Code', 'SF Mono', Consolas, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', monospace;
-}
-.ui-theme[data-ui-font='system'] {
-  --ui-font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
-  --ui-font-heading: var(--ui-font-sans);
-  --ui-font-body: var(--ui-font-sans);
-  --font-sans: var(--ui-font-sans);
-  --font-mono: var(--ui-font-mono);
 }
 
 }
@@ -613,12 +542,12 @@
   --color-info-foreground: var(--info-foreground);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
-  --radius-sm: max(0px, calc(var(--ui-radius) - 2px));
-  --radius-md: var(--ui-radius);
-  --radius-lg: var(--ui-panel-radius);
-  --radius-xl: var(--ui-panel-radius);
-  --radius-2xl: var(--ui-panel-radius);
-  --radius-3xl: var(--ui-panel-radius);
+  --radius-sm: var(--ui-radius-sm, 4px);
+  --radius-md: var(--ui-radius-control-capped, min(var(--ui-radius, 6px), 18px));
+  --radius-lg: var(--ui-panel-radius, 12px);
+  --radius-xl: var(--ui-panel-radius, 12px);
+  --radius-2xl: var(--ui-panel-radius, 12px);
+  --radius-3xl: var(--ui-panel-radius, 12px);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);

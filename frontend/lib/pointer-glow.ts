@@ -10,8 +10,6 @@ const GLOW_SELECTOR =
 export function initPointerGlow(): () => void {
   return mountOpticalPointerGlow({
     selector: GLOW_SELECTOR,
-    xVar: '--ops-mx',
-    yVar: '--ops-my',
     scrollAttr: 'opsScrolling',
   })
 }

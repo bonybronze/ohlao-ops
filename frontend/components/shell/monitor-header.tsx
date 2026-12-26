@@ -268,6 +268,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
   return (
     <header
       data-scrolled={scrolled ? "true" : undefined}
+      data-ui-spotlight="soft"
       className="ops-workspace-header z-20 flex min-h-12 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 px-4 py-1.5 sm:h-12 sm:flex-nowrap sm:gap-2 sm:px-4 sm:py-0 md:gap-2.5 md:px-5"
     >
       <SidebarTrigger

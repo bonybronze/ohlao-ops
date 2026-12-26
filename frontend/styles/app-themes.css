@@ -1,130 +1,42 @@
 @layer app {
-/* ===== 主题风格层（2026-12-24 审计修复：切主题风格丢失）=====
-   根因：设计库主题 token 在 @layer base，ops 氛围层 unlayered 且
-   对所有设计统一面板边框/阴影/顶栏胶囊，brutal/base 甚至无覆盖，
-   切波普只换 accent 色，圆角/边框/阴影/按钮全是原样。
-   修法：本层置于文件末尾，按 data-ui-design 给全套风格变量
-   （圆角/边框宽色/卡片与按钮阴影/顶栏形态/标题字重/卡片密度），
-   再由通用规则落到卡片/侧栏/顶栏/按钮/输入框/徽章/导航。
-   字体由主题包派生（data-ui-font / data-ui-heading-font），
-   装饰由 data-ui-decoration 决定底纹，动效性格由 data-ui-motion。 */
-
-/* --- 字体栈：主题包字体全覆盖（自托管 Geist/Manrope/Plex，
-       其余走系统衬线/无衬线栈，风格可辨、零网络请求）--- */
-html.ui-theme[data-ui-font='system']{--ui-font-sans:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei UI','Microsoft YaHei','Noto Sans CJK SC',sans-serif}
-html.ui-theme[data-ui-font='geist']{--ui-font-sans:'Geist Variable','PingFang SC','Hiragino Sans GB','Microsoft YaHei UI','Microsoft YaHei','Noto Sans CJK SC',sans-serif}
-html.ui-theme[data-ui-font='manrope']{--ui-font-sans:'Manrope Variable','PingFang SC','Hiragino Sans GB','Microsoft YaHei UI','Microsoft YaHei','Noto Sans CJK SC',sans-serif}
-html.ui-theme[data-ui-font='noto-sans']{--ui-font-sans:'Noto Sans SC','Source Han Sans SC','PingFang SC','Microsoft YaHei UI','Microsoft YaHei',sans-serif}
-html.ui-theme[data-ui-font='noto-serif']{--ui-font-sans:'Noto Serif SC','Source Han Serif SC','Songti SC','STZhongsong','SimSun',serif}
-html.ui-theme[data-ui-font='wenkai']{--ui-font-sans:'LXGW WenKai','Kaiti SC','KaiTi','Noto Serif SC','Songti SC',serif}
-html.ui-theme[data-ui-font='space-grotesk']{--ui-font-sans:'Space Grotesk','Geist Variable','PingFang SC','Microsoft YaHei UI','Microsoft YaHei',sans-serif}
-html.ui-theme[data-ui-font='fraunces']{--ui-font-sans:'Fraunces','Georgia','Noto Serif SC','Songti SC',serif}
-html.ui-theme[data-ui-font='plex-mono']{--ui-font-sans:'IBM Plex Mono','Geist Mono Variable','PingFang SC','Microsoft YaHei UI',monospace}
-html.ui-theme[data-ui-heading-font='system']{--ui-font-heading:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei UI','Microsoft YaHei',sans-serif}
-html.ui-theme[data-ui-heading-font='geist']{--ui-font-heading:'Geist Variable','PingFang SC','Microsoft YaHei UI','Microsoft YaHei',sans-serif}
-html.ui-theme[data-ui-heading-font='manrope']{--ui-font-heading:'Manrope Variable','PingFang SC','Microsoft YaHei UI','Microsoft YaHei',sans-serif}
-html.ui-theme[data-ui-heading-font='noto-sans']{--ui-font-heading:'Noto Sans SC','Source Han Sans SC','PingFang SC','Microsoft YaHei',sans-serif}
-html.ui-theme[data-ui-heading-font='noto-serif']{--ui-font-heading:'Noto Serif SC','Source Han Serif SC','Songti SC','STZhongsong','SimSun',serif}
-html.ui-theme[data-ui-heading-font='wenkai']{--ui-font-heading:'LXGW WenKai','Kaiti SC','KaiTi','Noto Serif SC',serif}
-html.ui-theme[data-ui-heading-font='space-grotesk']{--ui-font-heading:'Space Grotesk','Geist Variable','PingFang SC','Microsoft YaHei',sans-serif}
-html.ui-theme[data-ui-heading-font='fraunces']{--ui-font-heading:'Fraunces','Georgia','Noto Serif SC','Songti SC',serif}
-html.ui-theme[data-ui-heading-font='plex-mono']{--ui-font-heading:'IBM Plex Mono','Geist Mono Variable','PingFang SC',monospace}
+/* ===== 主题风格层（v1.43.0 上游单一真源直通）=====
+   12 套设计语言的几何、边框、阴影、深色防塑料白边、字体栈与动效档位均由
+   @ai-design-system/tokens 直接驱动，本层仅做正向别名映射与少量布局密度微调，
+   禁止在下游按 data-ui-design / data-ui-font 覆写 --ui-* 词元。 */
 html.ui-theme{--font-sans:var(--ui-font-sans);--font-heading:var(--ui-font-heading,var(--ui-font-sans))}
 html.ui-theme body{font-family:var(--ui-font-sans)}
 html.ui-theme .ops-shell :is(h1,h2,h3,[data-slot='card-title']){font-family:var(--ui-font-heading,var(--ui-font-sans))}
 
-/* --- 动效性格：crisp 快而利落，soft 慢而柔（用户 .9s 标准为 soft 基准）--- */
-html.ui-theme[data-ui-motion='crisp']{--ops-dur-fast:110ms;--ops-dur-normal:150ms;--ops-dur-slow:220ms;--ops-chart-in-dur:.55s}
-html.ui-theme[data-ui-motion='soft']{--ops-dur-fast:180ms;--ops-dur-normal:260ms;--ops-dur-slow:420ms;--ops-chart-in-dur:.9s}
+/* --- 动效性格：正向承接上游 --ui-fast / --ui-normal --- */
+html.ui-theme[data-ui-motion='crisp']{--ops-dur-fast:var(--ui-fast,110ms);--ops-dur-normal:var(--ui-normal,150ms);--ops-dur-slow:220ms;--ops-chart-in-dur:.55s}
+html.ui-theme[data-ui-motion='soft']{--ops-dur-fast:var(--ui-fast,180ms);--ops-dur-normal:var(--ui-normal,260ms);--ops-dur-slow:420ms;--ops-chart-in-dur:.9s}
 
-/* --- 各设计风格变量 --- */
-html.ui-theme{--ops-style-ink:#16181d;--ops-style-card-py:1rem;--ops-style-topbar-blur:blur(var(--ui-blur-lg)) saturate(1.7)}
+/* --- 正向承接 @ai-design-system/tokens 12 套视觉语言（明暗双态自动跟随上游）--- */
+html.ui-theme{
+  --ops-style-ink:#16181d;
+  --ops-style-card-py:1rem;
+  --ops-style-topbar-blur:none;
+  --ops-style-border-width:var(--ui-stroke,1px);
+  --ops-style-border:var(--ui-frame,var(--ops-base-border));
+  --ops-style-card-shadow:var(--ui-shadow,none);
+  --ops-style-button-shadow:var(--ui-button-shadow,0 0 0 transparent);
+  --ops-style-control-radius:min(var(--ui-radius-control-capped,var(--ui-radius,6px)),12px);
+  --ops-style-topbar-radius:min(var(--ui-panel-radius,12px),18px);
+  --ops-style-nav-radius:min(var(--ui-radius-control-capped,var(--ui-radius,6px)),12px);
+  --ops-style-heading-weight:var(--ui-heading-weight,600);
+  --ops-style-heading-tracking:var(--ui-heading-tracking,-.015em);
+  --ops-badge-radius:min(var(--ui-badge-radius,5px),6px)}
 html.ui-theme.dark{--ops-style-ink:#f2f3f6}
-html.ui-theme[data-ui-design='base']{--ui-radius:6px;--ui-panel-radius:12px;--ui-badge-radius:5px;--ops-badge-radius:5px;
-  --ops-style-border-width:1px;--ops-style-border:var(--ops-base-border);--ops-style-card-shadow:none;
-  --ops-style-button-shadow:0 0 0 transparent;--ops-style-control-radius:6px;--ops-style-topbar-radius:12px;--ops-style-nav-radius:6px;
-  --ops-style-heading-weight:600;--ops-style-heading-tracking:-.015em;--ops-style-topbar-blur:none}
-html.ui-theme[data-ui-design='ios']{--ui-radius:8px;--ui-panel-radius:16px;--ui-badge-radius:6px;--ops-badge-radius:6px;
-  --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,#fff 60%,var(--ops-base-border));
-  --ops-style-card-shadow:inset 0 1px 0 color-mix(in srgb,#fff 70%,transparent),0 2px 6px rgba(15,23,42,.04),0 14px 34px -12px rgba(15,35,75,.16);
-  --ops-style-button-shadow:0 1px 2px rgba(15,23,42,.08);
-  --ops-style-control-radius:8px;--ops-style-topbar-radius:16px;--ops-style-nav-radius:8px;
-  --ops-style-heading-weight:650;--ops-style-heading-tracking:-.025em}
-html.ui-theme[data-ui-design='glass']{--ui-radius:8px;--ui-panel-radius:16px;--ui-badge-radius:6px;--ops-badge-radius:6px;
-  --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,#fff 55%,var(--ops-base-border));
-  --ops-style-card-shadow:inset 0 1px 0 color-mix(in srgb,#fff 65%,transparent),inset 0 -1px 0 color-mix(in srgb,var(--foreground) 6%,transparent),0 12px 32px -12px rgba(14,30,54,.18);
-  --ops-style-button-shadow:0 1px 2px rgba(14,30,54,.08);
-  --ops-style-control-radius:8px;--ops-style-topbar-radius:16px;--ops-style-nav-radius:8px;
-  --ops-style-heading-weight:600;--ops-style-heading-tracking:-.02em}
-html.ui-theme[data-ui-design='material']{--ui-radius:10px;--ui-panel-radius:16px;--ui-badge-radius:6px;--ops-badge-radius:6px;
-  --ops-style-border-width:1px;--ops-style-border:transparent;
-  --ops-style-card-shadow:0 1px 2px rgba(0,0,0,.08),0 2px 6px 2px rgba(0,0,0,.05);
-  --ops-style-button-shadow:0 0 0 transparent;--ops-style-control-radius:10px;--ops-style-topbar-radius:16px;--ops-style-nav-radius:10px;
-  --ops-style-heading-weight:550;--ops-style-heading-tracking:-.01em;--ops-style-topbar-blur:none}
-html.ui-theme[data-ui-design='geist']{--ui-radius:6px;--ui-panel-radius:4px;--ui-badge-radius:4px;--ops-badge-radius:4px;
-  --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,var(--foreground) 26%,transparent);
-  --ops-style-card-shadow:none;--ops-style-button-shadow:0 0 0 transparent;
-  --ops-style-control-radius:6px;--ops-style-topbar-radius:4px;--ops-style-nav-radius:4px;
-  --ops-style-heading-weight:600;--ops-style-heading-tracking:-.03em;--ops-style-topbar-blur:none;--ops-style-card-py:.875rem}
-html.ui-theme[data-ui-design='carbon']{--ui-radius:0px;--ui-panel-radius:0px;--ui-badge-radius:0px;--ops-badge-radius:0px;
-  --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,var(--foreground) 32%,transparent);
-  --ops-style-card-shadow:none;--ops-style-button-shadow:0 0 0 transparent;
-  --ops-style-control-radius:0px;--ops-style-topbar-radius:0px;--ops-style-nav-radius:0px;
-  --ops-style-heading-weight:500;--ops-style-heading-tracking:.01em;--ops-style-topbar-blur:none;--ops-style-card-py:.75rem}
-html.ui-theme[data-ui-design='atelier']{--ui-radius:8px;--ui-panel-radius:16px;--ui-badge-radius:6px;--ops-badge-radius:6px;
-  --ops-style-border-width:1px;--ops-style-border:var(--ops-base-border);
-  --ops-style-card-shadow:0 3px 8px rgba(0,55,112,.04),0 16px 40px -12px rgba(0,55,112,.12);
-  --ops-style-button-shadow:0 2px 6px -1px rgba(0,55,112,.14);
-  --ops-style-control-radius:10px;--ops-style-topbar-radius:18px;--ops-style-nav-radius:10px;
-  --ops-style-heading-weight:600;--ops-style-heading-tracking:-.01em;--ops-style-card-py:1.25rem}
-html.ui-theme[data-ui-design='astryx']{--ui-radius:10px;--ui-panel-radius:16px;--ui-badge-radius:6px;--ops-badge-radius:6px;
-  --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,var(--ui-accent) 18%,var(--ops-base-border));
-  --ops-style-card-shadow:inset 0 1px 0 color-mix(in srgb,#fff 45%,transparent),0 1px 3px rgba(39,31,26,.06),0 10px 26px -16px rgba(39,31,26,.18);
-  --ops-style-button-shadow:2px 2px 0 color-mix(in srgb,var(--ui-accent) 55%,transparent);
-  --ops-style-control-radius:8px;--ops-style-topbar-radius:16px;--ops-style-nav-radius:8px;
-  --ops-style-heading-weight:700;--ops-style-heading-tracking:.01em;--ops-style-topbar-blur:none;--ops-style-card-py:1.125rem}
-html.ui-theme[data-ui-design='brutal']{--ui-radius:4px;--ui-panel-radius:8px;--ui-badge-radius:4px;--ops-badge-radius:4px;
-  --ops-style-border-width:2px;--ops-style-border:var(--ops-style-ink);
-  --ops-style-card-shadow:4px 4px 0 var(--ops-style-ink);
-  --ops-style-button-shadow:3px 3px 0 var(--ops-style-ink);
-  --ops-style-control-radius:4px;--ops-style-topbar-radius:8px;--ops-style-nav-radius:4px;
-  --ops-style-heading-weight:800;--ops-style-heading-tracking:-.01em;--ops-style-topbar-blur:none}
-html.ui-theme[data-ui-design='nexus']{--ui-radius:6px;--ui-panel-radius:10px;--ui-badge-radius:5px;--ops-badge-radius:5px;
-  --ops-style-border-width:1px;--ops-style-border:var(--ops-base-border);
-  --ops-style-card-shadow:0 1px 2px rgba(32,35,44,.05),0 4px 16px -6px rgba(32,35,44,.08);
-  --ops-style-button-shadow:0 1px 2px rgba(32,35,44,.08);
-  --ops-style-control-radius:6px;--ops-style-topbar-radius:10px;--ops-style-nav-radius:6px;
-  --ops-style-heading-weight:650;--ops-style-heading-tracking:-.015em;--ops-style-topbar-blur:none;--ops-style-card-py:.75rem}
-html.ui-theme[data-ui-design='bento']{--ui-radius:10px;--ui-panel-radius:18px;--ui-badge-radius:6px;--ops-badge-radius:6px;
-  --ops-style-border-width:1px;--ops-style-border:transparent;
-  --ops-style-card-shadow:0 2px 6px rgba(28,25,23,.04),0 14px 30px -10px rgba(28,25,23,.12);
-  --ops-style-button-shadow:0 1px 3px rgba(28,25,23,.1);
-  --ops-style-control-radius:12px;--ops-style-topbar-radius:22px;--ops-style-nav-radius:12px;
-  --ops-style-heading-weight:650;--ops-style-heading-tracking:-.02em;--ops-style-topbar-blur:none;--ops-style-card-py:1.125rem}
-html.ui-theme[data-ui-design='obsidian']{--ui-radius:10px;--ui-panel-radius:16px;--ui-badge-radius:6px;--ops-badge-radius:6px;
-  --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,var(--ui-accent) 34%,var(--ops-base-border));
-  --ops-style-card-shadow:inset 0 1px 0 color-mix(in srgb,var(--ui-accent) 16%,transparent),0 10px 30px -12px rgba(0,0,0,.4);
-  --ops-style-button-shadow:0 0 0 1px color-mix(in srgb,var(--ui-accent) 26%,transparent);
-  --ops-style-control-radius:8px;--ops-style-topbar-radius:16px;--ops-style-nav-radius:8px;
-  --ops-style-heading-weight:650;--ops-style-heading-tracking:-.01em}
-
-/* 深色模式去塑料白框铁律（Apple / Linear / Raycast）：
-   ios/glass/geist/carbon/astryx 在深色下绝不沿用浅色 #fff 60% 或 30% 白线框，
-   统一改为 7% 极细发丝边 + 顶部单边 8.5% 柔微光 + 外圈深黑贴边折射。 */
-html.ui-theme.dark[data-ui-design='ios'],
-html.ui-theme.dark[data-ui-design='glass']{
-  --ops-style-border:rgba(255,255,255,.075);
-  --ops-style-card-shadow:inset 0 1px 0 rgba(255,255,255,.085),0 0 0 1px rgba(0,0,0,.45),0 14px 36px -14px rgba(0,0,0,.76);
-  --ops-style-button-shadow:0 1px 2px rgba(0,0,0,.32)}
-html.ui-theme.dark[data-ui-design='geist'],
-html.ui-theme.dark[data-ui-design='carbon']{
-  --ops-style-border:rgba(255,255,255,.10)}
-html.ui-theme.dark[data-ui-design='astryx']{
-  --ops-style-border:color-mix(in oklch,var(--ui-accent) 16%,rgba(255,255,255,.075));
-  --ops-style-card-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 0 0 1px rgba(0,0,0,.42),0 12px 30px -14px rgba(0,0,0,.72)}
-html.ui-theme.dark[data-ui-design='obsidian']{
-  --ops-style-border:color-mix(in oklch,var(--ui-accent) 22%,rgba(255,255,255,.07));
-  --ops-style-card-shadow:inset 0 1px 0 color-mix(in oklch,var(--ui-accent) 18%,rgba(255,255,255,.06)),0 0 0 1px rgba(0,0,0,.48),0 14px 34px -14px rgba(0,0,0,.78)}
+/* 仅保留非 L0 的 OPS 布局密度与玻璃顶栏折射微调 */
+html.ui-theme[data-ui-design='ios'],
+html.ui-theme[data-ui-design='glass']{--ops-style-topbar-blur:blur(var(--ui-blur-lg)) saturate(1.7)}
+html.ui-theme[data-ui-design='geist']{--ops-style-card-py:.875rem}
+html.ui-theme[data-ui-design='carbon'],
+html.ui-theme[data-ui-design='nexus']{--ops-style-card-py:.75rem}
+html.ui-theme[data-ui-design='atelier']{--ops-style-card-py:1.25rem}
+html.ui-theme[data-ui-design='astryx'],
+html.ui-theme[data-ui-design='bento']{--ops-style-card-py:1.125rem}
+html.ui-theme[data-ui-design='brutal']{--ops-style-border:var(--ops-style-ink)}
 
 /* --- 通用落点：风格变量进组件（压过氛围统一层）--- */
 html.ui-theme[data-ops-base] .ops-shell [data-slot='card'],
@@ -257,24 +169,19 @@ html.ui-theme.dark[data-ops-base] .ops-shell .ops-kpi-hero{
   border-radius:var(--ui-panel-radius);
   color:var(--ops-on-inverse);
   box-shadow:var(--ops-shadow-inverse),var(--ops-style-card-shadow)}
-/* ===== 卡片统一悬停微交互（全局单源）：双层光学聚光（圆形柔光 + 1px 棱边反光），快显缓退，无灰雾椭球 ===== */
+/* ===== 卡片统一悬停微交互（复用上游 .ui-optical-surface 双层光学聚光与 1px 棱边反光） ===== */
 html.ui-theme[data-ops-base] .ops-shell [data-slot='card']{
+  --ui-spot-glow-core:var(--ops-card-glow-core);
+  --ui-spot-glow-outer:var(--ops-card-glow-color);
+  --ui-spot-rim:var(--ops-card-rim-color);
   position:relative;isolation:isolate;
   transition:border-color .22s cubic-bezier(.22,1,.36,1),
     box-shadow .24s cubic-bezier(.22,1,.36,1),
     background-color .2s cubic-bezier(.22,1,.36,1)}
-html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:not(.ops-kpi-hero):not(.ops-card-breathe-danger):not(.ops-card-breathe-warning):not(.ops-card-breathe-success)::before{
-  content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:1;opacity:0;
-  background:radial-gradient(10rem circle at var(--ops-mx,50%) var(--ops-my,50%),var(--ops-card-rim-color) 0%,transparent 68%);
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
-  -webkit-mask-composite:xor;
-  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
-  mask-composite:exclude;
-  transition:opacity .42s cubic-bezier(.16,1,.3,1)}
-html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:not(.ops-kpi-hero)::after{
-  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;opacity:0;
-  background:radial-gradient(12rem circle at var(--ops-mx,50%) var(--ops-my,50%),var(--ops-card-glow-core) 0%,var(--ops-card-glow-color) 34%,transparent 72%);
-  transition:opacity .42s cubic-bezier(.16,1,.3,1)}
+html.ui-theme[data-ops-base] .ops-shell [data-slot='card'].ops-kpi-hero::before,
+html.ui-theme[data-ops-base] .ops-shell [data-slot='card'].ops-kpi-hero::after,
+html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:is(.ops-card-breathe-danger,.ops-card-breathe-warning,.ops-card-breathe-success)::before{
+  display:none}
 @media (hover: hover) and (pointer: fine){
   html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:not(.ops-kpi-hero):hover{
     border-color:color-mix(in oklch,var(--foreground) 15%,var(--ops-style-border));
@@ -282,9 +189,6 @@ html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:not(.ops-kpi-hero)::a
   html.ui-theme.dark[data-ops-base] .ops-shell [data-slot='card']:not(.ops-kpi-hero):hover{
     border-color:rgba(255,255,255,.14);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px rgba(0,0,0,.45),0 16px 38px -14px rgba(0,0,0,.82)}
-  html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:not(.ops-kpi-hero):hover::before,
-  html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:not(.ops-kpi-hero):hover::after{
-    opacity:1;transition-duration:.22s}
   html.ui-theme[data-ops-base] .ops-shell [data-slot='card'][data-interactive='true']:hover,
   html.ui-theme[data-ops-base] .ops-shell a:hover > [data-slot='card']:not(.ops-kpi-hero){
     border-color:color-mix(in oklch,var(--ui-accent) 34%,var(--ops-style-border))}
@@ -300,10 +204,6 @@ html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:not(.ops-kpi-hero)::a
 @media (hover: hover) and (prefers-reduced-motion: no-preference){
   .ops-shell [data-slot='card'][data-interactive='true']:hover .ops-kpi-cue{
     transform:translate(1.5px,-1.5px)}
-}
-@media (hover:none),(prefers-reduced-motion:reduce){
-  html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:not(.ops-card-breathe-danger):not(.ops-card-breathe-warning):not(.ops-card-breathe-success)::before,
-  html.ui-theme[data-ops-base] .ops-shell [data-slot='card']::after{display:none}
 }
 html.ui-theme[data-ops-base] .ops-workspace-sidebar [data-slot='sidebar-inner']{
   background:linear-gradient(180deg,color-mix(in oklch,var(--ops-panel-side) 96%,#ffffff 4%) 0%,var(--ops-panel-side) 100%);

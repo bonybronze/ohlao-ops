@@ -14,7 +14,6 @@ html[data-ui-font-size] {
   --ui-canvas: var(--background);
   --ui-accent: var(--brand, var(--primary));
   --ui-on-accent: var(--primary-foreground);
-  --ui-radius: var(--radius);
   background: var(--popover);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -1017,23 +1016,18 @@ html,body,#root{background:var(--background)}
   .ops-workspace-header,.ops-sidebar-dock){
   position:relative;transition:border-color var(--ops-glass-hover-dur) var(--ops-glass-hover-ease),box-shadow var(--ops-glass-hover-dur) var(--ops-glass-hover-ease)}
 :is(.ops-login-feature,.ops-chart-detail,
-  .ops-workspace-header,.ops-sidebar-dock,
-  [data-slot='dropdown-menu-content'],[data-slot='popover-content'],[data-slot='tooltip-content'])::after{
-  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;
-  background:radial-gradient(10.5rem circle at var(--ops-mx,50%) var(--ops-my,50%),var(--ops-glass-glow-core) 0%,var(--ops-glass-glow-color) 36%,transparent 72%);
-  transition:opacity var(--ops-glass-hover-out-dur) var(--ops-glass-hover-ease)}
-.ops-login-card::after{
-  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;
-  background:radial-gradient(15rem circle at var(--ops-mx,50%) var(--ops-my,50%),var(--ops-glass-glow-core) 0%,var(--ops-glass-glow-color) 36%,transparent 72%);
-  transition:opacity var(--ops-glass-hover-out-dur) var(--ops-glass-hover-ease)}
+  .ops-workspace-header,.ops-sidebar-dock){
+  --ui-spot-radius:10.5rem;
+  --ui-spot-glow-core:var(--ops-glass-glow-core);
+  --ui-spot-glow-outer:var(--ops-glass-glow-color)}
+.ops-login-card{
+  --ui-spot-radius:15rem;
+  --ui-spot-glow-core:var(--ops-glass-glow-core);
+  --ui-spot-glow-outer:var(--ops-glass-glow-color)}
 :is(.ops-login-card,.ops-login-feature,.ops-chart-detail,
   .ops-workspace-header,.ops-sidebar-dock):hover{border-color:var(--ops-glass-hover-edge)}
-:is(.ops-login-card,.ops-login-feature,.ops-chart-detail,
-  .ops-workspace-header,.ops-sidebar-dock,
-  [data-slot='dropdown-menu-content'],[data-slot='popover-content'],[data-slot='tooltip-content']):hover::after{
-  opacity:1;transition-duration:var(--ops-glass-hover-dur)}
 
-/* 侧栏导航逐项收紧聚光 + 弹性左侧指示条 + 图标底座轻弹 + 二级菜单展开缓入 */
+/* 侧栏导航逐项收紧聚光（复用上游 .ui-optical-nav）+ 弹性左侧指示条 + 图标底座轻弹 + 二级菜单展开缓入 */
 @keyframes ops-submenu-in{
   from{opacity:0;transform:translateY(-4px)}
   to{opacity:1;transform:none}
@@ -1041,6 +1035,7 @@ html,body,#root{background:var(--background)}
 .ops-workspace-sidebar [data-slot='sidebar-menu-sub']{
   animation:ops-submenu-in .2s cubic-bezier(.22,1,.36,1) both}
 .ops-workspace-sidebar :is(.ops-navigation-link,.ops-navigation-sublink){
+  --ui-spot-nav:var(--ops-nav-glow-color);
   position:relative;overflow:hidden;isolation:isolate;
   transition:background-color .2s cubic-bezier(.22,1,.36,1),
     border-color .2s cubic-bezier(.22,1,.36,1),
@@ -1048,12 +1043,6 @@ html,body,#root{background:var(--background)}
     box-shadow .22s cubic-bezier(.22,1,.36,1)}
 .ops-workspace-sidebar :is(.ops-navigation-link,.ops-navigation-sublink):not([data-collapsible='icon'] *){
   padding-left:.6875rem}
-.ops-workspace-sidebar :is(.ops-navigation-link,.ops-navigation-sublink)::after{
-  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;opacity:0;
-  background:radial-gradient(6rem 2.5rem at var(--ops-mx,50%) var(--ops-my,50%),var(--ops-nav-glow-color),transparent 72%);
-  transition:opacity .34s cubic-bezier(.16,1,.3,1)}
-.ops-workspace-sidebar :is(.ops-navigation-link,.ops-navigation-sublink):hover::after{
-  opacity:1;transition-duration:.18s}
 .ops-workspace-sidebar :is(.ops-navigation-link,.ops-navigation-sublink)::before{
   content:"";position:absolute;left:3px;top:50%;width:2.5px;height:52%;border-radius:999px;pointer-events:none;
   background:var(--ui-accent);opacity:0;

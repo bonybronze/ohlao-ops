@@ -432,6 +432,7 @@ function ThemeTokens({
   React.useLayoutEffect(() => {
     const root = document.documentElement
     root.classList.add('ui-theme')
+    root.dataset.uiUnifiedControls = 'true'
     root.dataset.uiMode = resolvedTheme === 'dark' ? 'dark' : 'light'
     root.dataset.uiDesign = style.design
     root.dataset.uiMaterial = style.material

@@ -3,6 +3,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import '@ai-design-system/react/layered.css';
+@import '@ai-design-system/styles/tailwind-bridge.css' layer(app);
 
 @custom-variant dark (&:is(.dark *));
 
