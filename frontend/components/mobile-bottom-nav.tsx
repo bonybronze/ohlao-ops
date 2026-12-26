@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react"
+import { useCallback, useMemo, type CSSProperties } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import {
   UiBottomNav,
@@ -101,14 +101,20 @@ export function MobileKineticBottomNav() {
   )
 
   return (
-    <div className="pointer-events-none fixed inset-x-3 bottom-[calc(0.5rem+env(safe-area-inset-bottom,0px))] z-40 md:hidden">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pt-7 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] md:hidden">
+      <div
+        aria-hidden="true"
+        data-slot="mobile-bottom-nav-scrim"
+        className="ui-bottom-nav-scrim"
+        style={{ "--ui-bn-scrim-base": "var(--background)" } as CSSProperties}
+      />
       <UiBottomNav
         value={activeValue}
         onValueChange={handleValueChange}
         items={items}
         variant={variant}
         label="移动端主导航"
-        className="pointer-events-auto mx-auto max-w-md"
+        className="pointer-events-auto relative z-10 mx-auto max-w-md"
       />
     </div>
   )

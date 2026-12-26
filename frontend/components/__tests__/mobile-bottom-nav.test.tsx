@@ -74,6 +74,7 @@ describe("MobileKineticBottomNav", () => {
     const nav = screen.getByRole("navigation", { name: "移动端主导航" })
     expect(nav).toHaveAttribute("data-variant", "frosted-lens")
     expect(nav).toHaveAttribute("data-kinetic", "true")
+    expect(document.querySelector('[data-slot="mobile-bottom-nav-scrim"]')).toHaveClass("ui-bottom-nav-scrim")
     expect(screen.getByRole("button", { name: "渠道" })).toHaveAttribute("aria-current", "page")
 
     fireEvent.click(screen.getByRole("button", { name: "监控" }))
