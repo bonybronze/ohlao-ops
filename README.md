@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v2.6.6](https://img.shields.io/badge/Release-v2.6.6-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.6.6)
+[![Release: v2.7.0](https://img.shields.io/badge/Release-v2.7.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.7.0)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://margetrp-hub.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
@@ -96,7 +96,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.6.6`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.7.0`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -140,8 +140,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
 
-### 近期重要更新（v1.12.0 ~ v2.6.6）
+### 近期重要更新（v1.12.0 ~ v2.7.0）
 
+- **v2.7.0**　**全栈 5 阶段分层解耦重构 + 自动化架构边界护栏**：① 前端建立严格单向 DAG（`lib → components/ui → entities → features/<domain> → components/shell → app/src`），通过 `scripts/check-frontend-arch.mjs`（`pnpm check:arch`）在 CI 中强制 0 环依赖、0 反向导入、0 跨 feature 横向导入、0 处 `app/`/`components/` 直调 `apiFetch` 与 0 处死指令 `"use client"`；清空遗留 `components/{monitor,model-plaza}/` 与 `hooks/`，抽取 8 个类型化领域 `api.ts` + `<InstanceGate>` 统一实例分流，并将 `queries.ts`、`demo-mock.ts`、`channel-cards.tsx`、`notification-form-dialog.tsx` 等大文件拆解为高内聚模块；② 后端通过 `backend/arch_guard_test.go` 守卫分层边界与数据库依赖单向棘轮（`sql=34, gorm=23, pq=14, mysql=0`）：环境变量收口至 `backend/config/env.go`，Sub2API outbox/schema/Redis/错误过滤/探库统一归 `backend/sub2api`，NewAPI 双驱动池隔离至 `backend/newapiadmin`，新建 `backend/controlplane`（统一互斥与写库护栏）与纯领域包 `backend/modelcatalog`（零 DB 依赖），拆解 `security/engine.go`（8 文件）、`dispatch/service.go`、`channel/service.go` 与 4 个核心 API 大文件，并以 `BackgroundRunner` + `BindRuntime` 消除 `appserver ↔ api` 17 个晚绑定回调；③ 同步补齐 NewAPI 分站状态监控演示 mock、空态兜底与 Google AI 降级态枚举对齐。
 - **v2.6.6**　**全站 `UiBadge` 去框清零收口 + 上游渠道余额耗尽退出安全中心**：① 将全站剩余 44 个页面/组件（共 159 处旧 `<Badge>` 与 10 余处手写 `ops-badge-radius` 彩色边框胶囊，含运行态「官方状态」双轨对照的 `双轨正常 / 本站上游异常`、渠道卡片状态与类型、模型基准价同步、实扣核验、倍率守卫、账务日结与系统设置等）彻底迁入 `@ai-design-system/react/core` `UiBadge`（`dot / compound / quiet`），删除 `components/ui/badge.tsx` 与废弃 `[data-slot="badge"]` CSS 规则，并新增全仓 Vitest 防回流守护测试，同时修复悬浮返回顶部按钮圆形圆角；② 后端安全引擎 `Collect` / `EvaluateAndNotify` 彻底移除上游渠道余额耗尽告警（`balance_exhausted` / `ops_channels_exhausted`），仅由渠道监控与余额阈值通知负责，历史残留告警静默消解不误推恢复通知。
 - **v2.6.5**　**OHLao Craft UI `v1.41.0` + 首批 A+B 语义徽章与移动端底部导航**：升级 `@ai-design-system/*` 至 `v1.41.0`，引入无框点式 / 复合 / 静默 `UiBadge` 与移动端底部导航栏 `UiBottomNav`，同步清理历史无用组件与样式。
 
