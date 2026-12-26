@@ -2773,6 +2773,193 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
       recent_errors: [],
     } as T
   }
+  const newapiStatusMatch = pathname.match(/^\/owned-sites\/(\d+)\/newapi-status$/)
+  if (newapiStatusMatch) {
+    const siteID = Number(newapiStatusMatch[1]) || 3
+    const winKey = params.get("window") || "6h"
+    const bucketSeconds = winKey === "1h" ? 150 : winKey === "24h" ? 3600 : 900
+    const windowLabel = winKey === "1h" ? "近 1 小时" : winKey === "24h" ? "近 24 小时" : "近 6 小时"
+    const nowSec = Math.floor(Date.now() / 1000)
+    const buildBuckets = (
+      baseReq: number,
+      baseLatency: number,
+      baseTPS: number,
+      degradedIdx: number[] = [],
+      disabled = false,
+    ) =>
+      Array.from({ length: 24 }, (_, idx) => {
+        const startUnix = nowSec - (23 - idx) * bucketSeconds
+        if (disabled) {
+          return {
+            start_unix: startUnix,
+            requests: 0,
+            errors: 0,
+            avg_latency_ms: 0,
+            avg_tps: 0,
+            status: "idle" as const,
+          }
+        }
+        const degraded = degradedIdx.includes(idx)
+        const requests = Math.max(4, baseReq + ((idx * 7) % 15))
+        const errors = degraded ? Math.max(2, Math.round(requests * 0.08)) : idx % 9 === 0 ? 1 : 0
+        return {
+          start_unix: startUnix,
+          requests,
+          errors,
+          avg_latency_ms: baseLatency + (degraded ? 240 : (idx % 5) * 35),
+          avg_tps: Number((baseTPS + (idx % 4) * 2.1 - (degraded ? 8.5 : 0)).toFixed(1)),
+          status: degraded ? ("degraded" as const) : ("healthy" as const),
+        }
+      })
+    const channels = [
+      {
+        id: 1,
+        name: "Acme Relay · NewAPI",
+        group: "default,vip",
+        status: 1,
+        health: "healthy" as const,
+        balance: 1482.5,
+        models_count: 14,
+        response_time: 640,
+        requests: 960,
+        errors: 4,
+        success_rate: 99.6,
+        avg_latency_ms: 640,
+        avg_tps: 61.4,
+        buckets: buildBuckets(36, 610, 59.5),
+      },
+      {
+        id: 2,
+        name: "CloudPeak API",
+        group: "default",
+        status: 1,
+        health: "degraded" as const,
+        balance: 920.4,
+        models_count: 8,
+        response_time: 820,
+        requests: 540,
+        errors: 15,
+        success_rate: 97.2,
+        avg_latency_ms: 820,
+        avg_tps: 48.2,
+        buckets: buildBuckets(20, 760, 48.0, [14, 15, 21]),
+      },
+      {
+        id: 3,
+        name: "NovaGate Claude",
+        group: "vip",
+        status: 1,
+        health: "healthy" as const,
+        balance: 742.9,
+        models_count: 6,
+        response_time: 540,
+        requests: 680,
+        errors: 2,
+        success_rate: 99.7,
+        avg_latency_ms: 540,
+        avg_tps: 66.8,
+        buckets: buildBuckets(26, 515, 65.0),
+      },
+      {
+        id: 4,
+        name: "OpenRoute Backup",
+        group: "vip",
+        status: 2,
+        health: "idle" as const,
+        balance: 140.0,
+        models_count: 4,
+        response_time: 1450,
+        requests: 0,
+        errors: 0,
+        success_rate: 100,
+        avg_latency_ms: 0,
+        avg_tps: 0,
+        buckets: buildBuckets(0, 0, 0, [], true),
+      },
+    ]
+    return {
+      generated_at: isoMinutesAgo(0),
+      site_id: siteID,
+      site_name: DEMO_OWNED_SITES.find((s) => s.id === siteID)?.name || "NewAPI 分站",
+      source_mode: "hybrid",
+      version: "v1.0.2",
+      window_key: winKey,
+      window_label: windowLabel,
+      bucket_seconds: bucketSeconds,
+      summary: {
+        total_channels: 4,
+        enabled_channels: 3,
+        healthy_channels: 2,
+        degraded_channels: 1,
+        down_channels: 1,
+        requests: 2180,
+        errors: 21,
+        success_rate: 99.0,
+        avg_latency_ms: 653,
+        avg_tps: 59.8,
+      },
+      official_status: [
+        {
+          provider: "openai",
+          display_name: "OpenAI",
+          official_status: "operational",
+          official_description: "All Systems Operational",
+          official_page_url: "https://status.openai.com",
+          official_checked_at: isoMinutesAgo(1),
+          local_status: "healthy",
+          local_success_rate: 99.6,
+          avg_ttft_ms: 520,
+          avg_tps: 61.4,
+          cache_hit_rate: 84.2,
+          sample_count: 960,
+          error_count: 4,
+          verdict: "both_healthy",
+          verdict_label: "双侧健康",
+          verdict_detail: "官方服务与分站渠道均运行平稳",
+          autopilot_guard_active: false,
+        },
+        {
+          provider: "anthropic",
+          display_name: "Anthropic",
+          official_status: "operational",
+          official_description: "All Systems Operational",
+          official_page_url: "https://status.anthropic.com",
+          official_checked_at: isoMinutesAgo(1),
+          local_status: "healthy",
+          local_success_rate: 99.7,
+          avg_ttft_ms: 540,
+          avg_tps: 66.8,
+          cache_hit_rate: 81.9,
+          sample_count: 680,
+          error_count: 2,
+          verdict: "both_healthy",
+          verdict_label: "双侧健康",
+          verdict_detail: "官方服务与分站渠道均运行平稳",
+          autopilot_guard_active: false,
+        },
+        {
+          provider: "google",
+          display_name: "Google AI",
+          official_status: "operational",
+          official_description: "All Systems Operational",
+          official_page_url: "https://aistudio.google.com/status",
+          official_checked_at: isoMinutesAgo(1),
+          local_status: "degraded",
+          local_success_rate: 97.2,
+          avg_ttft_ms: 820,
+          avg_tps: 48.2,
+          cache_hit_rate: 76.5,
+          sample_count: 540,
+          error_count: 15,
+          verdict: "local_issue",
+          verdict_label: "本站上游异常",
+          verdict_detail: "官方状态正常，分站部分渠道存在波动",
+          autopilot_guard_active: false,
+        },
+      ],
+      channels,
+    } as T
+  }
   if (/^\/owned-sites\/\d+\/newapi\/supply\/groups$/.test(pathname)) {
     return {
       source_mode: "hybrid",

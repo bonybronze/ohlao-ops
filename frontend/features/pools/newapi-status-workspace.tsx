@@ -60,6 +60,9 @@ export function NewAPIStatusWorkspace({ site }: { site: OwnedSite }) {
   const [metric, setMetric] = useState<ChartMetric>("health")
   const query = useOwnedSiteNewAPIStatus(site.id, windowKey, true)
   const data = query.data
+  const summary = data?.summary ?? null
+  const channels = Array.isArray(data?.channels) ? data.channels : []
+  const hasSnapshot = Boolean(data && summary)
 
   const { refreshing, triggerRefresh } = useManualRefresh({
     onRefresh: async () => {
@@ -115,24 +118,31 @@ export function NewAPIStatusWorkspace({ site }: { site: OwnedSite }) {
         <ErrorAlert title={`读取 ${site.name} 状态监控失败`} message={query.error} onRetry={() => void triggerRefresh()} />
       ) : null}
 
-      {data ? (
+      {!query.loading && !query.error && !hasSnapshot ? (
+        <EmptyState
+          title={`暂无 ${site.name} 状态监控数据`}
+          description="当前实例尚未返回 24 时段渠道状态快照，请确认数据源已连接后刷新重试。"
+        />
+      ) : null}
+
+      {hasSnapshot && data && summary ? (
         <>
           <OfficialStatusStrip items={data.official_status} loading={query.fetching} />
 
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <KpiMetricCard
               label="启用渠道"
-              value={`${data.summary.enabled_channels} / ${data.summary.total_channels}`}
-              hint={`健康 ${data.summary.healthy_channels} · 波动 ${data.summary.degraded_channels} · 停用/异常 ${data.summary.down_channels}`}
+              value={`${summary.enabled_channels ?? 0} / ${summary.total_channels ?? 0}`}
+              hint={`健康 ${summary.healthy_channels ?? 0} · 波动 ${summary.degraded_channels ?? 0} · 停用/异常 ${summary.down_channels ?? 0}`}
               icon={<Server className="size-3.5 text-brand" />}
             />
             <KpiMetricCard
-              label={`${data.window_label}成功率`}
-              value={`${data.summary.success_rate.toFixed(1)}%`}
-              tone={data.summary.errors > 0 && data.summary.success_rate < 95 ? "warning" : "success"}
-              hint={`请求 ${data.summary.requests} · 错误 ${data.summary.errors}`}
+              label={`${data.window_label || "当前窗口"}成功率`}
+              value={`${(summary.success_rate ?? 0).toFixed(1)}%`}
+              tone={(summary.errors ?? 0) > 0 && (summary.success_rate ?? 0) < 95 ? "warning" : "success"}
+              hint={`请求 ${summary.requests ?? 0} · 错误 ${summary.errors ?? 0}`}
               icon={
-                data.summary.errors > 0 && data.summary.success_rate < 95 ? (
+                (summary.errors ?? 0) > 0 && (summary.success_rate ?? 0) < 95 ? (
                   <AlertTriangle className="size-3.5 text-warning" />
                 ) : (
                   <CheckCircle2 className="size-3.5 text-success" />
@@ -141,26 +151,27 @@ export function NewAPIStatusWorkspace({ site }: { site: OwnedSite }) {
             />
             <KpiMetricCard
               label="平均响应延迟"
-              value={data.summary.avg_latency_ms > 0 ? `${Math.round(data.summary.avg_latency_ms)} ms` : "—"}
+              value={(summary.avg_latency_ms ?? 0) > 0 ? `${Math.round(summary.avg_latency_ms)} ms` : "—"}
               hint="基于区间内真实调用耗时"
               icon={<Timer className="size-3.5 text-muted-foreground" />}
             />
             <KpiMetricCard
               label="平均吐字速率"
-              value={data.summary.avg_tps > 0 ? `${data.summary.avg_tps.toFixed(1)} tok/s` : "—"}
+              value={(summary.avg_tps ?? 0) > 0 ? `${summary.avg_tps.toFixed(1)} tok/s` : "—"}
               hint="Completion Tokens / 总耗时"
               icon={<Gauge className="size-3.5 text-brand" />}
             />
           </div>
 
-          {data.channels.length === 0 ? (
+          {channels.length === 0 ? (
             <EmptyState title="暂无 NewAPI 渠道" description="请先在 NewAPI 后台添加渠道后再查看 24 时段状态。" />
           ) : (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {data.channels.map((ch) => {
+              {channels.map((ch) => {
                 const badge = healthBadge(ch.health, ch.status)
-                const maxLatency = Math.max(...ch.buckets.map((b) => b.avg_latency_ms), 1)
-                const maxTPS = Math.max(...ch.buckets.map((b) => b.avg_tps), 1)
+                const buckets = Array.isArray(ch.buckets) ? ch.buckets : []
+                const maxLatency = Math.max(...buckets.map((b) => b.avg_latency_ms), 1)
+                const maxTPS = Math.max(...buckets.map((b) => b.avg_tps), 1)
 
                 return (
                   <Card key={ch.id} className="ops-surface ops-panel-radius border shadow-none">
@@ -190,7 +201,7 @@ export function NewAPIStatusWorkspace({ site }: { site: OwnedSite }) {
                       </div>
 
                       <div className="flex h-10 items-end gap-1" role="img" aria-label={`${ch.name} 24 时段状态条`}>
-                        {ch.buckets.map((b, i) => {
+                        {buckets.map((b, i) => {
                           let heightPct = 28
                           if (metric === "health") {
                             heightPct = b.requests + b.errors > 0 ? 100 : 25
@@ -212,7 +223,7 @@ export function NewAPIStatusWorkspace({ site }: { site: OwnedSite }) {
                       </div>
 
                       <div className="flex items-center justify-between text-[0.72rem] text-muted-foreground tabular-nums">
-                        <span>{formatBucketTime(ch.buckets[0]?.start_unix ?? 0)}</span>
+                        <span>{formatBucketTime(buckets[0]?.start_unix ?? 0)}</span>
                         <span>成功率 {ch.requests + ch.errors > 0 ? `${ch.success_rate.toFixed(1)}%` : "—"}</span>
                         <span>现在</span>
                       </div>

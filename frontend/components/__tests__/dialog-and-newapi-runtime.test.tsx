@@ -148,6 +148,8 @@ const newapiAnalysis: OwnedSiteNewAPIAnalysisResponse = {
   ],
 }
 
+let mockStatusOverride: OwnedSiteNewAPIStatusResponse | Record<string, unknown> | null | undefined = undefined
+
 const newapiStatus: OwnedSiteNewAPIStatusResponse = {
   generated_at: '2026-12-03T05:30:00Z',
   site_id: 7,
@@ -252,7 +254,7 @@ vi.mock('@/lib/queries', () => ({
     refetch: vi.fn(async () => undefined),
   }),
   useOwnedSiteNewAPIStatus: (siteID: number | null) => ({
-    data: siteID === 7 ? newapiStatus : null,
+    data: mockStatusOverride !== undefined ? mockStatusOverride : siteID === 7 ? newapiStatus : null,
     loading: false,
     fetching: false,
     error: null,
@@ -475,5 +477,28 @@ describe('DialogContent overflow guard and NewAPI runtime dashboard', () => {
     expect(screen.getByText(/状态监控/)).toBeInTheDocument()
     expect(screen.getByText('OpenAI')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '主力通道A 24 时段状态条' })).toBeInTheDocument()
+  })
+
+  it('renders empty-state fallback instead of crashing when NewAPI status payload lacks summary', async () => {
+    mockStatusOverride = {}
+    try {
+      expect(() => {
+        render(
+          <MemoryRouter>
+            <NewAPIStatusWorkspace site={newapiSite} />
+          </MemoryRouter>,
+        )
+      }).not.toThrow()
+      expect(screen.getByText(/暂无 .* 状态监控数据/)).toBeInTheDocument()
+    } finally {
+      mockStatusOverride = undefined
+    }
+
+    const { demoApiFetch } = await import('@/lib/demo-mock')
+    const mockResp = await demoApiFetch<OwnedSiteNewAPIStatusResponse>('/owned-sites/3/newapi-status?window=6h')
+    expect(mockResp.summary.enabled_channels).toBe(3)
+    expect(mockResp.channels).toHaveLength(4)
+    expect(mockResp.channels[0]?.buckets).toHaveLength(24)
+    expect(mockResp.official_status).toHaveLength(3)
   })
 })
