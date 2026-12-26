@@ -257,16 +257,24 @@ html.ui-theme.dark[data-ops-base] .ops-shell .ops-kpi-hero{
   border-radius:var(--ui-panel-radius);
   color:var(--ops-on-inverse);
   box-shadow:var(--ops-shadow-inverse),var(--ops-style-card-shadow)}
-/* ===== 卡片统一悬停微交互（全局单源）：静态卡与可点卡同频柔和反馈，可点卡配克制品牌边色与 ↗ 动效 ===== */
+/* ===== 卡片统一悬停微交互（全局单源）：双层光学聚光（圆形柔光 + 1px 棱边反光），快显缓退，无灰雾椭球 ===== */
 html.ui-theme[data-ops-base] .ops-shell [data-slot='card']{
   position:relative;isolation:isolate;
   transition:border-color .22s cubic-bezier(.22,1,.36,1),
     box-shadow .24s cubic-bezier(.22,1,.36,1),
     background-color .2s cubic-bezier(.22,1,.36,1)}
+html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:not(.ops-kpi-hero):not(.ops-card-breathe-danger):not(.ops-card-breathe-warning):not(.ops-card-breathe-success)::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:1;opacity:0;
+  background:radial-gradient(10rem circle at var(--ops-mx,50%) var(--ops-my,50%),var(--ops-card-rim-color) 0%,transparent 68%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  mask-composite:exclude;
+  transition:opacity .42s cubic-bezier(.16,1,.3,1)}
 html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:not(.ops-kpi-hero)::after{
   content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;opacity:0;
-  background:radial-gradient(9rem 5rem at var(--ops-mx,50%) var(--ops-my,50%),var(--ops-card-glow-color),transparent 70%);
-  transition:opacity .24s cubic-bezier(.22,1,.36,1)}
+  background:radial-gradient(12rem circle at var(--ops-mx,50%) var(--ops-my,50%),var(--ops-card-glow-core) 0%,var(--ops-card-glow-color) 34%,transparent 72%);
+  transition:opacity .42s cubic-bezier(.16,1,.3,1)}
 @media (hover: hover) and (pointer: fine){
   html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:not(.ops-kpi-hero):hover{
     border-color:color-mix(in oklch,var(--foreground) 15%,var(--ops-style-border));
@@ -274,8 +282,9 @@ html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:not(.ops-kpi-hero)::a
   html.ui-theme.dark[data-ops-base] .ops-shell [data-slot='card']:not(.ops-kpi-hero):hover{
     border-color:rgba(255,255,255,.14);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px rgba(0,0,0,.45),0 16px 38px -14px rgba(0,0,0,.82)}
+  html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:not(.ops-kpi-hero):hover::before,
   html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:not(.ops-kpi-hero):hover::after{
-    opacity:1}
+    opacity:1;transition-duration:.22s}
   html.ui-theme[data-ops-base] .ops-shell [data-slot='card'][data-interactive='true']:hover,
   html.ui-theme[data-ops-base] .ops-shell a:hover > [data-slot='card']:not(.ops-kpi-hero){
     border-color:color-mix(in oklch,var(--ui-accent) 34%,var(--ops-style-border))}
@@ -293,6 +302,7 @@ html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:not(.ops-kpi-hero)::a
     transform:translate(1.5px,-1.5px)}
 }
 @media (hover:none),(prefers-reduced-motion:reduce){
+  html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:not(.ops-card-breathe-danger):not(.ops-card-breathe-warning):not(.ops-card-breathe-success)::before,
   html.ui-theme[data-ops-base] .ops-shell [data-slot='card']::after{display:none}
 }
 html.ui-theme[data-ops-base] .ops-workspace-sidebar [data-slot='sidebar-inner']{

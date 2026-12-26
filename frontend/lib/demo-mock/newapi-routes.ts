@@ -1,6 +1,7 @@
 import {
   DEMO_OWNED_SITES,
   DEMO_UNHANDLED,
+  dateDaysAgo,
   isoMinutesAgo,
 } from "./fixtures"
 
@@ -36,6 +37,162 @@ export function handleDemoNewAPIGet<T>(pathname: string, params: URLSearchParams
         { id: 902, created_at: Math.floor(Date.now() / 1000) - 90, username: "team_ai", model: "gpt-4o", channel_name: "CloudPeak API", amount: 0.018, duration_ms: 980, stream: true },
       ],
       recent_errors: [],
+    } as T
+  }
+  const newapiAnalysisMatch = pathname.match(/^\/owned-sites\/(\d+)\/newapi-analysis$/)
+  if (newapiAnalysisMatch) {
+    const siteID = Number(newapiAnalysisMatch[1]) || 3
+    const rangeKey = params.get("range") || "today"
+    const siteName = DEMO_OWNED_SITES.find((s) => s.id === siteID)?.name || "NewAPI 分站"
+    const dayCount =
+      rangeKey === "today"
+        ? 1
+        : rangeKey === "7d"
+          ? 7
+          : rangeKey === "30d"
+            ? 30
+            : rangeKey === "last_month"
+              ? 14
+              : rangeKey === "month"
+                ? 12
+                : 10
+    const rangeLabel =
+      rangeKey === "today"
+        ? "今日实时"
+        : rangeKey === "7d"
+          ? "近 7 天"
+          : rangeKey === "30d"
+            ? "近 30 天"
+            : rangeKey === "month"
+              ? "本月"
+              : rangeKey === "last_month"
+                ? "上月"
+                : "自定义区间"
+    const daily = Array.from({ length: dayCount }, (_, idx) => {
+      const offset = dayCount - 1 - idx
+      const wave = 1 + ((idx * 5) % 9 - 4) * 0.045
+      const customer_revenue = Number((580 * wave).toFixed(2))
+      const internal_usage = Number((44 * wave).toFixed(2))
+      const total_usage = Number((customer_revenue + internal_usage).toFixed(2))
+      const upstream_cost = Number((customer_revenue * 0.64).toFixed(2))
+      const external_cost = idx % 3 === 0 ? 12.5 : 0
+      const channel_margin = Number((customer_revenue - upstream_cost).toFixed(2))
+      const operating_profit = Number((channel_margin - external_cost).toFixed(2))
+      const requests = Math.round(16800 * wave)
+      const errors = Math.max(8, Math.round(requests * 0.0022))
+      const topup_inflow = Number((customer_revenue * 1.12).toFixed(2))
+      return {
+        date: dateDaysAgo(offset),
+        customer_revenue,
+        internal_usage,
+        total_usage,
+        upstream_cost,
+        external_cost,
+        channel_margin,
+        operating_profit,
+        margin_rate: customer_revenue > 0 ? Number(((operating_profit / customer_revenue) * 100).toFixed(1)) : 0,
+        requests,
+        errors,
+        topup_inflow,
+      }
+    })
+    const sumRevenue = Number(daily.reduce((s, r) => s + r.customer_revenue, 0).toFixed(2))
+    const sumInternal = Number(daily.reduce((s, r) => s + r.internal_usage, 0).toFixed(2))
+    const sumUpstream = Number(daily.reduce((s, r) => s + r.upstream_cost, 0).toFixed(2))
+    const sumExternal = Number(daily.reduce((s, r) => s + r.external_cost, 0).toFixed(2))
+    const sumMargin = Number((sumRevenue - sumUpstream).toFixed(2))
+    const sumProfit = Number((sumMargin - sumExternal).toFixed(2))
+    const sumRequests = daily.reduce((s, r) => s + r.requests, 0)
+    const sumErrors = daily.reduce((s, r) => s + r.errors, 0)
+    const sumTopup = Number(daily.reduce((s, r) => s + r.topup_inflow, 0).toFixed(2))
+    const sumRechargeOutflow = Number((sumUpstream * 0.92).toFixed(2))
+    const scale = sumRevenue > 0 ? sumRevenue / 580 : dayCount
+    const channels = [
+      {
+        channel_id: 1,
+        channel_name: "Acme Relay · NewAPI",
+        group: "default,vip",
+        status: 1,
+        balance: 1482.5,
+        requests: Math.round(7840 * scale),
+        errors: Math.round(14 * scale),
+        customer_revenue: Number((274.2 * scale).toFixed(2)),
+        internal_usage: Number((18.6 * scale).toFixed(2)),
+        total_usage: Number((292.8 * scale).toFixed(2)),
+        upstream_cost: Number((172.7 * scale).toFixed(2)),
+        channel_margin: Number((101.5 * scale).toFixed(2)),
+        margin_rate: 37.0,
+        matched_ops_channel_id: 101,
+        matched_ops_channel_name: "Acme Relay",
+        cost_basis: "已关联 OPS 渠道 0.78× 折后结算",
+      },
+      {
+        channel_id: 2,
+        channel_name: "CloudPeak API",
+        group: "default",
+        status: 1,
+        balance: 920.4,
+        requests: Math.round(4620 * scale),
+        errors: Math.round(11 * scale),
+        customer_revenue: Number((156.4 * scale).toFixed(2)),
+        internal_usage: Number((12.4 * scale).toFixed(2)),
+        total_usage: Number((168.8 * scale).toFixed(2)),
+        upstream_cost: Number((101.7 * scale).toFixed(2)),
+        channel_margin: Number((54.7 * scale).toFixed(2)),
+        margin_rate: 35.0,
+        matched_ops_channel_id: 102,
+        matched_ops_channel_name: "CloudPeak API",
+        cost_basis: "已关联 OPS 渠道 0.80× 折后结算",
+      },
+      {
+        channel_id: 3,
+        channel_name: "NovaGate Claude",
+        group: "vip",
+        status: 1,
+        balance: 742.9,
+        requests: Math.round(4340 * scale),
+        errors: Math.round(9 * scale),
+        customer_revenue: Number((149.4 * scale).toFixed(2)),
+        internal_usage: Number((13.0 * scale).toFixed(2)),
+        total_usage: Number((162.4 * scale).toFixed(2)),
+        upstream_cost: Number((96.8 * scale).toFixed(2)),
+        channel_margin: Number((52.6 * scale).toFixed(2)),
+        margin_rate: 35.2,
+        matched_ops_channel_id: 103,
+        matched_ops_channel_name: "NovaGate AI",
+        cost_basis: "已关联 OPS 渠道 0.72× 折后结算",
+      },
+    ]
+    return {
+      generated_at: isoMinutesAgo(1),
+      site_id: siteID,
+      site_name: siteName,
+      source_mode: "hybrid",
+      version: "v1.0.2",
+      range_key: rangeKey,
+      range_label: rangeLabel,
+      start_date: params.get("start") || daily[0]?.date || dateDaysAgo(0),
+      end_date: params.get("end") || daily[daily.length - 1]?.date || dateDaysAgo(0),
+      sampled: false,
+      cost_basis_note: "按 NewAPI 只读 PG 全量流水核算，上游成本依据已关联 OPS 渠道折后倍率折算（演示数据）。",
+      summary: {
+        customer_revenue: sumRevenue,
+        internal_usage: sumInternal,
+        total_usage: Number((sumRevenue + sumInternal).toFixed(2)),
+        upstream_cost: sumUpstream,
+        external_cost: sumExternal,
+        channel_margin: sumMargin,
+        operating_profit: sumProfit,
+        margin_rate: sumRevenue > 0 ? Number(((sumProfit / sumRevenue) * 100).toFixed(1)) : 0,
+        requests: sumRequests,
+        errors: sumErrors,
+        active_days: daily.length,
+        topup_inflow: sumTopup,
+        upstream_recharge_outflow: sumRechargeOutflow,
+        net_cashflow: Number((sumTopup - sumRechargeOutflow - sumExternal).toFixed(2)),
+      },
+      daily,
+      channels,
     } as T
   }
   const newapiStatusMatch = pathname.match(/^\/owned-sites\/(\d+)\/newapi-status$/)

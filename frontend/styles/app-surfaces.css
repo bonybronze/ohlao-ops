@@ -989,20 +989,27 @@ html,body,#root{background:var(--background)}
 .ops-chart-detail-meta{padding:.18rem .5rem;border-radius:var(--ops-badge-radius);font-family:var(--font-mono,monospace);font-variant-numeric:tabular-nums;
   background:color-mix(in srgb,var(--foreground) 6%,transparent);color:var(--foreground)}
 
-/* ===== 液态玻璃悬停微交互（全局收紧光斑半径：单行导航/单张卡片各自精确跟随，不再泛洗整片侧栏，禁用文本位移防字糊） ===== */
+/* ===== 液态玻璃悬停微交互（圆形光学多阶衰减 + 1px 棱边反光 + 非对称快显缓退，配合阻尼指针跟随） ===== */
 :root{
-  --ops-glass-glow-color:color-mix(in oklch,var(--ui-accent) 9%,rgba(255,255,255,.18));
+  --ops-glass-glow-core:color-mix(in oklch,var(--ui-accent) 11%,rgba(255,255,255,.30));
+  --ops-glass-glow-color:color-mix(in oklch,var(--ui-accent) 4%,rgba(255,255,255,.10));
   --ops-nav-glow-color:color-mix(in oklch,var(--ui-accent) 13%,rgba(255,255,255,.32));
-  --ops-card-glow-color:color-mix(in oklch,var(--ui-accent) 7%,rgba(255,255,255,.14));
+  --ops-card-glow-core:color-mix(in oklch,var(--ui-accent) 9%,rgba(255,255,255,.28));
+  --ops-card-glow-color:color-mix(in oklch,var(--ui-accent) 3.5%,rgba(255,255,255,.08));
+  --ops-card-rim-color:color-mix(in oklch,var(--ui-accent) 34%,rgba(255,255,255,.55));
   --ops-button-glow-color:rgba(255,255,255,.20);
   --ops-glass-hover-edge:color-mix(in oklch,var(--ui-accent) 24%,var(--ops-surface-border-hover));
-  --ops-glass-hover-dur:.22s;
-  --ops-glass-hover-ease:cubic-bezier(.22,1,.36,1);
+  --ops-glass-hover-dur:.24s;
+  --ops-glass-hover-out-dur:.42s;
+  --ops-glass-hover-ease:cubic-bezier(.16,1,.3,1);
 }
 .dark{
-  --ops-glass-glow-color:color-mix(in oklch,var(--ui-accent) 13%,rgba(255,255,255,.07));
-  --ops-nav-glow-color:color-mix(in oklch,var(--ui-accent) 18%,rgba(255,255,255,.09));
-  --ops-card-glow-color:color-mix(in oklch,var(--ui-accent) 11%,rgba(255,255,255,.045));
+  --ops-glass-glow-core:color-mix(in oklch,var(--ui-accent) 13%,rgba(255,255,255,.035));
+  --ops-glass-glow-color:color-mix(in oklch,var(--ui-accent) 4%,transparent);
+  --ops-nav-glow-color:color-mix(in oklch,var(--ui-accent) 18%,rgba(255,255,255,.08));
+  --ops-card-glow-core:color-mix(in oklch,var(--ui-accent) 14%,rgba(255,255,255,.04));
+  --ops-card-glow-color:color-mix(in oklch,var(--ui-accent) 4.5%,transparent);
+  --ops-card-rim-color:color-mix(in oklch,var(--ui-accent) 44%,rgba(255,255,255,.26));
   --ops-button-glow-color:rgba(255,255,255,.12);
   --ops-glass-hover-edge:rgba(255,255,255,.16);
 }
@@ -1013,17 +1020,18 @@ html,body,#root{background:var(--background)}
   .ops-workspace-header,.ops-sidebar-dock,
   [data-slot='dropdown-menu-content'],[data-slot='popover-content'],[data-slot='tooltip-content'])::after{
   content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;
-  background:radial-gradient(9.5rem 5rem at var(--ops-mx,50%) var(--ops-my,50%),var(--ops-glass-glow-color),transparent 68%);
-  transition:opacity var(--ops-glass-hover-dur) var(--ops-glass-hover-ease)}
+  background:radial-gradient(10.5rem circle at var(--ops-mx,50%) var(--ops-my,50%),var(--ops-glass-glow-core) 0%,var(--ops-glass-glow-color) 36%,transparent 72%);
+  transition:opacity var(--ops-glass-hover-out-dur) var(--ops-glass-hover-ease)}
 .ops-login-card::after{
   content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;
-  background:radial-gradient(14rem 8rem at var(--ops-mx,50%) var(--ops-my,50%),var(--ops-glass-glow-color),transparent 68%);
-  transition:opacity var(--ops-glass-hover-dur) var(--ops-glass-hover-ease)}
+  background:radial-gradient(15rem circle at var(--ops-mx,50%) var(--ops-my,50%),var(--ops-glass-glow-core) 0%,var(--ops-glass-glow-color) 36%,transparent 72%);
+  transition:opacity var(--ops-glass-hover-out-dur) var(--ops-glass-hover-ease)}
 :is(.ops-login-card,.ops-login-feature,.ops-chart-detail,
   .ops-workspace-header,.ops-sidebar-dock):hover{border-color:var(--ops-glass-hover-edge)}
 :is(.ops-login-card,.ops-login-feature,.ops-chart-detail,
   .ops-workspace-header,.ops-sidebar-dock,
-  [data-slot='dropdown-menu-content'],[data-slot='popover-content'],[data-slot='tooltip-content']):hover::after{opacity:1}
+  [data-slot='dropdown-menu-content'],[data-slot='popover-content'],[data-slot='tooltip-content']):hover::after{
+  opacity:1;transition-duration:var(--ops-glass-hover-dur)}
 
 /* 侧栏导航逐项收紧聚光 + 弹性左侧指示条 + 图标底座轻弹 + 二级菜单展开缓入 */
 @keyframes ops-submenu-in{
@@ -1043,8 +1051,9 @@ html,body,#root{background:var(--background)}
 .ops-workspace-sidebar :is(.ops-navigation-link,.ops-navigation-sublink)::after{
   content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;opacity:0;
   background:radial-gradient(6rem 2.5rem at var(--ops-mx,50%) var(--ops-my,50%),var(--ops-nav-glow-color),transparent 72%);
-  transition:opacity .2s cubic-bezier(.22,1,.36,1)}
-.ops-workspace-sidebar :is(.ops-navigation-link,.ops-navigation-sublink):hover::after{opacity:1}
+  transition:opacity .34s cubic-bezier(.16,1,.3,1)}
+.ops-workspace-sidebar :is(.ops-navigation-link,.ops-navigation-sublink):hover::after{
+  opacity:1;transition-duration:.18s}
 .ops-workspace-sidebar :is(.ops-navigation-link,.ops-navigation-sublink)::before{
   content:"";position:absolute;left:3px;top:50%;width:2.5px;height:52%;border-radius:999px;pointer-events:none;
   background:var(--ui-accent);opacity:0;

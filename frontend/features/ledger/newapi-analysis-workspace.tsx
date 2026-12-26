@@ -88,6 +88,10 @@ export function NewAPIAnalysisWorkspace({
 
   const query = useOwnedSiteNewAPIAnalysis(site.id, range, customStart, customEnd, true)
   const data = query.data
+  const summary = data?.summary
+  const dailyRows = Array.isArray(data?.daily) ? data.daily : []
+  const channelRows = Array.isArray(data?.channels) ? data.channels : []
+  const hasAnalysis = Boolean(data && summary)
   const { refreshing, triggerRefresh } = useManualRefresh({
     onRefresh: async () => {
       await query.refetch()
@@ -98,7 +102,7 @@ export function NewAPIAnalysisWorkspace({
 
   const dailyPoints = useMemo<FinanceDailyPoint[]>(
     () =>
-      (data?.daily ?? []).map((row) => ({
+      dailyRows.map((row) => ({
         date: row.date,
         revenue: row.customer_revenue,
         cost: row.upstream_cost + row.external_cost,
@@ -108,12 +112,12 @@ export function NewAPIAnalysisWorkspace({
         profit: row.operating_profit,
         profitRate: row.customer_revenue > 0 ? row.operating_profit / row.customer_revenue : null,
       })),
-    [data?.daily],
+    [dailyRows],
   )
 
   const channelChartData = useMemo<ChannelCompareDatum[]>(
     () =>
-      (data?.channels ?? [])
+      channelRows
         .filter((ch) => ch.total_usage > 0 || ch.requests > 0)
         .map((ch) => ({
           name: ch.channel_name || `#${ch.channel_id}`,
@@ -122,20 +126,19 @@ export function NewAPIAnalysisWorkspace({
           margin: ch.channel_margin,
           profitRate: ch.customer_revenue > 0 ? ch.channel_margin / ch.customer_revenue : null,
         })),
-    [data?.channels],
+    [channelRows],
   )
 
   const filteredChannels = useMemo(() => {
     const q = search.trim().toLowerCase()
-    const list = data?.channels ?? []
-    if (!q) return list
-    return list.filter(
+    if (!q) return channelRows
+    return channelRows.filter(
       (ch) =>
         ch.channel_name.toLowerCase().includes(q) ||
         ch.group.toLowerCase().includes(q) ||
         (ch.matched_ops_channel_name || "").toLowerCase().includes(q),
     )
-  }, [data?.channels, search])
+  }, [channelRows, search])
 
   const rangeOptions = mode === "overview" ? OVERVIEW_RANGES : LEDGER_RANGES
   const modeMeta =
@@ -214,7 +217,7 @@ export function NewAPIAnalysisWorkspace({
                 </RouterSafeLink>
               </Button>
             )}
-            {data && (mode === "ledger" || mode === "channels") ? (
+            {hasAnalysis && data && (mode === "ledger" || mode === "channels") ? (
               <Button
                 type="button"
                 variant="outline"
@@ -225,7 +228,7 @@ export function NewAPIAnalysisWorkspace({
                     downloadCSV(
                       `OPS-NewAPI-历史日结-${data.start_date}-${data.end_date}.csv`,
                       ["日期", "请求数", "错误数", "客户营收(USD)", "管理员自用(USD)", "上游成本(USD)", "手动外购(USD)", "经营利润(USD)", "毛利率(%)", "站内充值(USD)"],
-                      data.daily.map((r) => [
+                      dailyRows.map((r) => [
                         r.date,
                         r.requests,
                         r.errors,
@@ -242,7 +245,7 @@ export function NewAPIAnalysisWorkspace({
                     downloadCSV(
                       `OPS-NewAPI-渠道毛利-${data.start_date}-${data.end_date}.csv`,
                       ["渠道ID", "渠道名", "分组", "请求数", "错误数", "客户营收(USD)", "管理员自用(USD)", "上游成本(USD)", "渠道毛利(USD)", "毛利率(%)", "成本依据"],
-                      data.channels.map((ch) => [
+                      channelRows.map((ch) => [
                         ch.channel_id,
                         ch.channel_name,
                         ch.group,
@@ -269,12 +272,19 @@ export function NewAPIAnalysisWorkspace({
         refreshing={refreshing}
       />
 
-      {query.loading && !data ? <PageLoading /> : null}
-      {query.error && !data ? (
+      {query.loading && !hasAnalysis ? <PageLoading /> : null}
+      {query.error && !hasAnalysis ? (
         <ErrorAlert title={`读取 ${site.name} 经营数据失败`} message={query.error} onRetry={() => void triggerRefresh()} />
       ) : null}
 
-      {data ? (
+      {!query.loading && !query.error && !hasAnalysis ? (
+        <EmptyState
+          title={`暂无 ${site.name} 经营分析数据`}
+          description="当前实例尚未返回经营汇总快照，请确认数据源已连接后刷新重试。"
+        />
+      ) : null}
+
+      {hasAnalysis && data && summary ? (
         <>
           <div className="ops-radius border border-border/75 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
             <span>{data.cost_basis_note}</span>
@@ -288,38 +298,38 @@ export function NewAPIAnalysisWorkspace({
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
             <KpiMetricCard
               label="客户营收"
-              value={money(data.summary.customer_revenue)}
-              hint={`${data.summary.requests} 次请求 · 异常 ${data.summary.errors}`}
+              value={money(summary.customer_revenue)}
+              hint={`${summary.requests} 次请求 · 异常 ${summary.errors}`}
               icon={<Coins className="size-3.5 text-brand" />}
             />
             <KpiMetricCard
               label="管理员自用"
-              value={money(data.summary.internal_usage)}
-              hint={`总消耗 ${money(data.summary.total_usage)}`}
+              value={money(summary.internal_usage)}
+              hint={`总消耗 ${money(summary.total_usage)}`}
             />
             <KpiMetricCard
               label="上游渠道成本"
-              value={money(data.summary.upstream_cost)}
-              hint={data.summary.external_cost > 0 ? `另含外购 ${money(data.summary.external_cost)}` : "按关联折扣折算"}
+              value={money(summary.upstream_cost)}
+              hint={summary.external_cost > 0 ? `另含外购 ${money(summary.external_cost)}` : "按关联折扣折算"}
             />
             <KpiMetricCard
               label="经营利润"
-              value={money(data.summary.operating_profit)}
-              tone={data.summary.operating_profit < 0 ? "danger" : "success"}
-              hint={`毛利率 ${data.summary.customer_revenue > 0 ? `${data.summary.margin_rate.toFixed(1)}%` : "—"}`}
+              value={money(summary.operating_profit)}
+              tone={summary.operating_profit < 0 ? "danger" : "success"}
+              hint={`毛利率 ${summary.customer_revenue > 0 ? `${summary.margin_rate.toFixed(1)}%` : "—"}`}
               icon={<TrendingUp className="size-3.5 text-success" />}
             />
             <KpiMetricCard
               label="站内充值入账"
-              value={money(data.summary.topup_inflow)}
+              value={money(summary.topup_inflow)}
               hint={`区间 ${data.start_date} ~ ${data.end_date}`}
               icon={<WalletCards className="size-3.5 text-brand" />}
             />
             <KpiMetricCard
               label="净现金流"
-              value={money(data.summary.net_cashflow)}
-              tone={data.summary.net_cashflow < 0 ? "warning" : "success"}
-              hint={`上游充值 ${money(data.summary.upstream_recharge_outflow)}`}
+              value={money(summary.net_cashflow)}
+              tone={summary.net_cashflow < 0 ? "warning" : "success"}
+              hint={`上游充值 ${money(summary.upstream_recharge_outflow)}`}
             />
           </div>
 
@@ -327,14 +337,14 @@ export function NewAPIAnalysisWorkspace({
             <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
               <FinanceDailyTrendChart
                 title="日度营收与经营利润趋势"
-                subtitle={`${data.range_label} · 活跃 ${data.summary.active_days} 天`}
-                badgeText={`${data.daily.length} 天`}
+                subtitle={`${data.range_label} · 活跃 ${summary.active_days} 天`}
+                badgeText={`${dailyRows.length} 天`}
                 points={dailyPoints}
               />
               <ChannelCompareBarChart
                 title="渠道营收 vs 上游成本对比"
                 subtitle="按消耗量展示主力 NewAPI 渠道"
-                badgeText={`${data.channels.length} 渠道`}
+                badgeText={`${channelRows.length} 渠道`}
                 data={channelChartData}
                 mode="income_vs_cost"
                 primaryLabel="客户营收"
@@ -448,7 +458,7 @@ export function NewAPIAnalysisWorkspace({
                 <CardTitle className="text-sm">NewAPI 自然日经营日结明细</CardTitle>
               </CardHeader>
               <CardContent className="px-0">
-                {data.daily.length === 0 ? (
+                {dailyRows.length === 0 ? (
                   <EmptyState title="暂无日结数据" description="所选周期内没有 NewAPI 消耗或充值记录。" />
                 ) : (
                   <div className="overflow-x-auto">
@@ -478,7 +488,7 @@ export function NewAPIAnalysisWorkspace({
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {[...data.daily].reverse().map((row) => (
+                        {[...dailyRows].reverse().map((row) => (
                           <TableRow key={row.date}>
                             <TableCell className="pl-4 font-mono text-xs font-medium">{row.date}</TableCell>
                             <TableCell className="text-right font-mono text-xs tabular-nums">

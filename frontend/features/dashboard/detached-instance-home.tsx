@@ -44,7 +44,7 @@ export function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null
   if (!isNewAPI) return <StateCard title={site.name} detail="该实例尚未接入独立数据源。" />
   if (snapshot.error) return <StateCard title={`${site.name} 数据不可用`} detail={snapshot.error} />
   const data = snapshot.data
-  if (!data) return <StateCard title={`${site.name} 暂无数据`} detail="" />
+  if (!data?.summary) return <StateCard title={`${site.name} 暂无数据`} detail="" />
 
   async function toggleChannelStatus(channelID: number, currentStatus: number, name: string) {
     if (!site) return

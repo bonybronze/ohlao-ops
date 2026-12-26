@@ -160,7 +160,7 @@ export function NewAPIRuntimeWorkspace({
     return <InstanceDataNotice title={`${site.name} 实时监控不可用`} detail={snapshot.error} />
   }
 
-  if (!data) {
+  if (!data?.summary) {
     return <InstanceDataNotice title={`${site.name} 暂无监控数据`} detail="尚未获取到 NewAPI 实例快照。" />
   }
 

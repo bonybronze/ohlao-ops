@@ -17,51 +17,16 @@ import { registerDemoTransport } from '@/lib/api'
 import { getRouterBasename } from '@/lib/base-path'
 import '@/app/globals.css'
 import { initBaseSurface } from '@/lib/base-surface-preference'
+import { initPointerGlow } from '@/lib/pointer-glow'
 
 initBaseSurface()
+initPointerGlow()
 
 if (import.meta.env.VITE_DEMO_MODE === 'true') {
   registerDemoTransport(async (path, opts) => {
     const { demoApiFetch } = await import('@/lib/demo-mock')
     return demoApiFetch(path, opts)
   })
-}
-
-// 液态玻璃高光跟随：全局委托 pointermove 写 --ops-mx/--ops-my 到命中的发光层（rAF 取最新坐标，滚动中自动跳过防重排）
-if (typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {
-  const GLOW_SELECTOR =
-    ".ops-navigation-link,.ops-navigation-sublink,.ops-workspace-header,.ops-sidebar-dock,.ops-login-card,.ops-login-feature,.ops-chart-detail,[data-slot='card']"
-  let raf = 0
-  let latestEvent: PointerEvent | null = null
-  const flushGlow = () => {
-    raf = 0
-    const ev = latestEvent
-    latestEvent = null
-    if (!ev || document.documentElement.dataset.opsScrolling === 'true') return
-    let node: Element | null =
-      ev.target instanceof Element ? ev.target : (ev.target as Node | null)?.parentElement ?? null
-    let depth = 0
-    while (node && depth < 3) {
-      const hit: HTMLElement | null = node.closest(GLOW_SELECTOR)
-      if (!hit) break
-      const r = hit.getBoundingClientRect()
-      if (r.width > 0 && r.height > 0) {
-        hit.style.setProperty('--ops-mx', `${Math.round(ev.clientX - r.left)}px`)
-        hit.style.setProperty('--ops-my', `${Math.round(ev.clientY - r.top)}px`)
-      }
-      node = hit.parentElement
-      depth += 1
-    }
-  }
-  window.addEventListener(
-    'pointermove',
-    (e) => {
-      if (document.documentElement.dataset.opsScrolling === 'true') return
-      latestEvent = e
-      if (!raf) raf = requestAnimationFrame(flushGlow)
-    },
-    { passive: true },
-  )
 }
 
 const DashboardPage = lazy(() => import('@/app/page'))

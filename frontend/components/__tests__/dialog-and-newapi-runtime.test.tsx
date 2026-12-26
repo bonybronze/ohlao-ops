@@ -81,6 +81,7 @@ let mockIsMainInstance = false
 let mockSub2apiConnected = true
 let mockRuntimeSnapshot: unknown = null
 let mockHotStateSnapshot: unknown = null
+let mockAnalysisOverride: unknown = undefined
 
 const newapiAnalysis: OwnedSiteNewAPIAnalysisResponse = {
   generated_at: '2026-12-03T05:30:00Z',
@@ -247,7 +248,7 @@ vi.mock('@/lib/queries', () => ({
     refetch: vi.fn(async () => undefined),
   }),
   useOwnedSiteNewAPIAnalysis: (siteID: number | null) => ({
-    data: siteID === 7 ? newapiAnalysis : null,
+    data: mockAnalysisOverride !== undefined ? mockAnalysisOverride : siteID === 7 ? newapiAnalysis : null,
     loading: false,
     fetching: false,
     error: null,
@@ -500,5 +501,27 @@ describe('DialogContent overflow guard and NewAPI runtime dashboard', () => {
     expect(mockResp.channels).toHaveLength(4)
     expect(mockResp.channels[0]?.buckets).toHaveLength(24)
     expect(mockResp.official_status).toHaveLength(3)
+  })
+
+  it('renders empty-state fallback instead of crashing when NewAPI analysis payload lacks summary and provides demo mock', async () => {
+    mockAnalysisOverride = {}
+    try {
+      expect(() => {
+        render(
+          <MemoryRouter>
+            <NewAPIAnalysisWorkspace site={newapiSite} mode="overview" />
+          </MemoryRouter>,
+        )
+      }).not.toThrow()
+      expect(screen.getByText(/暂无 .* 经营分析数据/)).toBeInTheDocument()
+    } finally {
+      mockAnalysisOverride = undefined
+    }
+
+    const { demoApiFetch } = await import('@/lib/demo-mock')
+    const mockAnalysis = await demoApiFetch<OwnedSiteNewAPIAnalysisResponse>('/owned-sites/3/newapi-analysis?range=7d')
+    expect(mockAnalysis.summary.customer_revenue).toBeGreaterThan(0)
+    expect(mockAnalysis.daily).toHaveLength(7)
+    expect(mockAnalysis.channels.length).toBeGreaterThanOrEqual(3)
   })
 })
