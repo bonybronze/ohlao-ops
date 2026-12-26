@@ -115,7 +115,7 @@ func (s *Service) getWriter() sub2api.Writer {
 		return s.writer
 	}
 	outbox := func(ctx context.Context, tx *sql.Tx, accountID int64, payload any) error {
-		return enqueueOutbox(ctx, tx, accountID, payload)
+		return sub2api.EnqueueAccountChanged(ctx, tx, accountID, payload)
 	}
 	return sub2api.NewWriter(sub2api.WriterConfigFromEnv(s.provider, outbox))
 }
@@ -1615,24 +1615,6 @@ func formatAccountGroupNames(groupIDs []int64, names map[int64]string) string {
 		}
 	}
 	return strings.Join(parts, ", ")
-}
-
-func enqueueOutbox(ctx context.Context, exec interface {
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-}, accountID int64, payload any) error {
-	var raw any
-	if payload != nil {
-		encoded, err := json.Marshal(payload)
-		if err != nil {
-			return err
-		}
-		raw = encoded
-	}
-	_, err := exec.ExecContext(ctx, `
-		insert into scheduler_outbox (event_type, account_id, payload)
-		values ('account_changed', $1, $2)
-	`, accountID, raw)
-	return err
 }
 
 func valueTime(t *time.Time) time.Time {

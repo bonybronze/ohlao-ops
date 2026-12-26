@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/bejix/upstream-ops/backend/config"
-	"github.com/bejix/upstream-ops/backend/security"
 	"github.com/bejix/upstream-ops/backend/sub2api"
 	"github.com/gin-gonic/gin"
 )
@@ -20,9 +19,7 @@ const (
 	sub2APIBaseURLSetting  = "api_base_url"
 )
 
-var sub2DBPool = sub2api.NewDBPool(func(oldDB *sql.DB) {
-	security.ClearSub2TableCache(oldDB)
-})
+var sub2DBPool = sub2api.NewDBPool(nil)
 
 func openSub2DB(ctx context.Context) (*sql.DB, error) {
 	return sub2DBPool.Open(ctx, effectiveSub2APIDSN())
@@ -35,19 +32,12 @@ func OpenSub2Database(ctx context.Context) (*sql.DB, error) {
 	return openSub2DB(ctx)
 }
 
-// CloseExternalDatabases closes cached external PostgreSQL pools during shutdown.
+// CloseExternalDatabases closes cached external PostgreSQL/MySQL/Redis pools during shutdown.
 func CloseExternalDatabases() {
 	sub2DBPool.Close()
-	security.ClearSub2TableCache(nil)
-
-	newAPIDBCache.Lock()
-	for k, db := range newAPIDBCache.pools {
-		if db != nil {
-			_ = db.Close()
-		}
-		delete(newAPIDBCache.pools, k)
-	}
-	newAPIDBCache.Unlock()
+	sub2api.ClearTableCache(nil)
+	closeHotStateRedisPool()
+	newAPIDBPool.CloseAll()
 
 	newAPISiteSessionCache.Lock()
 	for k := range newAPISiteSessionCache.items {

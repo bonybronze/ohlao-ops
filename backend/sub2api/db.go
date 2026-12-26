@@ -48,6 +48,7 @@ func (p *DBPool) Open(ctx context.Context, dsn string) (*sql.DB, error) {
 		return p.db, nil
 	}
 	if p.db != nil {
+		ClearTableCache(p.db)
 		if p.onClose != nil {
 			p.onClose(p.db)
 		}
@@ -78,6 +79,7 @@ func (p *DBPool) Close() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.db != nil {
+		ClearTableCache(p.db)
 		if p.onClose != nil {
 			p.onClose(p.db)
 		}

@@ -1,22 +1,19 @@
 package api
 
 import (
-	"bufio"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
-	"net"
 	"net/http"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/config"
+	"github.com/bejix/upstream-ops/backend/sub2api"
 	"github.com/gin-gonic/gin"
 )
 
@@ -596,49 +593,23 @@ func ohlaoRuntimeHotStateRedisKey(cfg ohlaoRuntimeHotStateRedisConfig, window oh
 	return fmt.Sprintf("%s:%s:%d", cfg.KeyPrefix, window.Key, limit)
 }
 
-type hotStateRedisTarget struct {
-	addr     string
-	password string
-	db       int
-}
-
-type hotStatePooledRedisConn struct {
-	target   hotStateRedisTarget
-	conn     net.Conn
-	reader   *bufio.Reader
-	idleFrom time.Time
-}
-
-const (
-	hotStateRedisPoolMaxIdle = 4
-	hotStateRedisPoolIdleTTL = 60 * time.Second
-)
-
-var (
-	hotStateRedisPoolMu sync.Mutex
-	hotStateRedisIdle   []*hotStatePooledRedisConn
-)
+var hotStateRedisPool = sub2api.NewRedisPool()
 
 func closeHotStateRedisPool() {
-	hotStateRedisPoolMu.Lock()
-	idle := hotStateRedisIdle
-	hotStateRedisIdle = nil
-	hotStateRedisPoolMu.Unlock()
-	for _, item := range idle {
-		if item != nil && item.conn != nil {
-			_ = item.conn.Close()
-		}
+	hotStateRedisPool.Close()
+}
+
+func hotStateRedisTargetFromConfig(cfg ohlaoRuntimeHotStateRedisConfig) sub2api.RedisTarget {
+	return sub2api.RedisTarget{
+		Addr:     cfg.Addr,
+		Password: cfg.Password,
+		DB:       cfg.DB,
 	}
 }
 
 func ohlaoRuntimeHotStateRedisGet(ctx context.Context, cfg ohlaoRuntimeHotStateRedisConfig, key string) (*ohlaoRuntimeHotStateSnapshot, error) {
-	var raw string
-	err := withHotStateRedisConn(ctx, cfg, func(conn net.Conn, reader *bufio.Reader) error {
-		var cmdErr error
-		raw, cmdErr = redisCommandString(conn, reader, "GET", key)
-		return cmdErr
-	})
-	if errors.Is(err, errRedisNil) {
+	raw, err := hotStateRedisPool.Get(ctx, hotStateRedisTargetFromConfig(cfg), key)
+	if errors.Is(err, sub2api.ErrRedisNil) {
 		return nil, nil
 	}
 	if err != nil {
@@ -652,191 +623,7 @@ func ohlaoRuntimeHotStateRedisGet(ctx context.Context, cfg ohlaoRuntimeHotStateR
 }
 
 func ohlaoRuntimeHotStateRedisSet(ctx context.Context, cfg ohlaoRuntimeHotStateRedisConfig, key string, payload []byte) error {
-	ttl := strconv.Itoa(cfg.TTLSeconds)
-	val := string(payload)
-	return withHotStateRedisConn(ctx, cfg, func(conn net.Conn, reader *bufio.Reader) error {
-		return redisCommand(conn, reader, "SET", key, val, "EX", ttl)
-	})
-}
-
-func withHotStateRedisConn(ctx context.Context, cfg ohlaoRuntimeHotStateRedisConfig, fn func(net.Conn, *bufio.Reader) error) error {
-	entry, reused, err := acquireHotStateRedisConn(ctx, cfg)
-	if err != nil {
-		return err
-	}
-	err = fn(entry.conn, entry.reader)
-	if err == nil || errors.Is(err, errRedisNil) {
-		releaseHotStateRedisConn(entry, true)
-		return err
-	}
-	releaseHotStateRedisConn(entry, false)
-	if !reused || ctx.Err() != nil {
-		return err
-	}
-	fresh, dialErr := dialHotStateRedisConn(ctx, cfg)
-	if dialErr != nil {
-		return dialErr
-	}
-	retryErr := fn(fresh.conn, fresh.reader)
-	releaseHotStateRedisConn(fresh, retryErr == nil || errors.Is(retryErr, errRedisNil))
-	return retryErr
-}
-
-func acquireHotStateRedisConn(ctx context.Context, cfg ohlaoRuntimeHotStateRedisConfig) (*hotStatePooledRedisConn, bool, error) {
-	if cfg.Addr == "" {
-		return nil, false, errors.New("SUB2API_REDIS_ADDR is not configured")
-	}
-	target := hotStateRedisTarget{addr: cfg.Addr, password: cfg.Password, db: cfg.DB}
-	now := time.Now()
-
-	hotStateRedisPoolMu.Lock()
-	var picked *hotStatePooledRedisConn
-	var stale []*hotStatePooledRedisConn
-	kept := hotStateRedisIdle[:0]
-	for i := len(hotStateRedisIdle) - 1; i >= 0; i-- {
-		item := hotStateRedisIdle[i]
-		if item == nil || item.conn == nil || now.Sub(item.idleFrom) >= hotStateRedisPoolIdleTTL {
-			stale = append(stale, item)
-			continue
-		}
-		if picked == nil && item.target == target {
-			picked = item
-			continue
-		}
-		kept = append(kept, item)
-	}
-	// Reverse kept back to FIFO order (oldest first for eviction).
-	for l, r := 0, len(kept)-1; l < r; l, r = l+1, r-1 {
-		kept[l], kept[r] = kept[r], kept[l]
-	}
-	hotStateRedisIdle = kept
-	hotStateRedisPoolMu.Unlock()
-
-	for _, item := range stale {
-		if item != nil && item.conn != nil {
-			_ = item.conn.Close()
-		}
-	}
-	if picked != nil {
-		_ = picked.conn.SetDeadline(time.Now().Add(2 * time.Second))
-		return picked, true, nil
-	}
-	fresh, err := dialHotStateRedisConn(ctx, cfg)
-	if err != nil {
-		return nil, false, err
-	}
-	return fresh, false, nil
-}
-
-func releaseHotStateRedisConn(entry *hotStatePooledRedisConn, healthy bool) {
-	if entry == nil || entry.conn == nil {
-		return
-	}
-	if !healthy {
-		_ = entry.conn.Close()
-		return
-	}
-	_ = entry.conn.SetDeadline(time.Time{})
-	entry.idleFrom = time.Now()
-
-	var evicted *hotStatePooledRedisConn
-	hotStateRedisPoolMu.Lock()
-	if len(hotStateRedisIdle) >= hotStateRedisPoolMaxIdle {
-		evicted = hotStateRedisIdle[0]
-		copy(hotStateRedisIdle, hotStateRedisIdle[1:])
-		hotStateRedisIdle = hotStateRedisIdle[:len(hotStateRedisIdle)-1]
-	}
-	hotStateRedisIdle = append(hotStateRedisIdle, entry)
-	hotStateRedisPoolMu.Unlock()
-
-	if evicted != nil && evicted.conn != nil {
-		_ = evicted.conn.Close()
-	}
-}
-
-func dialHotStateRedisConn(ctx context.Context, cfg ohlaoRuntimeHotStateRedisConfig) (*hotStatePooledRedisConn, error) {
-	conn, reader, err := ohlaoRuntimeHotStateRedisConn(ctx, cfg)
-	if err != nil {
-		return nil, err
-	}
-	return &hotStatePooledRedisConn{
-		target: hotStateRedisTarget{addr: cfg.Addr, password: cfg.Password, db: cfg.DB},
-		conn:   conn,
-		reader: reader,
-	}, nil
-}
-
-func ohlaoRuntimeHotStateRedisConn(ctx context.Context, cfg ohlaoRuntimeHotStateRedisConfig) (net.Conn, *bufio.Reader, error) {
-	if cfg.Addr == "" {
-		return nil, nil, errors.New("SUB2API_REDIS_ADDR is not configured")
-	}
-	dialer := net.Dialer{Timeout: 1200 * time.Millisecond}
-	conn, err := dialer.DialContext(ctx, "tcp", cfg.Addr)
-	if err != nil {
-		return nil, nil, fmt.Errorf("connect redis: %w", err)
-	}
-	_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
-	reader := bufio.NewReader(conn)
-	if cfg.Password != "" {
-		if err := redisCommand(conn, reader, "AUTH", cfg.Password); err != nil {
-			_ = conn.Close()
-			return nil, nil, err
-		}
-	}
-	if cfg.DB > 0 {
-		if err := redisCommand(conn, reader, "SELECT", strconv.Itoa(cfg.DB)); err != nil {
-			_ = conn.Close()
-			return nil, nil, err
-		}
-	}
-	return conn, reader, nil
-}
-
-func redisCommand(conn net.Conn, reader *bufio.Reader, args ...string) error {
-	_, err := redisCommandString(conn, reader, args...)
-	return err
-}
-
-var errRedisNil = errors.New("redis nil")
-
-func redisCommandString(conn net.Conn, reader *bufio.Reader, args ...string) (string, error) {
-	if len(args) == 0 {
-		return "", nil
-	}
-	if _, err := fmt.Fprintf(conn, "*%d\r\n", len(args)); err != nil {
-		return "", err
-	}
-	for _, arg := range args {
-		if _, err := fmt.Fprintf(conn, "$%d\r\n%s\r\n", len(arg), arg); err != nil {
-			return "", err
-		}
-	}
-	line, err := reader.ReadString('\n')
-	if err != nil {
-		return "", err
-	}
-	line = strings.TrimRight(line, "\r\n")
-	if strings.HasPrefix(line, "-") {
-		return "", errors.New(strings.TrimPrefix(line, "-"))
-	}
-	if strings.HasPrefix(line, "+") || strings.HasPrefix(line, ":") {
-		return strings.TrimPrefix(line, line[:1]), nil
-	}
-	if strings.HasPrefix(line, "$") {
-		size, err := strconv.Atoi(strings.TrimPrefix(line, "$"))
-		if err != nil {
-			return "", err
-		}
-		if size < 0 {
-			return "", errRedisNil
-		}
-		buf := make([]byte, size+2)
-		if _, err := io.ReadFull(reader, buf); err != nil {
-			return "", err
-		}
-		return string(buf[:size]), nil
-	}
-	return "", fmt.Errorf("unexpected redis response %q", line)
+	return hotStateRedisPool.SetEX(ctx, hotStateRedisTargetFromConfig(cfg), key, payload, cfg.TTLSeconds)
 }
 
 func envBool(name string) bool {

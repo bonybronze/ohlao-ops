@@ -152,12 +152,12 @@ func TestBackendArchitectureBoundaries(t *testing.T) {
 		t.Errorf("[config-boundary] backend/sub2api must read env vars via backend/config, found: %v", sub2Metrics.envCalls)
 	}
 
-	// Ratcheted ceilings for backend/api leaky imports (Phase 3 & 4 will drive these down toward 0).
+	// Ratcheted ceilings for backend/api leaky imports (Phase 3 drove mysql=0, pq=15; Phase 4 will lower sql/gorm/pq further).
 	const (
 		maxAPISQLFiles   = 36
 		maxAPIGORMFiles  = 23
-		maxAPIPQFiles    = 16
-		maxAPIMySQLFiles = 1
+		maxAPIPQFiles    = 15
+		maxAPIMySQLFiles = 0
 	)
 	if apiMetrics.sqlFiles > maxAPISQLFiles {
 		t.Errorf("[api-ratchet] backend/api files importing database/sql = %d > max %d", apiMetrics.sqlFiles, maxAPISQLFiles)

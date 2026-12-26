@@ -20,6 +20,7 @@ import (
 
 	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/bejix/upstream-ops/backend/connector"
+	"github.com/bejix/upstream-ops/backend/newapiadmin"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/bejix/upstream-ops/backend/sub2api"
 	"github.com/gin-gonic/gin"
@@ -28,12 +29,7 @@ import (
 
 const newAPIQuotaPerUnit = 500000.0
 
-var newAPIDBCache = struct {
-	sync.Mutex
-	pools map[string]*sql.DB
-}{
-	pools: make(map[string]*sql.DB),
-}
+var newAPIDBPool = newapiadmin.NewDBPoolCache()
 
 type newAPICachedSession struct {
 	AccessToken   string
@@ -355,10 +351,7 @@ func parseNewAPISiteCredential(site *storage.OwnedSite, secret string, overrideU
 }
 
 func isLikelyPostgresDSN(raw string) bool {
-	lower := strings.ToLower(strings.TrimSpace(raw))
-	return strings.HasPrefix(lower, "postgres://") ||
-		strings.HasPrefix(lower, "postgresql://") ||
-		(strings.Contains(lower, "host=") && strings.Contains(lower, "dbname="))
+	return newapiadmin.IsLikelyPostgresDSN(raw)
 }
 
 func isAllDigits(s string) bool {
@@ -825,54 +818,7 @@ func requireWritableNewAPISite(c *gin.Context, d *Deps) (*storage.OwnedSite, new
 }
 
 func openNewAPIInstanceDBForDSN(ctx context.Context, dsn string) (*sql.DB, error) {
-	dsn = strings.TrimSpace(dsn)
-	if dsn == "" {
-		return nil, errors.New("NewAPI instance data source is not configured")
-	}
-	driver, normalizedDSN, ok := parseNewAPIDatabaseDSN(dsn)
-	if !ok {
-		return nil, errors.New("不支持的 NewAPI 数据库连接串格式（仅支持 PostgreSQL postgres:// 或 MySQL mysql:// / user:pass@tcp(host:3306)/db）")
-	}
-	cacheKey := driver + "|" + normalizedDSN
-	newAPIDBCache.Lock()
-	if existing, ok := newAPIDBCache.pools[cacheKey]; ok && existing != nil {
-		newAPIDBCache.Unlock()
-		return existing, nil
-	}
-	newAPIDBCache.Unlock()
-
-	db, err := sql.Open(driver, normalizedDSN)
-	if err != nil {
-		return nil, err
-	}
-	db.SetMaxOpenConns(4)
-	db.SetMaxIdleConns(2)
-	db.SetConnMaxLifetime(5 * time.Minute)
-	db.SetConnMaxIdleTime(2 * time.Minute)
-	if err := db.PingContext(ctx); err != nil {
-		_ = db.Close()
-		return nil, err
-	}
-	registerNewAPIDBDialect(db, driver)
-
-	newAPIDBCache.Lock()
-	defer newAPIDBCache.Unlock()
-	if existing, ok := newAPIDBCache.pools[cacheKey]; ok && existing != nil {
-		unregisterNewAPIDBDialect(db)
-		_ = db.Close()
-		return existing, nil
-	}
-	// Cap total cached pools to avoid unbounded leaks if DSNs are edited repeatedly.
-	if len(newAPIDBCache.pools) >= 16 {
-		for k, old := range newAPIDBCache.pools {
-			unregisterNewAPIDBDialect(old)
-			_ = old.Close()
-			delete(newAPIDBCache.pools, k)
-			break
-		}
-	}
-	newAPIDBCache.pools[cacheKey] = db
-	return db, nil
+	return newAPIDBPool.Open(ctx, dsn)
 }
 
 func loadOwnedSiteNewAPISnapshot(ctx context.Context, db *sql.DB, siteID uint, siteName string) (ownedSiteNewAPISnapshot, error) {

@@ -11,13 +11,13 @@ import (
 	"runtime"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 
 	"github.com/bejix/upstream-ops/backend/auth"
 	"github.com/bejix/upstream-ops/backend/notify"
 	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/bejix/upstream-ops/backend/sub2api"
 	"github.com/lib/pq"
 	"gorm.io/gorm"
 )
@@ -2225,75 +2225,14 @@ func (e *Engine) hydratePersistedAlerts(alerts []ThreatAlert, now time.Time) {
 	}
 }
 
-const sub2TableCacheTTL = 5 * time.Minute
-
-type sub2TableCacheEntry struct {
-	expiresAt time.Time
-	tables    map[string]bool
-}
-
-var (
-	sub2TableCacheMu sync.Mutex
-	sub2TableCache   = map[*sql.DB]sub2TableCacheEntry{}
-)
-
 // ClearSub2TableCache drops cached Sub2API table existence entries for db
 // (or all cached DB pools when db is nil).
 func ClearSub2TableCache(db *sql.DB) {
-	sub2TableCacheMu.Lock()
-	defer sub2TableCacheMu.Unlock()
-	if db == nil {
-		clear(sub2TableCache)
-		return
-	}
-	delete(sub2TableCache, db)
+	sub2api.ClearTableCache(db)
 }
 
 func resolveSub2Tables(ctx context.Context, db *sql.DB, names []string) map[string]bool {
-	now := time.Now()
-	sub2TableCacheMu.Lock()
-	if entry, ok := sub2TableCache[db]; ok && now.Before(entry.expiresAt) {
-		allPresent := true
-		out := make(map[string]bool, len(names))
-		for _, name := range names {
-			val, exists := entry.tables[name]
-			if !exists {
-				allPresent = false
-				break
-			}
-			out[name] = val
-		}
-		if allPresent {
-			sub2TableCacheMu.Unlock()
-			return out
-		}
-	}
-	sub2TableCacheMu.Unlock()
-
-	has, ok := batchQuerySub2Tables(ctx, db, names)
-	if !ok {
-		has = make(map[string]bool, len(names))
-		for _, tbl := range names {
-			has[tbl] = sub2TableExists(ctx, db, tbl)
-		}
-	}
-
-	copied := make(map[string]bool, len(has))
-	for k, v := range has {
-		copied[k] = v
-	}
-	sub2TableCacheMu.Lock()
-	for cachedDB, entry := range sub2TableCache {
-		if !now.Before(entry.expiresAt) {
-			delete(sub2TableCache, cachedDB)
-		}
-	}
-	sub2TableCache[db] = sub2TableCacheEntry{
-		expiresAt: now.Add(sub2TableCacheTTL),
-		tables:    copied,
-	}
-	sub2TableCacheMu.Unlock()
-	return has
+	return sub2api.ResolveTables(ctx, db, names)
 }
 
 func isPaymentFulfillmentRedeemCode(code, rtype string) bool {
@@ -2358,77 +2297,7 @@ func buildRedeemAnomalyQuery(hasOrderCrossCheck, hasBonusAmount bool) string {
 }
 
 func sub2TableColumns(ctx context.Context, db *sql.DB, table string, cols []string) map[string]bool {
-	out := map[string]bool{}
-	if db == nil || table == "" || len(cols) == 0 {
-		return out
-	}
-	placeholders := make([]string, len(cols))
-	args := make([]any, 0, len(cols)+1)
-	args = append(args, table)
-	for i, col := range cols {
-		placeholders[i] = fmt.Sprintf("$%d", i+2)
-		args = append(args, col)
-	}
-	qCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
-	defer cancel()
-	query := "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND column_name IN (" + strings.Join(placeholders, ", ") + ")"
-	rows, err := db.QueryContext(qCtx, query, args...)
-	if err != nil {
-		return out
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var col string
-		if rows.Scan(&col) == nil {
-			out[col] = true
-		}
-	}
-	return out
-}
-
-func batchQuerySub2Tables(ctx context.Context, db *sql.DB, names []string) (map[string]bool, bool) {
-	if db == nil || len(names) == 0 {
-		return nil, false
-	}
-	placeholders := make([]string, len(names))
-	args := make([]any, len(names))
-	for i, name := range names {
-		placeholders[i] = fmt.Sprintf("$%d", i+1)
-		args[i] = name
-	}
-	qCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	query := "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN (" + strings.Join(placeholders, ", ") + ")"
-	rows, err := db.QueryContext(qCtx, query, args...)
-	if err != nil {
-		return nil, false
-	}
-	defer rows.Close()
-
-	out := make(map[string]bool, len(names))
-	for _, name := range names {
-		out[name] = false
-	}
-	for rows.Next() {
-		var tbl string
-		if err := rows.Scan(&tbl); err == nil {
-			out[tbl] = true
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, false
-	}
-	return out, true
-}
-
-func sub2TableExists(ctx context.Context, db *sql.DB, table string) bool {
-	var exists bool
-	qCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	if err := db.QueryRowContext(qCtx, "SELECT to_regclass('public.' || $1) IS NOT NULL", table).Scan(&exists); err != nil {
-		return false
-	}
-	return exists
+	return sub2api.TableColumns(ctx, db, table, cols)
 }
 
 func queryRowTimeout(ctx context.Context, db *sql.DB, query string, args []any, dest ...any) error {

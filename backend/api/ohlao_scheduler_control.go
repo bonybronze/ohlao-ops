@@ -919,30 +919,15 @@ type ohlaoSQLExecer interface {
 }
 
 func enqueueOHLaoSchedulerAccountChanged(ctx context.Context, exec ohlaoSQLExecer, accountID int64, payload any) error {
-	return enqueueOHLaoSchedulerOutbox(ctx, exec, "account_changed", &accountID, nil, payload)
+	return sub2api.EnqueueAccountChanged(ctx, exec, accountID, payload)
 }
 
 func enqueueOHLaoSchedulerFullRebuild(ctx context.Context, exec ohlaoSQLExecer, payload any) error {
-	return enqueueOHLaoSchedulerOutbox(ctx, exec, "full_rebuild", nil, nil, payload)
+	return sub2api.EnqueueFullRebuild(ctx, exec, payload)
 }
 
 func enqueueOHLaoSchedulerOutbox(ctx context.Context, exec ohlaoSQLExecer, eventType string, accountID *int64, groupID *int64, payload any) error {
-	if exec == nil {
-		return nil
-	}
-	var payloadArg any
-	if payload != nil {
-		encoded, err := json.Marshal(payload)
-		if err != nil {
-			return err
-		}
-		payloadArg = encoded
-	}
-	_, err := exec.ExecContext(ctx, `
-		insert into scheduler_outbox (event_type, account_id, group_id, payload)
-		values ($1, $2, $3, $4)
-	`, eventType, accountID, groupID, payloadArg)
-	return err
+	return sub2api.EnqueueOutbox(ctx, exec, eventType, accountID, groupID, payload)
 }
 
 func formatWeightBound(value float64) string {
