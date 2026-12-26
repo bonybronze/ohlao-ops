@@ -445,10 +445,10 @@ func buildModelReferenceMap(offers []EnrichedUpstreamModelOffer, localRefs map[s
 		outQ int64
 	}
 	type modelVotes struct {
-		isCN           bool
-		stdVotes       map[pricePairKey]int
-		stdChannels    map[pricePairKey]map[uint]bool
-		stdSample      map[pricePairKey][2]float64
+		isCN        bool
+		stdVotes    map[pricePairKey]int
+		stdChannels map[pricePairKey]map[uint]bool
+		stdSample   map[pricePairKey][2]float64
 		offVotes    map[pricePairKey]int
 		offSample   map[pricePairKey][2]float64
 	}

@@ -1,5 +1,3 @@
-"use client"
-
 import { Fragment, memo, useEffect, useMemo, useState } from "react"
 import {
   AlertTriangle,

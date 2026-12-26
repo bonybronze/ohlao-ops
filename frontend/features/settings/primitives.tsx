@@ -1,5 +1,3 @@
-"use client"
-
 import type { ReactNode } from "react"
 import { Bell, KeyRound, Router, type LucideIcon } from "lucide-react"
 import { Input } from "@/components/ui/input"

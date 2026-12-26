@@ -1,5 +1,3 @@
-"use client"
-
 import { useId } from "react"
 import { monotoneCubicPath } from "@ai-design-system/effects"
 import { ChevronRight } from "lucide-react"

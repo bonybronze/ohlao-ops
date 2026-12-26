@@ -1,5 +1,3 @@
-"use client"
-
 import { useEffect, useState } from "react"
 import { Copy, Database, KeyRound, Loader2, PlugZap, RotateCcw, ShieldCheck, Trash2 } from "lucide-react"
 import { toast } from "sonner"

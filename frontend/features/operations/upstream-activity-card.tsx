@@ -1,5 +1,3 @@
-"use client"
-
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { Bell, CheckCheck, ExternalLink, X } from "lucide-react"

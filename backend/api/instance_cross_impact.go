@@ -11,17 +11,17 @@ import (
 )
 
 type crossGatewayChannelImpact struct {
-	ChannelID         uint     `json:"channel_id"`
-	ChannelName       string   `json:"channel_name"`
-	Host              string   `json:"host"`
-	LastBalance       *float64 `json:"last_balance,omitempty"`
-	MonitorEnabled    bool     `json:"monitor_enabled"`
-	Sub2AccountCount  int      `json:"sub2_account_count"`
-	Sub2Groups        []string `json:"sub2_groups"`
-	NewAPIChannelCount int     `json:"newapi_channel_count"`
-	NewAPISites       []string `json:"newapi_sites"`
-	NewAPIGroups      []string `json:"newapi_groups"`
-	DualShared        bool     `json:"dual_shared"`
+	ChannelID          uint     `json:"channel_id"`
+	ChannelName        string   `json:"channel_name"`
+	Host               string   `json:"host"`
+	LastBalance        *float64 `json:"last_balance,omitempty"`
+	MonitorEnabled     bool     `json:"monitor_enabled"`
+	Sub2AccountCount   int      `json:"sub2_account_count"`
+	Sub2Groups         []string `json:"sub2_groups"`
+	NewAPIChannelCount int      `json:"newapi_channel_count"`
+	NewAPISites        []string `json:"newapi_sites"`
+	NewAPIGroups       []string `json:"newapi_groups"`
+	DualShared         bool     `json:"dual_shared"`
 }
 
 func getInstancesCrossImpact(c *gin.Context, d *Deps) {

@@ -1,5 +1,3 @@
-"use client"
-
 import { useEffect, useMemo, useState } from "react"
 import { Activity, Loader2, RotateCcw, Trash2, UserMinus, UserPlus } from "lucide-react"
 import { toast } from "sonner"

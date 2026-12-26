@@ -1,5 +1,3 @@
-"use client"
-
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { ChevronDown, RefreshCw } from "lucide-react"

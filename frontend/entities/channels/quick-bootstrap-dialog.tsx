@@ -1,5 +1,3 @@
-"use client"
-
 import { useState, type FormEvent } from "react"
 import { CheckCircle2, ChevronDown, Loader2, Sparkles, Wand2 } from "lucide-react"
 import { toast } from "sonner"

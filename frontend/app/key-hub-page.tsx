@@ -1,5 +1,3 @@
-"use client"
-
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { Database, KeyRound, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"

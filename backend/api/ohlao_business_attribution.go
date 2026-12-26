@@ -632,4 +632,3 @@ func defaultBusinessAttributionLabel(kind string, baseURL string, accountName st
 		return "OAuth账号集合"
 	}
 }
-

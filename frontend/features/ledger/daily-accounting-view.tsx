@@ -1,5 +1,3 @@
-"use client"
-
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Calculator, ChevronDown, ChevronRight, ReceiptText } from "lucide-react"
 import { toast } from "sonner"

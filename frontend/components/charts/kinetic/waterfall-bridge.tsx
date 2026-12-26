@@ -1,5 +1,3 @@
-"use client"
-
 import { memo, useEffect, useMemo, useRef, useState } from "react"
 import { money } from "@/lib/format"
 import { cn } from "@/lib/utils"

@@ -1,5 +1,3 @@
-"use client"
-
 import { useCallback, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { RefreshCw, Send, ShieldCheck, SlidersHorizontal } from "lucide-react"
@@ -11,7 +9,7 @@ import { Segmented } from "@/components/ui/segmented"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ErrorAlert } from "@/components/ui/state-feedback"
 import { InstanceDataNotice } from "@/entities/workspace/instance-data-notice"
-import { apiFetch } from "@/lib/api"
+import { ackSecurityEvent, scanSecurityOverview, updateSecurityPolicy } from "@/features/security/api"
 import { splitLines } from "@/lib/form-parsers"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
@@ -21,7 +19,6 @@ import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { cn } from "@/lib/utils"
 import type {
   SecurityCategory,
-  SecurityOverviewResponse,
   SecurityPolicy,
   SecurityThreatAlert,
 } from "@/lib/api-types"
@@ -144,10 +141,7 @@ export default function SecurityPage() {
   async function triggerScan(pushNotify: boolean) {
     setScanning(true)
     try {
-      const next = await apiFetch<SecurityOverviewResponse>("/ohlao/security/scan", {
-        method: "POST",
-        body: JSON.stringify({ window: windowKey, notify: pushNotify }),
-      })
+      const next = await scanSecurityOverview(windowKey, pushNotify)
       overview.setData(next)
       setCountdownResetKey((k) => k + 1)
       toast.success(pushNotify ? "安全扫描完成，高危项已触发多渠道报警" : "实时安全扫描已完成")
@@ -165,10 +159,7 @@ export default function SecurityPage() {
     if (!targetItem.id) {
       setScanning(true)
       try {
-        const scanned = await apiFetch<SecurityOverviewResponse>("/ohlao/security/scan", {
-          method: "POST",
-          body: JSON.stringify({ window: windowKey, notify: false }),
-        })
+        const scanned = await scanSecurityOverview(windowKey, false)
         overview.setData(scanned)
         baseData = scanned
         const matched = (scanned.alerts ?? []).find(
@@ -202,10 +193,7 @@ export default function SecurityPage() {
     }
     setAckingId(targetID)
     try {
-      await apiFetch(`/ohlao/security/events/${targetID}/ack`, {
-        method: "POST",
-        body: JSON.stringify({ acknowledged: nextAck }),
-      })
+      await ackSecurityEvent(targetID, nextAck)
       if (skipUndoToast) {
         toast.success(nextAck ? "已撤销，恢复为已处理" : "已撤销，恢复为待处理告警")
       } else {
@@ -234,10 +222,7 @@ export default function SecurityPage() {
             .filter(Boolean),
         ),
       )
-      await apiFetch<SecurityPolicy>("/ohlao/security/policy", {
-        method: "PUT",
-        body: JSON.stringify({ ...draft, trusted_ips }),
-      })
+      await updateSecurityPolicy({ ...draft, trusted_ips })
       toast.success("安全防护阈值与报警策略已保存")
       setPolicyOpen(false)
       void overview.refetch()
@@ -263,10 +248,7 @@ export default function SecurityPage() {
     }
     setUpdatingTrustedIP(target)
     try {
-      await apiFetch<SecurityPolicy>("/ohlao/security/policy", {
-        method: "PUT",
-        body: JSON.stringify({ ...data.policy, trusted_ips: next }),
-      })
+      await updateSecurityPolicy({ ...data.policy, trusted_ips: next })
       if (skipUndoToast) {
         toast.success(`已撤销，${target} 已恢复加入白名单`)
       } else {
@@ -296,10 +278,7 @@ export default function SecurityPage() {
     }
     setUpdatingTrustedIP(target)
     try {
-      await apiFetch<SecurityPolicy>("/ohlao/security/policy", {
-        method: "PUT",
-        body: JSON.stringify({ ...data.policy, trusted_ips: next }),
-      })
+      await updateSecurityPolicy({ ...data.policy, trusted_ips: next })
       if (skipUndoToast) {
         toast.success(`已撤销，${target} 已移出白名单`)
       } else {

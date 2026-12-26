@@ -1,5 +1,3 @@
-"use client"
-
 import { RefreshCw, WifiOff } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { LoginPage } from "@/components/auth/login-page"

@@ -47,15 +47,15 @@ func TestComputeOHLaoGroupQuotaSummariesDeduplicatesSharedChannelsAndAggregatesO
 		// Group 20 is pure OAuth (Codex) with no bound upstream dollar balance
 		{
 			ID: 201, Status: "active", Schedulable: true, Priority: 25,
-			ExtraJSON: `{"codex_5h_used_percent":20}`,
+			ExtraJSON:        `{"codex_5h_used_percent":20}`,
 			SessionWindowEnd: &future,
-			GroupIDs:  []int64{20},
+			GroupIDs:         []int64{20},
 		},
 		{
 			ID: 202, Status: "active", Schedulable: true, Priority: 40,
-			ExtraJSON: `{"codex_5h_used_percent":40}`,
+			ExtraJSON:        `{"codex_5h_used_percent":40}`,
 			SessionWindowEnd: &future,
-			GroupIDs:  []int64{20},
+			GroupIDs:         []int64{20},
 		},
 	}
 

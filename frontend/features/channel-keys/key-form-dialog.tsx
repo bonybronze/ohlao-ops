@@ -1,5 +1,3 @@
-"use client"
-
 import type { Dispatch, FormEvent, SetStateAction } from "react"
 import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"

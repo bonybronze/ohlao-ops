@@ -1,5 +1,3 @@
-"use client"
-
 import { useMemo } from "react"
 import { ChannelCards as OperationsChannelCards } from "@/features/channels/channel-cards"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"

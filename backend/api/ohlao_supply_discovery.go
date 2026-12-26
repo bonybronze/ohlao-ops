@@ -21,21 +21,21 @@ import (
 )
 
 type supplyOffer struct {
-	siteID      uint
-	NeedsQuota  bool                      `json:"needs_quota,omitempty"`
-	Source      string                    `json:"source"`
-	Revision    string                    `json:"revision"`
-	GroupID     int64                     `json:"group_id"`
-	ChannelID   uint                      `json:"channel_id"`
-	Channel     string                    `json:"channel"`
-	Host        string                    `json:"host"`
-	Independent bool                      `json:"independent"`
-	Upstream    string                    `json:"upstream"`
-	UpstreamID  int64                     `json:"upstream_id"`
-	Covered     []string                  `json:"covered"`
-	Missing     []string                  `json:"missing"`
-	Billing     []string                  `json:"billing"`
-	Cost        float64                   `json:"cost"`
+	siteID         uint
+	NeedsQuota     bool                      `json:"needs_quota,omitempty"`
+	Source         string                    `json:"source"`
+	Revision       string                    `json:"revision"`
+	GroupID        int64                     `json:"group_id"`
+	ChannelID      uint                      `json:"channel_id"`
+	Channel        string                    `json:"channel"`
+	Host           string                    `json:"host"`
+	Independent    bool                      `json:"independent"`
+	Upstream       string                    `json:"upstream"`
+	UpstreamID     int64                     `json:"upstream_id"`
+	Covered        []string                  `json:"covered"`
+	Missing        []string                  `json:"missing"`
+	Billing        []string                  `json:"billing"`
+	Cost           float64                   `json:"cost"`
 	Status         string                    `json:"status"`
 	KeyID          int64                     `json:"key_id,omitempty"`
 	AccountID      int64                     `json:"account_id,omitempty"`
@@ -47,9 +47,9 @@ type supplyOffer struct {
 	LastRequestAt  *time.Time                `json:"last_request_at,omitempty"`
 	TelemetryKnown bool                      `json:"telemetry_known,omitempty"`
 	Block          string                    `json:"block,omitempty"`
-	Pool        *storage.OHLaoSupplyEntry `json:"pool,omitempty"`
-	ch          storage.Channel
-	target      OHLaoGroupEconomicsRow
+	Pool           *storage.OHLaoSupplyEntry `json:"pool,omitempty"`
+	ch             storage.Channel
+	target         OHLaoGroupEconomicsRow
 }
 
 func supplyHash(v any) string { b, _ := json.Marshal(v); return fmt.Sprintf("%x", sha256.Sum256(b)) }

@@ -1,5 +1,3 @@
-"use client"
-
 import { useEffect, useMemo, useState } from "react"
 import { CreditCard, RefreshCw } from "lucide-react"
 import {

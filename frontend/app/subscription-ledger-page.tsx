@@ -9,8 +9,7 @@ import { PageHeader } from "@/components/ui/page-header"
 import { Segmented } from "@/components/ui/segmented"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Skeleton } from "@/components/ui/skeleton"
-import { InstanceDataNotice } from "@/entities/workspace/instance-data-notice"
-import { Sub2APIRequiredNotice } from "@/entities/workspace/sub2api-required-notice"
+import { InstanceGate } from "@/entities/workspace/instance-gate"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useOHLaoSubscriptionLedger, useSystemCapabilities } from "@/lib/queries"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
@@ -64,23 +63,13 @@ export default function SubscriptionLedgerPage() {
   const orderCount = summary?.orders ?? 0
   const orders = ledger.data?.orders ?? []
 
-  if (!isMainInstance) {
-    return (
-      <div className="space-y-3">
-        <InstanceDataNotice
-          title="当前副站尚未接入独立套餐账"
-          detail={`当前选择的实例（${selectedInstanceID}）不会回退展示 Sub2API 主站的套餐数据。`}
-        />
-      </div>
-    )
-  }
-
-  if (capabilities.data && !capabilities.data.sub2api_connected) {
-    return <Sub2APIRequiredNotice feature="套餐与活跃订阅核账" />
-  }
-
   return (
-    <div className="space-y-4">
+    <InstanceGate
+      feature="套餐与活跃订阅核账"
+      detachedTitle="当前副站尚未接入独立套餐账"
+      detachedDetail={`当前选择的实例（${selectedInstanceID}）不会回退展示 Sub2API 主站的套餐数据。`}
+    >
+      <div className="space-y-4">
       <PageHeader
         icon={<PackageCheck className="size-4" />}
         title="套餐与订阅账本"
@@ -362,6 +351,7 @@ export default function SubscriptionLedgerPage() {
           )}
         </CardContent>
       </Card>
-    </div>
+      </div>
+    </InstanceGate>
   )
 }

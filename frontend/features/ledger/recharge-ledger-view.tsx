@@ -1,5 +1,3 @@
-"use client"
-
 import { useEffect, useMemo, useRef, useState } from "react"
 import { AlertTriangle, ArrowUpRight, CheckCircle2, CircleAlert, History, ListChecks, RefreshCw, WalletCards } from "lucide-react"
 import { toast } from "sonner"

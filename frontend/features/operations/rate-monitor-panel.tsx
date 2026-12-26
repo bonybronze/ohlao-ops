@@ -1,5 +1,3 @@
-"use client"
-
 import { memo, useEffect, useMemo, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 import { ChevronRight } from "lucide-react"

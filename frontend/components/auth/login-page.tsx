@@ -1,5 +1,3 @@
-"use client"
-
 import { useEffect, useState, type FormEvent } from "react"
 import { Activity, AlertCircle, ArrowRight, Check, Eye, EyeOff, Loader2, ReceiptText, ShieldCheck } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"

@@ -1,5 +1,3 @@
-"use client"
-
 import { Check, Filter, RotateCcw } from "lucide-react"
 import {
   DEFAULT_IGNORED_ERROR_CLASSES,

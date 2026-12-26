@@ -1,5 +1,3 @@
-"use client"
-
 import { memo, useMemo, type ReactNode } from "react"
 import { ArrowUpRight, CircleDollarSign, DollarSign, Scale, ShieldCheck } from "lucide-react"
 import { RollingNumber } from "@/components/charts/kinetic"

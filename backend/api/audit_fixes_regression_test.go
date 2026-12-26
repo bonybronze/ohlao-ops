@@ -635,8 +635,10 @@ type preflightCascadeTestConn struct {
 	queries *[]string
 }
 
-func (*preflightCascadeTestConn) Prepare(string) (driver.Stmt, error) { return nil, errors.New("unused") }
-func (*preflightCascadeTestConn) Close() error                        { return nil }
+func (*preflightCascadeTestConn) Prepare(string) (driver.Stmt, error) {
+	return nil, errors.New("unused")
+}
+func (*preflightCascadeTestConn) Close() error { return nil }
 func (*preflightCascadeTestConn) Begin() (driver.Tx, error) {
 	return nil, errors.New("inspectSub2DBPermissions should not hold a shared transaction across probes")
 }

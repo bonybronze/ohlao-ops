@@ -1,5 +1,3 @@
-"use client"
-
 import { useMemo } from "react"
 import { BalanceOverview } from "@/features/dashboard/balance-overview"
 import { BottomPanels } from "@/features/dashboard/bottom-panels"

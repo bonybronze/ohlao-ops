@@ -1,5 +1,3 @@
-"use client"
-
 import { useEffect, useMemo, useState, type FormEvent } from "react"
 import { AlertTriangle, Check, Link2, Loader2, Send, Unlink } from "lucide-react"
 import { toast } from "sonner"

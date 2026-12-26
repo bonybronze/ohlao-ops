@@ -1,5 +1,3 @@
-"use client"
-
 import { useCallback, useEffect, useState } from "react"
 import { Check, Loader2, Play, RotateCcw, ShieldAlert, X } from "lucide-react"
 import { toast } from "sonner"

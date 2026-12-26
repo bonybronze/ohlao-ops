@@ -1,5 +1,3 @@
-"use client"
-
 import { memo, useMemo, useState } from "react"
 import { Segmented } from "@/components/ui/segmented"
 import { KineticCard, UiLiveSpreadChart, type LiveSpreadPoint, type LiveSpreadSummaryStat } from "@/components/charts/kinetic"

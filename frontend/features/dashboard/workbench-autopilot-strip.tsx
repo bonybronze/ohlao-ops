@@ -1,5 +1,3 @@
-"use client"
-
 import { memo } from "react"
 import { Link } from "react-router-dom"
 import { ArrowRight, Bot, Database, Globe2, ShieldAlert, ShieldCheck } from "lucide-react"

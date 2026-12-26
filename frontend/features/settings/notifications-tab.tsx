@@ -1,5 +1,3 @@
-"use client"
-
 import { Bell, Plus, Send } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"

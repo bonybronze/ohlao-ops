@@ -1,5 +1,3 @@
-"use client"
-
 import { Activity, ChevronRight, Layers3, LayoutGrid, List, ListChecks, Lock, Search, Unlock, UserPlus } from "lucide-react"
 import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"

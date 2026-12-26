@@ -1,5 +1,3 @@
-"use client"
-
 import { memo, useMemo, useState } from "react"
 import { UiBadge, UiBulletBar } from "@ai-design-system/react/core"
 import {

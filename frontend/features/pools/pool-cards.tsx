@@ -1,6 +1,4 @@
-﻿"use client"
-
-import { useMemo, useState, type ReactNode } from "react"
+﻿import { useMemo, useState, type ReactNode } from "react"
 import { ChevronDown, Pencil, RefreshCw, Trash2 } from "lucide-react"
 import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"

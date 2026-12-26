@@ -1,5 +1,3 @@
-"use client"
-
 import { createScrollRestoration } from "@ai-design-system/effects"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { workspaceRouteAvailable } from "@/lib/ops-navigation"

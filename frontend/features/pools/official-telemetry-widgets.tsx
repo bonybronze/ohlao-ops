@@ -1,5 +1,3 @@
-"use client"
-
 import { memo, useMemo, useState } from "react"
 import { Activity } from "lucide-react"
 import { UiBadge } from "@ai-design-system/react/core"

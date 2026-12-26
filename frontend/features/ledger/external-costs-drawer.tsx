@@ -1,5 +1,3 @@
-"use client"
-
 import { deferredDelete } from "@/lib/undo-stack"
 import { useState, type FormEvent } from "react"
 import { Plus, ReceiptText, Trash2 } from "lucide-react"

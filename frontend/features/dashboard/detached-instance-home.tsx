@@ -1,5 +1,3 @@
-"use client"
-
 import { useState } from "react"
 import { Activity, AlertTriangle, CircleDollarSign, Clock3, KeyRound, Loader2, Power, Server, Settings2, Users, Zap } from "lucide-react"
 import { toast } from "sonner"

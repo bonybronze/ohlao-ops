@@ -20,8 +20,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { toast } from "sonner"
-import { apiFetch } from "@/lib/api"
-import type { AppVersion } from "@/lib/api-types"
+import { checkAppVersion } from "@/lib/system-api"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useAppVersion, useOHLaoAutopilotOverview, useSystemCapabilities } from "@/lib/queries"
 import { workspaceRouteAvailable, workspaceNavigationGroups, workspaceSection, workspaceSidebarSubPath } from "@/lib/ops-navigation"
@@ -88,7 +87,7 @@ export function WorkspaceSidebar() {
   async function handleCheckVersion() {
     setCheckingVersion(true)
     try {
-      const result = await apiFetch<AppVersion>("/version?force=1")
+      const result = await checkAppVersion()
       version.setData?.(result)
       if (result.update_error) {
         toast.error(result.update_error)

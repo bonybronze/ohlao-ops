@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	autopilotKindSampleLoss        = "sample_loss"
-	autopilotKindSampleLowMargin   = "sample_low_margin"
-	autopilotKindMarginObservation = "sample_margin_observation"
+	autopilotKindSampleLoss         = "sample_loss"
+	autopilotKindSampleLowMargin    = "sample_low_margin"
+	autopilotKindMarginObservation  = "sample_margin_observation"
 	autopilotKindPriceIncrease      = "upstream_price_increase"
 	autopilotSlightLossPct          = 1.0
 	autopilotMinSampleLossCNY       = 0.35

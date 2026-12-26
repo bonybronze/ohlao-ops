@@ -258,14 +258,14 @@ type ginRecorderWrapper struct {
 	*mockHijackResponseWriter
 }
 
-func (g *ginRecorderWrapper) Unwrap() http.ResponseWriter      { return g.mockHijackResponseWriter }
-func (g *ginRecorderWrapper) CloseNotify() <-chan bool         { return nil }
-func (g *ginRecorderWrapper) Status() int                      { return g.Code }
-func (g *ginRecorderWrapper) Size() int                        { return g.Body.Len() }
+func (g *ginRecorderWrapper) Unwrap() http.ResponseWriter       { return g.mockHijackResponseWriter }
+func (g *ginRecorderWrapper) CloseNotify() <-chan bool          { return nil }
+func (g *ginRecorderWrapper) Status() int                       { return g.Code }
+func (g *ginRecorderWrapper) Size() int                         { return g.Body.Len() }
 func (g *ginRecorderWrapper) WriteString(s string) (int, error) { return g.Write([]byte(s)) }
-func (g *ginRecorderWrapper) Written() bool                    { return g.Code != 0 }
-func (g *ginRecorderWrapper) WriteHeaderNow()                  {}
-func (g *ginRecorderWrapper) Pusher() http.Pusher              { return nil }
+func (g *ginRecorderWrapper) Written() bool                     { return g.Code != 0 }
+func (g *ginRecorderWrapper) WriteHeaderNow()                   {}
+func (g *ginRecorderWrapper) Pusher() http.Pusher               { return nil }
 
 func TestGzipResponseWriterHijackAndUnwrap(t *testing.T) {
 	base := &mockHijackResponseWriter{ResponseRecorder: httptest.NewRecorder()}

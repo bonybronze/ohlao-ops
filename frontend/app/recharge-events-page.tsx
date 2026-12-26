@@ -1,5 +1,3 @@
-"use client"
-
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { RechargeLedgerView } from "@/features/ledger/recharge-ledger-view"
 

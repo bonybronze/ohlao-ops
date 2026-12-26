@@ -1,5 +1,3 @@
-"use client"
-
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 import { BrainCircuit, KeyRound, Play, RotateCcw, Save } from "lucide-react"

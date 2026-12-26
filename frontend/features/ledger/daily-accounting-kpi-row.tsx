@@ -1,5 +1,3 @@
-"use client"
-
 import { Calculator, CalendarDays, CheckCircle2 } from "lucide-react"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { money } from "@/lib/format"

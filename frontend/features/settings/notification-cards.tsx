@@ -1,5 +1,3 @@
-"use client"
-
 import { PencilLine, Trash2 } from "lucide-react"
 import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"

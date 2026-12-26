@@ -126,30 +126,30 @@ func isNetworkFailure(text string) bool {
 }
 
 type Metrics struct {
-	Attempts1m          int64
-	Successes1m         int64
-	HardErrors1m        int64
-	SoftErrors1m        int64
-	RateLimitErrors1m   int64
-	RateLimitErrors15m  int64
-	ModelErrors1m       int64
-	SourceErrorRate1m   float64
-	Attempts15m         int64
-	Successes15m        int64
-	SourceErrors15m     int64
-	SourceErrorRate15m  float64
-	ConsecutiveFailures int
-	ConsecutiveHard     int
-	ShortTTFTP90Ms      int64
-	LongTTFTP90Ms       int64
-	ShortSlow           bool
-	LongSlow            bool
-	ProfitSamples1h     int64
-	ProfitKnown         bool
-	ProfitMargin1h      float64
-	ProfitPerRequest1h  float64
-	CostSource          string
-	DiscountRate        float64
+	Attempts1m             int64
+	Successes1m            int64
+	HardErrors1m           int64
+	SoftErrors1m           int64
+	RateLimitErrors1m      int64
+	RateLimitErrors15m     int64
+	ModelErrors1m          int64
+	SourceErrorRate1m      float64
+	Attempts15m            int64
+	Successes15m           int64
+	SourceErrors15m        int64
+	SourceErrorRate15m     float64
+	ConsecutiveFailures    int
+	ConsecutiveHard        int
+	ShortTTFTP90Ms         int64
+	LongTTFTP90Ms          int64
+	ShortSlow              bool
+	LongSlow               bool
+	ProfitSamples1h        int64
+	ProfitKnown            bool
+	ProfitMargin1h         float64
+	ProfitPerRequest1h     float64
+	CostSource             string
+	DiscountRate           float64
 	LowBalance             bool
 	LowBalanceReason       string
 	EWMAErrorRate          float64

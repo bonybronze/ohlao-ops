@@ -1,5 +1,3 @@
-"use client"
-
 import { lazy, Suspense, useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import {
@@ -29,8 +27,8 @@ import { ErrorAlert } from "@/components/ui/state-feedback"
 import { Switch } from "@/components/ui/switch"
 import { InstanceDataNotice } from "@/entities/workspace/instance-data-notice"
 import { Sub2APIRequiredNotice } from "@/entities/workspace/sub2api-required-notice"
-import { apiFetch } from "@/lib/api"
-import type { Channel, SystemConfigResponse } from "@/lib/api-types"
+import { saveGlobalExchangeRates, updateChannelQuotaRate } from "@/features/pricing/api"
+import type { Channel } from "@/lib/api-types"
 import { cnyMoney, DEFAULT_OFFICIAL_USD_CNY_RATE, decimal, officialDiscountLabel } from "@/lib/format"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useChannels, useOHLaoRealModelPricing, useSystemCapabilities } from "@/lib/queries"
@@ -144,19 +142,7 @@ export function RealModelPricingPage() {
     if (!parsed) return
     setSavingGlobalRates(true)
     try {
-      const current = await apiFetch<SystemConfigResponse>("/settings/config")
-      await apiFetch("/settings/config", {
-        method: "PUT",
-        body: JSON.stringify({
-          ...current.config,
-          accounting: {
-            ...current.config.accounting,
-            defaultQuotaCNYRate: parsed.defaultQuotaCNY,
-            localQuotaCNYRate: parsed.localQuotaCNY,
-            officialUSDCNYRate: parsed.officialUSDCNY,
-          },
-        }),
-      })
+      await saveGlobalExchangeRates(parsed)
       setPreviewRates(undefined)
       toast.success("全局 1 刀汇率已保存")
       await pricingQuery.forceRefetch()
@@ -180,10 +166,7 @@ export function RealModelPricingPage() {
     }
     setSavingChannelRate(true)
     try {
-      await apiFetch(`/channels/${target.channel_id}`, {
-        method: "PUT",
-        body: JSON.stringify({ quota_cny_rate: payloadRate }),
-      })
+      await updateChannelQuotaRate(target.channel_id, payloadRate)
       toast.success(
         payloadRate > 0 ? `已将「${target.channel_name}」设为 ¥${payloadRate}/刀` : `已恢复「${target.channel_name}」跟随全局汇率`,
       )

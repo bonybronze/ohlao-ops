@@ -1,5 +1,3 @@
-"use client"
-
 import type { LucideIcon } from "lucide-react"
 import { ChevronDown, Cpu, Database, HardDrive, Network } from "lucide-react"
 import { UiBadge, UiCraftCard, UiKineticRing } from "@ai-design-system/react/core"

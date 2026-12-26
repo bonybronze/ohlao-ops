@@ -1,6 +1,4 @@
-﻿"use client"
-
-import { deferredDelete } from "@/lib/undo-stack"
+﻿import { deferredDelete } from "@/lib/undo-stack"
 import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { CheckCircle2, Database, Layers3, Plus, SlidersHorizontal } from "lucide-react"
@@ -9,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { useConfirm } from "@/components/ui/confirm-dialog"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { PageHeader } from "@/components/ui/page-header"
-import { apiFetch } from "@/lib/api"
+import { checkOwnedSiteById, deleteOwnedSiteById } from "@/features/pools/api"
 import { useAddOwnedSite } from "@/lib/add-owned-site-context"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import {
@@ -77,7 +75,7 @@ export default function AccountPoolsPage() {
   async function checkOwnedSite(site: OwnedSite) {
     setChecking(site.id)
     try {
-      await apiFetch(`/owned-sites/${site.id}/check`, { method: "POST" })
+      await checkOwnedSiteById(site.id)
       toast.success(`${site.name} 检测完成`)
       void refreshLocalData()
     } catch (err) {
@@ -98,7 +96,7 @@ export default function AccountPoolsPage() {
     if (!ok) return
     deferredDelete({
       label: "号池入口已删除",
-      execute: async () => { await apiFetch(`/owned-sites/${site.id}`, { method: "DELETE" }) },
+      execute: async () => { await deleteOwnedSiteById(site.id) },
       onDone: () => void refreshLocalData(),
     })
   }

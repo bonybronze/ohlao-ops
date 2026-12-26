@@ -1,5 +1,3 @@
-"use client"
-
 import { deferredDelete } from "@/lib/undo-stack"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"

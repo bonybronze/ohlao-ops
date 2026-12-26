@@ -1,5 +1,3 @@
-"use client"
-
 import { memo, useMemo, useState, type ReactNode } from "react"
 import type { DumbbellItemInput } from "@ai-design-system/effects"
 import {

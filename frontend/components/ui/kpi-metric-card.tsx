@@ -1,5 +1,3 @@
-"use client"
-
 import { useEffect, useState, type ReactNode } from "react"
 import { ArrowUpRight } from "lucide-react"
 import { UiRollingNumber } from "@ai-design-system/react/core"

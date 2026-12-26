@@ -311,12 +311,12 @@ func TestServiceManualDisabledAccountsDoNotEmitBlockedNoise(t *testing.T) {
 	store := storage.NewAdaptiveDispatchStates(db)
 	past := now.Add(-20 * time.Minute)
 	if err := store.Save(context.Background(), &storage.AdaptiveDispatchState{
-		AccountID:        201,
-		AccountName:      "DISABLED-DEADLOCK",
-		State:            string(StateDegraded),
-		RecommendedState: string(StateDegraded),
-		LastTransitionAt: &past,
-		BaselinePriority: 20,
+		AccountID:           201,
+		AccountName:         "DISABLED-DEADLOCK",
+		State:               string(StateDegraded),
+		RecommendedState:    string(StateDegraded),
+		LastTransitionAt:    &past,
+		BaselinePriority:    20,
 		HasBaselinePriority: true,
 	}); err != nil {
 		t.Fatalf("seed disabled deadlock state: %v", err)

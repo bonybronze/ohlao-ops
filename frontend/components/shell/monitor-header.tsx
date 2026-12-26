@@ -37,7 +37,7 @@ import {
 } from "@/components/ui/tooltip"
 import { cn, safeExternalURL, safeStorageGet, safeStorageSet } from "@/lib/utils"
 import { useAuth } from "@/lib/auth-context"
-import { apiFetch } from "@/lib/api"
+import { saveMainInstanceConfig, testMainInstanceConnection } from "@/lib/system-api"
 import { useAddOwnedSite } from "@/lib/add-owned-site-context"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useTopbarPageSlot } from "@/lib/topbar-page-slot-context"
@@ -229,10 +229,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
     setTestingMainInstance(true)
     setMainInstanceTestResult(null)
     try {
-      const res = await apiFetch<MainInstanceTestResult>("/instances/main/test-connection", {
-        method: "POST",
-        body: JSON.stringify(buildMainInstancePayload()),
-      })
+      const res = await testMainInstanceConnection(buildMainInstancePayload())
       setMainInstanceTestResult(res)
       if (res.ok) {
         toast.success("Sub2API 连接测试通过")
@@ -250,10 +247,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
     const nextName = mainInstanceNameDraft.trim() || DEFAULT_MAIN_INSTANCE_NAME
     setSavingMainInstance(true)
     try {
-      await apiFetch("/instances/main/config", {
-        method: "PUT",
-        body: JSON.stringify(buildMainInstancePayload()),
-      })
+      await saveMainInstanceConfig(buildMainInstancePayload())
       setMainInstanceName(nextName)
       safeStorageSet(MAIN_INSTANCE_NAME_KEY, nextName)
       void mainInstanceConfig.refetch?.()

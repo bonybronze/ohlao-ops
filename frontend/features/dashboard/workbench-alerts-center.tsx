@@ -1,5 +1,3 @@
-"use client"
-
 import { memo, useMemo, useState } from "react"
 import { ArrowRight, CheckCircle2, ChevronDown, ChevronUp, ShieldAlert, Wallet } from "lucide-react"
 import { Link } from "react-router-dom"

@@ -1,16 +1,12 @@
-"use client"
-
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Server } from "lucide-react"
 import { UiBadge } from "@ai-design-system/react/core"
 import { AutoRefreshCountdown } from "@/components/ui/countdown-timer"
 import { PageHeader } from "@/components/ui/page-header"
-import { InstanceDataNotice } from "@/entities/workspace/instance-data-notice"
-import { Sub2APIRequiredNotice } from "@/entities/workspace/sub2api-required-notice"
+import { InstanceGate } from "@/entities/workspace/instance-gate"
 import { GroupStatusCards, type GroupStatusWindow } from "@/features/pools/group-status-cards"
 import { NewAPIStatusWorkspace } from "@/features/pools/newapi-status-workspace"
 import { OfficialStatusStrip } from "@/features/pools/official-telemetry-widgets"
-import { resolveActiveNewAPISite } from "@/entities/workspace"
 import { buildAccountGroupStatuses } from "@/features/pools/shared"
 import { formatShanghaiTime, relativeTime } from "@/lib/date"
 import { useIgnoredErrorClasses } from "@/lib/error-ignore-filter"
@@ -20,7 +16,6 @@ import {
   useOHLaoOfficialTelemetry,
   useOHLaoRuntimeSnapshot,
   useOHLaoSchedulerAccounts,
-  useOwnedSites,
   useSystemCapabilities,
 } from "@/lib/queries"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
@@ -37,7 +32,6 @@ function readStoredStatusWindow(): GroupStatusWindow {
 export default function GroupStatusPage() {
   const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
   const capabilities = useSystemCapabilities()
-  const ownedSites = useOwnedSites()
   const { selected: ignoredErrors, queryValue: ignoreErrorsQuery, toggleClass, resetDefaults } = useIgnoredErrorClasses()
   const [windowKey, setWindowKey] = useState<GroupStatusWindow>(() => readStoredStatusWindow())
   const [countdownResetKey, setCountdownResetKey] = useState(0)
@@ -75,40 +69,20 @@ export default function GroupStatusPage() {
     [scheduler.data?.groups, scheduler.data?.items],
   )
 
-  const activeNewAPISite = resolveActiveNewAPISite(isMainInstance, selectedInstanceID, ownedSites.data, capabilities.data)
-  if (activeNewAPISite) {
-    return <NewAPIStatusWorkspace site={activeNewAPISite} />
-  }
-
-  if (!isMainInstance) {
-    return (
-      <div className="space-y-4">
-        <InstanceDataNotice
-          title="当前副站尚未接入分组状态接口"
-          detail={`当前选择的实例（${selectedInstanceID}）不会回退展示主站的分组状态与时段健康条。`}
-        />
-      </div>
-    )
-  }
-
-  if (capabilities.data && !capabilities.data.sub2api_connected) {
-    return (
-      <div className="space-y-4">
-        <Sub2APIRequiredNotice
-          feature="分组状态监控"
-          description="接入主站后查看分组实时态势。"
-        />
-      </div>
-    )
-  }
-
   const source = scheduler.data?.source ?? runtime.data?.source ?? null
   const sourceOK = Boolean(source?.connected) && !source?.error
   const loading = manualRefreshing || groupStatuses.loading || scheduler.loading
   const generatedAt = groupStatuses.generatedAt
 
   return (
-    <div className="space-y-4">
+    <InstanceGate
+      feature="分组状态监控"
+      sub2Description="接入主站后查看分组实时态势。"
+      detachedTitle="当前副站尚未接入分组状态接口"
+      detachedDetail={`当前选择的实例（${selectedInstanceID}）不会回退展示主站的分组状态与时段健康条。`}
+      renderNewAPI={(site) => <NewAPIStatusWorkspace site={site} />}
+    >
+      <div className="space-y-4">
       <PageHeader
         icon={<Server className="size-4" />}
         title="分组状态监控"
@@ -159,6 +133,7 @@ export default function GroupStatusPage() {
         onResetIgnoredErrors={resetDefaults}
         loading={loading}
       />
-    </div>
+      </div>
+    </InstanceGate>
   )
 }

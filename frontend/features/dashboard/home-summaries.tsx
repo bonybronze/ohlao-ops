@@ -1,5 +1,3 @@
-"use client"
-
 import { memo } from "react"
 import { Activity, AlertTriangle, ArrowRight, CircleAlert, Clock3, Server } from "lucide-react"
 import { Link } from "react-router-dom"

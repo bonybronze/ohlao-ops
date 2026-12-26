@@ -20,6 +20,7 @@ const ALLOWED_APP_TO_APP_PEERS = new Set([])
 
 const MAX_LEGACY_MONITOR_FILES = 0
 const MAX_LEGACY_MODEL_PLAZA_FILES = 0
+const MAX_LEGACY_HOOKS_FILES = 0
 
 function walk(dir, out = []) {
   if (!fs.existsSync(dir)) return out
@@ -94,14 +95,29 @@ const graph = new Map()
 const violations = []
 let legacyMonitorCount = 0
 let legacyModelPlazaCount = 0
+let legacyHooksCount = 0
 
 for (const abs of files) {
   const from = norm(abs)
   if (from.startsWith('components/monitor/')) legacyMonitorCount += 1
   if (from.startsWith('components/model-plaza/')) legacyModelPlazaCount += 1
+  if (from.startsWith('hooks/')) legacyHooksCount += 1
   const src = fs.readFileSync(abs, 'utf8')
   const fromMeta = classify(from)
   const edges = []
+
+  // Enforce Vite SPA hygiene: no dead Next.js "use client" directives.
+  if (/^\s*['"]use client['"]\s*;?$/m.test(src)) {
+    violations.push(`[use-client] ${from} contains dead Next.js "use client" directive`)
+  }
+
+  // Enforce typed API layer boundary: app/ route shells and components/ must not call apiFetch directly.
+  if (
+    ['app', 'ui', 'charts', 'shell'].includes(fromMeta.layer) &&
+    /\bapiFetch\b/.test(src)
+  ) {
+    violations.push(`[api-boundary] ${from} calls apiFetch directly (route through features/<domain>/api.ts or lib/system-api.ts)`)
+  }
 
   for (const spec of extractImports(src)) {
     const to = resolveImport(abs, spec)
@@ -178,6 +194,9 @@ if (legacyMonitorCount > MAX_LEGACY_MONITOR_FILES) {
 if (legacyModelPlazaCount > MAX_LEGACY_MODEL_PLAZA_FILES) {
   violations.push(`[ratchet] components/model-plaza/ has ${legacyModelPlazaCount} files (max ${MAX_LEGACY_MODEL_PLAZA_FILES})`)
 }
+if (legacyHooksCount > MAX_LEGACY_HOOKS_FILES) {
+  violations.push(`[ratchet] hooks/ has ${legacyHooksCount} files (max ${MAX_LEGACY_HOOKS_FILES}; place shared hooks in lib/use-*.ts)`)
+}
 
 if (violations.length > 0) {
   console.error(`Frontend architecture check failed (${violations.length} violation(s)):`)
@@ -186,5 +205,5 @@ if (violations.length > 0) {
 }
 
 console.log(
-  `frontend arch ok (${files.length} files, 0 cycles, 0 inversions, 0 cross-feature imports; ratchets: monitor=${legacyMonitorCount}/${MAX_LEGACY_MONITOR_FILES}, model-plaza=${legacyModelPlazaCount}/${MAX_LEGACY_MODEL_PLAZA_FILES})`,
+  `frontend arch ok (${files.length} files, 0 cycles, 0 inversions, 0 cross-feature imports, 0 app/components apiFetch, 0 "use client"; ratchets: monitor=${legacyMonitorCount}/${MAX_LEGACY_MONITOR_FILES}, model-plaza=${legacyModelPlazaCount}/${MAX_LEGACY_MODEL_PLAZA_FILES}, hooks=${legacyHooksCount}/${MAX_LEGACY_HOOKS_FILES})`,
 )

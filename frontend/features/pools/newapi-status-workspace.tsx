@@ -1,5 +1,3 @@
-"use client"
-
 import { useState } from "react"
 import { Activity, AlertTriangle, CheckCircle2, Gauge, Server, Timer } from "lucide-react"
 import { UiBadge } from "@ai-design-system/react/core"

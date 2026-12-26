@@ -19,7 +19,7 @@
 | 经营与财务 | 财务核账 | `/ledger`、`/ledger/subscriptions`、`/ledger/recharges`、`/ledger/recharges/events` | 历史日结确认（含原始差异对比与按需加载明细）、外购成本管理、套餐订阅账与统一充值台账（汇总/明细页内 `RouteViewTabs` 切换） | `frontend/app/ledger-history-page.tsx`、`subscription-ledger-page.tsx`、`recharge-ledger-view.tsx`、`recharge-events-page.tsx` |
 | 全局配置 | 系统设置 | `/settings`（`/proxy-pools`、`/captcha`、`/notifications` 均收口至此） | 顶栏齿轮唯一视觉入口；桌面端采用左侧三组导航 Rail（系统运行 / 告警与风控 / 网络与数据，内置出站代理池与 Sub2API 网关底层调度参数）+ 唯一 `sticky` 吸底保存/应用操作栏 | `frontend/app/settings-page.tsx`、`proxy-pools-page.tsx` |
 
-主工作区与辅助页均在单页常驻悬浮液态玻璃外壳中切换，同时对所有历史兼容路径（如 `/operations` → `/rates`、`/ledger/today` → `/analysis`、`/monitor/runtime` → `/runtime`）保留透明兼容路由。`app-shell.tsx` 持有外壳与独立内容滚动区，`ops-navigation.ts` 统一导航分组与位置标题，`workspace-sidebar.tsx` 持有左侧分组入口、折叠、GitHub 仓外链与版本作者徽章；`monitor-header.tsx` 保留实例切换、刷新、主题切换与添加站点操作。桌面导航可完全隐藏并记住选择，手机使用同一导航的抽屉。切页只替换内容，隐藏导航不触发采集或重新读取数据。前端业务面板与类型按域拆分为 `frontend/features/{operations,ledger,pools,scheduler,settings}/` 与 `frontend/lib/types/`（`api-types.ts` 保留全量 barrel 导出），按路由及重型设置弹窗（`Suspense` + `lazy`）按需加载独立 chunk。
+主工作区与辅助页均在单页常驻悬浮液态玻璃外壳中切换，同时对所有历史兼容路径（如 `/operations` → `/rates`、`/ledger/today` → `/analysis`、`/monitor/runtime` → `/runtime`）保留透明兼容路由。`app-shell.tsx` 持有外壳与独立内容滚动区，`ops-navigation.ts` 统一导航分组与位置标题，`workspace-sidebar.tsx` 持有左侧分组入口、折叠、GitHub 仓外链与版本作者徽章；`monitor-header.tsx` 保留实例切换、刷新、主题切换与添加站点操作。桌面导航可完全隐藏并记住选择，手机使用同一导航的抽屉。切页只替换内容，隐藏导航不触发采集或重新读取数据。前端业务面板与类型按域拆分为 `frontend/entities/`、`frontend/features/{channels,channel-keys,dashboard,ledger,model-plaza,operations,pools,pricing,runtime,scheduler,security,settings}/` 与 `frontend/lib/{queries,demo-mock,types}/`（`api-types.ts`、`queries.ts` 保留全量 barrel 导出），按路由及重型设置弹窗（`Suspense` + `lazy`）按需加载独立 chunk，并由 `scripts/check-frontend-arch.mjs`（`pnpm check:arch`）强制守卫单向 DAG 与 API 边界。
 
 视觉真实消费自研 MIT 开源设计系统 OHLao Craft UI **`@ai-design-system/{tokens,styles,effects,stream,react}@1.38.1`**（锁定 tgz 存于 `frontend/vendor/`）。全站默认启用 **`data-ui-design="liquid-glass"`** 与 **`glacier`（冰川青蓝）配色**，在 `globals.css` 导入 `layered.css` 并将 `--radius-lg`/`--radius-xl` 严格对齐 `--ui-panel-radius`、控件 `--radius`/`--radius-md` 对齐 `--ui-radius`，彻底消除上下圆角/直角混用的几何割裂。`theme-provider.tsx` 与顶栏「外观与主题」菜单支持 6 套 4 字视觉语言（液态玻璃 `liquid-glass` / 经典极简 `base` / 极简线框 `geist` / 轻盈层级 `astryx` / 柔光纸感 `soft` / 硬朗仪表 `industrial`）、6 套配色（冰川青蓝 / 黑金流光 / 中性墨黑 / 钴蓝 / 翡翠绿 / 暮紫）、4 套本地离线字体（极简现代 `geist` / 系统原生 `system` / 雅致衬线 `editorial` / 极客等宽 `mono`）、舒适/紧凑双信息密度、零闪屏明暗/主题切换（`withThemeTransition`）、全站静止自动隐藏双向滑条，以及桌面端无边框窗口拖拽与移动端 `100dvh` 安全区自适应；基础行为复用 `frontend/components/ui` 的 React/Radix 控件，新引导与降级模块（`OnboardingGuide`、`Sub2APIRequiredNotice`）直接消费 `@ai-design-system/react/core` 原语。
 
@@ -96,7 +96,7 @@
 | `stale` | 已超过执行窗口 | 至少三分钟或实际 cron 下一次后两分钟仍未更新；进入实时监控核查，计划时间不冒充执行时间 |
 | `disabled` | 写入关闭，仅观测 | 继续比较，不自动移除或恢复关系，保留明确提示 |
 
-投影归 `api/ohlao_rate_guard_status.go`，只存一行最新快照，不新增无限历史表；并向后兼容输出 `inverted_accounts`、`unknown_breakdown`（5 类结构化归因：`channel_disabled`、`channel_fetch_error`、`no_channel_match`、`unmapped_key`、`missing_upstream_ratio`，五者之和等于 `unknown_relations`）与 `unknown_samples`（最多 30 条采样）。渠道错误复用现有诊断，恢复即清除。UI 归 `frontend/components/monitor/rate-guard-status.tsx`，展示倒挂账号、5 类归因计数、「检查渠道 / 管理渠道 Key」跳转与「应急放行倒挂来源」自动/手动开关（直接对接 `/ohlao/scheduler/adaptive`）。连续失败计数保留 API 兼容，不再混作醒目的执行失败次数；刷新失败保留旧快照并提示，刷新按钮只读，不触发守护写入。
+投影归 `api/ohlao_rate_guard_status.go`，只存一行最新快照，不新增无限历史表；并向后兼容输出 `inverted_accounts`、`unknown_breakdown`（5 类结构化归因：`channel_disabled`、`channel_fetch_error`、`no_channel_match`、`unmapped_key`、`missing_upstream_ratio`，五者之和等于 `unknown_relations`）与 `unknown_samples`（最多 30 条采样）。渠道错误复用现有诊断，恢复即清除。UI 归 `frontend/features/scheduler/rate-guard-status.tsx`，展示倒挂账号、5 类归因计数、「检查渠道 / 管理渠道 Key」跳转与「应急放行倒挂来源」自动/手动开关（直接对接 `/ohlao/scheduler/adaptive`）。连续失败计数保留 API 兼容，不再混作醒目的执行失败次数；刷新失败保留旧快照并提示，刷新按钮只读，不触发守护写入。
 
 ## Retained exceptions
 
@@ -129,4 +129,4 @@
 
 公共机制验收覆盖真实 Service 会话复用/退避/凭据恢复、并发上限、关闭监控不登录、取消回执、日结失败恢复、按需 `include_details=false` 摘要与单日详情查询、充值对账活跃渠道默认过滤及合理差额不再误判 `cost_disputed`、登录 IP 限流防护和已确认历史保护。前端通过 `frontend/vitest.config.ts` 覆盖导航拆分、设计系统圆角 token 对齐、首页 3 步新手引导、倍率守护 5 类未知归因、多周期经营分析与按需号池折叠、充值对账 `-$0.50` 容差及优雅降级组件。
 
-固定验收命令见 `README.md`、`.github/workflows/ci.yml` 与单入口脚本 `scripts/release.py`（`audit` 脱敏扫描；`verify` 依次执行 `audit`、`go vet`、`go test ./backend/... ./cmd/...`、`pnpm test`、`pnpm typecheck` 与 `pnpm build`）。CI 使用 PostgreSQL 18.4，`.github/workflows/publish-image.yml` 负责自动发布多架构 GHCR 容器镜像。
+固定验收命令见 `README.md`、`.github/workflows/ci.yml` 与单入口脚本 `scripts/release.py`（`audit` 脱敏扫描；`verify` 依次执行 `audit`、`go vet`、`go test ./backend/... ./cmd/...`（含 `backend/arch_guard_test.go`）、`pnpm check:css`、`pnpm check:arch`、`pnpm test`、`pnpm typecheck` 与 `pnpm build`）。CI 使用 PostgreSQL 18.4，`.github/workflows/publish-image.yml` 负责自动发布多架构 GHCR 容器镜像。

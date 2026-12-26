@@ -1,5 +1,3 @@
-"use client"
-
 import { memo, useEffect, useMemo, useState } from "react"
 import { ArrowDownRight, ArrowUpRight } from "lucide-react"
 import { Button } from "@/components/ui/button"

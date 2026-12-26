@@ -32,9 +32,11 @@ type readonlyRejectDDLConn struct {
 	ddlExecuted *bool
 }
 
-func (c *readonlyRejectDDLConn) Prepare(string) (driver.Stmt, error) { return nil, errors.New("unused") }
-func (c *readonlyRejectDDLConn) Close() error                        { return nil }
-func (c *readonlyRejectDDLConn) Begin() (driver.Tx, error)           { return readonlyRejectDDLTx{}, nil }
+func (c *readonlyRejectDDLConn) Prepare(string) (driver.Stmt, error) {
+	return nil, errors.New("unused")
+}
+func (c *readonlyRejectDDLConn) Close() error              { return nil }
+func (c *readonlyRejectDDLConn) Begin() (driver.Tx, error) { return readonlyRejectDDLTx{}, nil }
 func (c *readonlyRejectDDLConn) ExecContext(_ context.Context, query string, _ []driver.NamedValue) (driver.Result, error) {
 	lower := strings.ToLower(query)
 	if strings.Contains(lower, "create table") || strings.Contains(lower, "alter table") {

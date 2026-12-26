@@ -1,5 +1,3 @@
-"use client"
-
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
@@ -21,7 +19,16 @@ import { Segmented } from "@/components/ui/segmented"
 import { InstanceDataNotice } from "@/entities/workspace/instance-data-notice"
 import { RateGuardStatus } from "@/features/scheduler/rate-guard-status"
 import { Sub2APIRequiredNotice } from "@/entities/workspace/sub2api-required-notice"
-import { apiFetch } from "@/lib/api"
+import {
+  deleteSchedulerAccount,
+  fetchAutopilotOverview,
+  patchSchedulerAccountActive,
+  patchSchedulerAccountPriority,
+  patchSchedulerRateGuardExemption,
+  toggleSchedulerAccountSchedule,
+  updateAutopilotGroupContract,
+  verifyUpstreamGroupStatus,
+} from "@/features/scheduler/api"
 import { todayShanghaiDate } from "@/lib/date"
 import { toastWithUndo } from "@/lib/undo-stack"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
@@ -39,15 +46,10 @@ import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { safeStorageGet, safeStorageSet } from "@/lib/utils"
 import type {
   Channel,
-  OHLaoAutopilotOverview,
   OHLaoGroupEconomicsRow,
-  OHLaoRateGuardExemptionUpdate,
   OHLaoRateMonitorEntry,
   OHLaoSchedulerAccount,
-  OHLaoSchedulerActiveUpdate,
   OHLaoSchedulerGroup,
-  OHLaoSchedulerPriorityUpdate,
-  OHLaoSchedulerScheduleUpdate,
 } from "@/lib/api-types"
 import {
   adaptiveModeLabel,
@@ -150,7 +152,7 @@ export default function SchedulerPage() {
   const loadEconomics = useCallback(async () => {
     if (!queriesEnabled) return
     try {
-      const ov = await apiFetch<OHLaoAutopilotOverview>("/ohlao/autopilot/overview")
+      const ov = await fetchAutopilotOverview()
       if (mountedRef.current && Array.isArray(ov?.matrix)) {
         setEconomicsRows(ov.matrix)
       }
@@ -250,13 +252,7 @@ export default function SchedulerPage() {
     }
     setPrioritySavingID(account.id)
     try {
-      const result = await apiFetch<OHLaoSchedulerPriorityUpdate>(`/ohlao/scheduler/accounts/${account.id}/priority`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          priority,
-          reason: "manual priority update from OPS",
-        }),
-      })
+      const result = await patchSchedulerAccountPriority(account.id, priority)
       toast.success(`${account.name || `#${result.id}`} 优先级已设为 ${result.priority}`)
       void snapshot.refetch()
     } catch (err) {
@@ -274,13 +270,7 @@ export default function SchedulerPage() {
     if (previous) snapshot.setData(updateSchedulerAccountActive(previous, account.id, next))
     setActiveSavingID(account.id)
     try {
-      const result = await apiFetch<OHLaoSchedulerActiveUpdate>(`/ohlao/scheduler/accounts/${account.id}/active`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          active: next,
-          reason: `manual ${next ? "enable" : "disable"} from OPS`,
-        }),
-      })
+      const result = await patchSchedulerAccountActive(account.id, next)
       toast.success(`${account.name || `#${result.id}`} 已${result.active ? "启用" : "停用"}`)
       void snapshot.refetch()
     } catch (err) {
@@ -300,15 +290,7 @@ export default function SchedulerPage() {
     }
     setScheduleSavingID(account.id)
     try {
-      const result = await apiFetch<OHLaoSchedulerScheduleUpdate>(
-        `/ohlao/scheduler/accounts/${account.id}/${next ? "resume" : "pause"}`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            reason: `manual ${next ? "resume" : "pause"} from OPS`,
-          }),
-        },
-      )
+      const result = await toggleSchedulerAccountSchedule(account.id, next)
       const label = account.name || `#${result.id}`
       if (skipUndoToast) {
         toast.success(`已撤销，${label} 已${result.schedulable ? "恢复调度" : "暂停调度"}`)
@@ -334,13 +316,7 @@ export default function SchedulerPage() {
     if (previous) snapshot.setData(updateSchedulerAccountRateGuardExemption(previous, account.id, next))
     setRateGuardSavingID(account.id)
     try {
-      const result = await apiFetch<OHLaoRateGuardExemptionUpdate>(`/ohlao/scheduler/accounts/${account.id}/rate-guard-exemption`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          exempt: next,
-          reason: "manual account exemption from OPS",
-        }),
-      })
+      const result = await patchSchedulerRateGuardExemption(account.id, next)
       const label = account.name || `#${result.id}`
       const restored = result.restored_groups > 0 ? `，已恢复 ${result.restored_groups} 个守卫移除分组` : ""
       if (skipUndoToast) {
@@ -483,9 +459,10 @@ export default function SchedulerPage() {
   async function handleTogglePriorityLock(groupID: number, groupName: string, platform: string, lock: boolean) {
     setBusyLockGroupID(groupID)
     try {
-      await apiFetch(`/ohlao/autopilot/contracts/${groupID}`, {
-        method: "PUT",
-        body: JSON.stringify({ group_name: groupName, platform, priority_order_locked: lock }),
+      await updateAutopilotGroupContract(groupID, {
+        group_name: groupName,
+        platform,
+        priority_order_locked: lock,
       })
       setEconomicsRows((prev) =>
         prev.map((row) =>
@@ -504,9 +481,7 @@ export default function SchedulerPage() {
   async function handleVerifyUpstreamStatus() {
     setVerifyingUpstream(true)
     try {
-      const res = await apiFetch<{ failed: number; channels: Array<{ channel_name: string; group_count: number; error?: string }> }>("/ohlao/upstream-status/verify", {
-        method: "POST",
-      })
+      const res = await verifyUpstreamGroupStatus()
       const failed = res.failed ?? 0
       if (failed > 0) {
         toast.warning(`已校验 ${res.channels?.length ?? 0} 个渠道，${failed} 个失败`)
@@ -532,7 +507,7 @@ export default function SchedulerPage() {
     if (!ok) return
     setDeletingAccountID(account.id)
     try {
-      await apiFetch(`/ohlao/scheduler/accounts/${account.id}/delete`, { method: "POST" })
+      await deleteSchedulerAccount(account.id)
       toast.success(`已删除账号「${account.name}」`)
       await Promise.all([snapshot.refetch(), loadEconomics(), rateMonitor.forceRefetchNow()])
       refreshGlobal()

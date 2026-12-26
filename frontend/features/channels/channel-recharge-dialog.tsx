@@ -1,5 +1,3 @@
-"use client"
-
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import QRCode from "qrcode"
 import { ExternalLink, Gift } from "lucide-react"
@@ -18,7 +16,7 @@ import { Progress } from "@/components/ui/progress"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { apiFetch } from "@/lib/api"
 import { dateTime, decimal, formatChannelDisplayName } from "@/lib/format"
-import { useIsMobile } from "@/hooks/use-mobile"
+import { useIsMobile } from "@/lib/use-mobile"
 import { cn, safeExternalFormAction, safeExternalURL } from "@/lib/utils"
 import {
   normalizeSubscriptionUsageInfo,
