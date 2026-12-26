@@ -39,6 +39,8 @@ interface ConfirmState extends ConfirmOptions {
  * 调用方需要把 `dialog` 渲染在组件树里（一般放在根 JSX 末尾）。
  * Promise 在用户点击确认 / 取消 / 关闭弹窗时 resolve。
  */
+export type ConfirmFn = ReturnType<typeof useConfirm>["confirm"]
+
 export function useConfirm() {
   const [state, setState] = useState<ConfirmState>({ open: false, title: "" })
   const [typedText, setTypedText] = useState("")

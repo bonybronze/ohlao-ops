@@ -23,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { PLATFORM_OPTIONS } from "@/features/channel-keys/shared"
+import { PLATFORM_OPTIONS } from "@/entities/platform"
 import { apiFetch } from "@/lib/api"
 import type { LocalSub2APIGroup, OHLaoSchedulerAccount } from "@/lib/api-types"
 

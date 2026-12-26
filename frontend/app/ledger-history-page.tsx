@@ -3,7 +3,8 @@
 import DailyAccountingView from "@/app/daily-accounting-view"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
-import { NewAPIAnalysisWorkspace, resolveActiveNewAPISite } from "@/features/ledger/newapi-analysis-workspace"
+import { resolveActiveNewAPISite } from "@/entities/workspace"
+import { NewAPIAnalysisWorkspace } from "@/features/ledger/newapi-analysis-workspace"
 import { useOwnedSites, useSystemCapabilities } from "@/lib/queries"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 

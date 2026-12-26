@@ -1,12 +1,9 @@
 import { createContext } from "react"
 import type { OwnedSite, SystemCapabilities } from "@/lib/api-types"
-import { isPlatformSite } from "@/features/operations/shared"
+import { isActiveNewAPI } from "@/lib/site-predicates"
 
 export const RequestInstanceContext = createContext<string | null>(null)
-
-export function isActiveNewAPI(site: OwnedSite) {
-  return site.enabled && isPlatformSite(site) && ["newapi", "oneapi", "veloera"].includes(String(site.site_kind ?? "").toLowerCase())
-}
+export { isActiveNewAPI }
 
 export function workspaceInstances(sites: OwnedSite[], capabilities?: SystemCapabilities | null) {
   const sub2 = Boolean(capabilities?.sub2api_configured || capabilities?.sub2api_connected)

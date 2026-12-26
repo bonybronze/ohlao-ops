@@ -58,7 +58,7 @@ import { cn } from "@/lib/utils"
 import { runViewTransition } from "@/lib/view-transition"
 import { SupplyDialog } from "./supply-dialog"
 import { costHintCategory, costHintSampleTime } from "./autopilot-cost-hints"
-import { AutopilotRulesPanel } from "./autopilot-rules-panel"
+import { AutopilotRulesPanel, type AutopilotPanelSlots } from "./autopilot-rules-panel"
 
 const SEVERITY_BADGE: Record<string, string> = {
   p0: "border-danger/50 bg-danger/15 text-danger",
@@ -166,6 +166,9 @@ export function AutopilotInboxPanel({
   initialFocus,
   initialSupplyOpen,
   initialSupplyQuery,
+  renderAutoPricingPanel,
+  renderAdaptiveDispatchPanel,
+  renderAIAdvisorPanel,
 }: {
   highlightGroupID?: number | null
   initialTab?: AutopilotWorkspaceTab
@@ -173,7 +176,7 @@ export function AutopilotInboxPanel({
   initialFocus?: string
   initialSupplyOpen?: boolean
   initialSupplyQuery?: string
-}) {
+} & AutopilotPanelSlots) {
   const [overview, setOverview] = useState<OHLaoAutopilotOverview | null>(null)
   const [modelGroup, setModelGroup] = useState<OHLaoAutopilotAction | null>(null)
   const [policyDraft, setPolicyDraft] = useState<OHLaoAutopilotPolicy | null>(null)
@@ -821,6 +824,9 @@ export function AutopilotInboxPanel({
           sendingDigest={sendingDigest}
           onSendDigest={(kind) => void handleSendDigest(kind)}
           initialFocus={initialFocus}
+          renderAutoPricingPanel={renderAutoPricingPanel}
+          renderAdaptiveDispatchPanel={renderAdaptiveDispatchPanel}
+          renderAIAdvisorPanel={renderAIAdvisorPanel}
         />
       ) : null}
 

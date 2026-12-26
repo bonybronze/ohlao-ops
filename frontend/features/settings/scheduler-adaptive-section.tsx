@@ -1,17 +1,18 @@
-import { lazy, Suspense, useState, type Dispatch, type SetStateAction } from "react";
+import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { Link } from "react-router-dom";
 import { Clock3, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { UiBadge } from "@ai-design-system/react/core";
 import { Button } from "@/components/ui/button";
+import type { ConfirmFn } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { useOHLaoSchedulerAccounts, useSystemCapabilities } from "@/lib/queries";
 import { useTriggerRefresh } from "@/lib/refresh-context";
 import type {
   DashboardSummary,
+  OHLaoSchedulerStrategy,
   SchedulerPriorityPreset,
   SystemConfig,
 } from "@/lib/api-types";
-import type { ConfirmFn } from "@/features/scheduler/shared";
 import {
   num,
   priorityPresetRows,
@@ -25,12 +26,6 @@ import {
   SectionCard,
 } from "@/features/settings/primitives";
 
-const SchedulerStrategyPanel = lazy(() =>
-  import("@/features/scheduler/strategy-panel").then((m) => ({
-    default: m.SchedulerStrategyPanel,
-  })),
-);
-
 export interface SettingsSchedulerSectionProps {
   form: SystemConfig;
   setForm: Dispatch<SetStateAction<SystemConfig | null>>;
@@ -43,6 +38,12 @@ export interface SettingsSchedulerSectionProps {
   removePriorityPreset: (index: number) => void;
   resetPriorityPresets: () => void;
   confirm?: ConfirmFn;
+  renderStrategyPanel?: (props: {
+    strategy?: OHLaoSchedulerStrategy;
+    canWrite: boolean;
+    confirm: ConfirmFn;
+    onSaved: () => void;
+  }) => ReactNode;
 }
 
 export function SettingsSchedulerSection({
@@ -55,6 +56,7 @@ export function SettingsSchedulerSection({
   removePriorityPreset,
   resetPriorityPresets,
   confirm,
+  renderStrategyPanel,
 }: SettingsSchedulerSectionProps) {
   const [gatewayOpen, setGatewayOpen] = useState(false);
   const capabilities = useSystemCapabilities();
@@ -285,19 +287,17 @@ export function SettingsSchedulerSection({
                   <p className="mt-1 text-xs text-muted-foreground">
                     低频内核级配置，直接写入 Sub2API settings 表；日常运营无需改动。
                   </p>
-                  {gatewayOpen ? (
+                  {gatewayOpen && renderStrategyPanel ? (
                     <div className="mt-3">
-                      <Suspense fallback={<div className="py-4 text-xs text-muted-foreground">加载 Sub2API 网关参数…</div>}>
-                        <SchedulerStrategyPanel
-                          strategy={schedulerSnapshot.data?.strategy}
-                          canWrite={schedulerSnapshot.data?.can_write ?? false}
-                          confirm={fallbackConfirm}
-                          onSaved={() => {
-                            refreshGlobal();
-                            void schedulerSnapshot.refetch();
-                          }}
-                        />
-                      </Suspense>
+                      {renderStrategyPanel({
+                        strategy: schedulerSnapshot.data?.strategy,
+                        canWrite: schedulerSnapshot.data?.can_write ?? false,
+                        confirm: fallbackConfirm,
+                        onSaved: () => {
+                          refreshGlobal();
+                          void schedulerSnapshot.refetch();
+                        },
+                      })}
                     </div>
                   ) : null}
                 </details>

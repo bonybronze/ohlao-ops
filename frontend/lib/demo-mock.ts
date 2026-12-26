@@ -6,6 +6,7 @@
  */
 
 import type {
+  AccountingSourceStatus,
   Channel,
   ChannelKeyWorkspaceResponse,
   OHLaoAIAdvisorConfig,
@@ -21,7 +22,6 @@ import type {
   SystemCapabilities,
   SystemConfigResponse,
 } from "@/lib/api-types"
-import type { AccountingSourceStatus } from "@/lib/queries"
 
 export const DEMO_AUTH_USERNAME = "demo"
 export const DEMO_AUTH_PASSWORD = "demo123456"

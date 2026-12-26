@@ -51,7 +51,7 @@ import type {
 } from "@/lib/api-types"
 import { NewAPIRuntimeWorkspace } from "@/features/runtime/newapi-runtime-workspace"
 import { Sub2AccountHealthPanel } from "@/features/runtime/sub2-account-health-panel"
-import { resolveActiveNewAPISite } from "@/features/ledger/newapi-analysis-workspace"
+import { resolveActiveNewAPISite } from "@/entities/workspace"
 import {
   ErrorDetailDialog,
   ErrorTable,

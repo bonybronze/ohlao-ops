@@ -15,18 +15,13 @@ import {
   type KineticSurface,
 } from "@ai-design-system/effects"
 import { UiCraftCard, UiRollingNumber } from "@ai-design-system/react/core"
-import { cn } from "@/lib/utils"
+import { cn, prefersReducedMotion } from "@/lib/utils"
+
+export { prefersReducedMotion }
 
 export interface Point2D {
   x: number
   y: number
-}
-
-export function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return true
-  }
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches
 }
 
 /**

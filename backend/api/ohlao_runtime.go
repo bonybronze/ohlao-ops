@@ -10,13 +10,13 @@ import (
 	"math"
 	"net"
 	"net/http"
-	"os"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/auth"
+	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 	"github.com/lib/pq"
@@ -564,12 +564,7 @@ func authorizeOHLaoGroupStatus(c *gin.Context, d *Deps) bool {
 		}
 	}
 
-	var expectedTokens []string
-	for _, envKey := range []string{"OPS_STATUS_TOKEN", "OPS_AFFILIATE_TOKEN"} {
-		if val := strings.TrimSpace(os.Getenv(envKey)); val != "" {
-			expectedTokens = append(expectedTokens, val)
-		}
-	}
+	expectedTokens := config.OpsStatusTokensEnv()
 	if len(expectedTokens) > 0 {
 		candidates := []string{
 			strings.TrimSpace(c.GetHeader("X-Ops-Status-Token")),

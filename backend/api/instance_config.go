@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"time"
 
@@ -62,7 +61,7 @@ func registerInstanceConfig(g *gin.RouterGroup, d *Deps) {
 
 func buildMainInstanceConfigView(cfg config.Config, baseURL string, adminKeyConfigured bool, database config.AccountingConfig) mainInstanceConfigView {
 	uiDSN := strings.TrimSpace(cfg.Instances.Main.DatabaseDSN)
-	envDSN := strings.TrimSpace(os.Getenv("SUB2API_DATABASE_DSN"))
+	envDSN := config.Sub2APIDatabaseDSNEnv()
 	if database.Sub2APIHost == "" && uiDSN != "" {
 		parsed := accountingSourceFromDSN(uiDSN)
 		if parsed.Sub2APIHost != "" {
@@ -91,13 +90,10 @@ func getMainInstanceConfig(c *gin.Context, d *Deps) {
 
 	baseURL := strings.TrimSpace(cfg.Instances.Main.APIBaseURL)
 	if baseURL == "" {
-		baseURL = strings.TrimSpace(os.Getenv("SUB2API_ADMIN_URL"))
-	}
-	if baseURL == "" {
-		baseURL = strings.TrimSpace(os.Getenv("SUB2API_ADMIN_BASE_URL"))
+		baseURL = config.Sub2APIAdminBaseURLEnv()
 	}
 	database := effectiveMainAccountingSourceConfig(*cfg)
-	adminKeyConfigured := strings.TrimSpace(cfg.Instances.Main.AdminAPIKey) != "" || strings.TrimSpace(os.Getenv("SUB2API_ADMIN_API_KEY")) != ""
+	adminKeyConfigured := strings.TrimSpace(cfg.Instances.Main.AdminAPIKey) != "" || config.Sub2APIAdminAPIKeyEnv() != ""
 
 	// Keep the existing Sub2API settings-table deployment working while the
 	// instance-level configuration is being adopted.
@@ -224,7 +220,7 @@ func updateMainInstanceConfig(c *gin.Context, d *Deps) {
 	configureSub2APIAdminCredentials(cfg.Instances.Main.APIBaseURL, cfg.Instances.Main.AdminAPIKey)
 	invalidateChannelRelatedCaches(c.Request.Context(), d, 0)
 
-	adminKeyConfigured := strings.TrimSpace(cfg.Instances.Main.AdminAPIKey) != "" || strings.TrimSpace(os.Getenv("SUB2API_ADMIN_API_KEY")) != ""
+	adminKeyConfigured := strings.TrimSpace(cfg.Instances.Main.AdminAPIKey) != "" || config.Sub2APIAdminAPIKeyEnv() != ""
 	database := effectiveMainAccountingSourceConfig(*cfg)
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{
 		"message": "主实例配置已保存并立即生效",
@@ -250,10 +246,10 @@ func testMainInstanceConnection(c *gin.Context, d *Deps) {
 	// Resolve effective DSN for test (draft > stored UI DSN > env DSN).
 	dsn := strings.TrimSpace(cfg.Instances.Main.DatabaseDSN)
 	if dsn == "" {
-		dsn = strings.TrimSpace(os.Getenv("SUB2API_DATABASE_DSN"))
+		dsn = config.Sub2APIDatabaseDSNEnv()
 	}
 	if in.ClearDatabaseDSN {
-		dsn = strings.TrimSpace(os.Getenv("SUB2API_DATABASE_DSN"))
+		dsn = config.Sub2APIDatabaseDSNEnv()
 	} else if in.DatabaseDSN != nil && strings.TrimSpace(*in.DatabaseDSN) != "" {
 		dsn = strings.TrimSpace(*in.DatabaseDSN)
 		if err := validateSub2APIPostgresDSN(dsn); err != nil {
@@ -279,17 +275,14 @@ func testMainInstanceConnection(c *gin.Context, d *Deps) {
 
 	baseURL := strings.TrimSpace(cfg.Instances.Main.APIBaseURL)
 	if baseURL == "" {
-		baseURL = strings.TrimSpace(os.Getenv("SUB2API_ADMIN_URL"))
-	}
-	if baseURL == "" {
-		baseURL = strings.TrimSpace(os.Getenv("SUB2API_ADMIN_BASE_URL"))
+		baseURL = config.Sub2APIAdminBaseURLEnv()
 	}
 	if in.APIBaseURL != nil {
 		baseURL = strings.TrimRight(strings.TrimSpace(*in.APIBaseURL), "/")
 	}
 	adminKey := strings.TrimSpace(cfg.Instances.Main.AdminAPIKey)
 	if adminKey == "" {
-		adminKey = strings.TrimSpace(os.Getenv("SUB2API_ADMIN_API_KEY"))
+		adminKey = config.Sub2APIAdminAPIKeyEnv()
 	}
 	if in.ClearAdminAPIKey {
 		adminKey = ""

@@ -7,7 +7,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -107,11 +106,7 @@ func configureInternalUserEmails(emails []string, configured bool) {
 }
 
 func parseInternalUserEmailsEnv() []string {
-	raw := strings.TrimSpace(os.Getenv("OHLAO_INTERNAL_USER_EMAILS"))
-	if raw == "" {
-		return nil
-	}
-	return config.NormalizeInternalUserEmails([]string{raw})
+	return config.InternalUserEmailsEnv()
 }
 
 func effectiveInternalUserEmails(configured config.AccountingConfig) []string {
@@ -162,7 +157,7 @@ func effectiveSub2APIDSN() string {
 	sub2APIEndpointOverride.RUnlock()
 	dsn := uiDSN
 	if dsn == "" {
-		dsn = strings.TrimSpace(os.Getenv("SUB2API_DATABASE_DSN"))
+		dsn = config.Sub2APIDatabaseDSNEnv()
 	}
 	if dsn == "" || host == "" || port <= 0 {
 		return dsn
@@ -193,7 +188,7 @@ func effectiveAccountingSourceConfig(configured config.AccountingConfig) config.
 	if strings.TrimSpace(configured.Sub2APIHost) != "" && configured.Sub2APIPort > 0 {
 		return configured
 	}
-	return accountingSourceFromDSN(os.Getenv("SUB2API_DATABASE_DSN"))
+	return accountingSourceFromDSN(config.Sub2APIDatabaseDSNEnv())
 }
 
 func effectiveMainAccountingSourceConfig(cfg config.Config) config.AccountingConfig {

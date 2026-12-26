@@ -126,11 +126,19 @@ export function setRequestInstance(id: string | null) {
   requestInstance = id
 }
 
-interface FetchOptions extends RequestInit {
+export interface FetchOptions extends RequestInit {
   // 标记是登录请求本身，不要在 401 时触发登出回调（让 LoginPage 自己显示错误）。
   skipAuthErrorHandler?: boolean
   /** Abort a request that cannot finish within the caller's expected window. */
   timeoutMs?: number
+}
+
+export type DemoTransport = <T = unknown>(path: string, options?: FetchOptions) => Promise<T>
+
+let demoTransport: DemoTransport | null = null
+
+export function registerDemoTransport(handler: DemoTransport | null) {
+  demoTransport = handler
 }
 
 /**
@@ -140,9 +148,8 @@ export async function apiFetch<T = unknown>(
   path: string,
   options: FetchOptions = {},
 ): Promise<T> {
-  if (import.meta.env.VITE_DEMO_MODE === "true") {
-    const { demoApiFetch } = await import("@/lib/demo-mock")
-    return demoApiFetch<T>(path, options)
+  if (import.meta.env.VITE_DEMO_MODE === "true" && demoTransport) {
+    return demoTransport<T>(path, options)
   }
 
   const url = resolveApiUrl(path)

@@ -33,22 +33,12 @@ import { money } from "@/lib/format"
 import { useOwnedSiteNewAPIAnalysis } from "@/lib/queries"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { cn } from "@/lib/utils"
-import type { OwnedSite, SystemCapabilities } from "@/lib/api-types"
+import type { OwnedSite } from "@/lib/api-types"
+import { resolveActiveNewAPISite } from "@/entities/workspace"
 
 import { OwnedPoolFinancePanel } from "./today-dashboard"
-import { isActiveNewAPI } from "@/lib/instance-scope"
 
-export function resolveActiveNewAPISite(
-  isMainInstance: boolean,
-  selectedInstanceID: string,
-  sites: OwnedSite[] | null | undefined,
-  capabilities: SystemCapabilities | null | undefined,
-): OwnedSite | null {
-  const active = (sites ?? []).filter(isActiveNewAPI)
-  if (!isMainInstance) return active.find(site => `site:${site.id}` === selectedInstanceID) ?? null
-  if (!capabilities || capabilities.sub2api_configured || capabilities.sub2api_connected) return null
-  return active.find(site => site.id === capabilities.newapi_primary_site_id) ?? active[0] ?? null
-}
+export { resolveActiveNewAPISite }
 
 type NewAPIRangeKey = "today" | "7d" | "30d" | "month" | "last_month" | "custom"
 

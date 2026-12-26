@@ -95,12 +95,7 @@ export const emptyKeyForm: KeyFormState = {
   sub2_confirm_mixed: false,
 }
 
-export const PLATFORM_OPTIONS = [
-  { value: "openai", label: "OpenAI" },
-  { value: "anthropic", label: "Anthropic (Claude)" },
-  { value: "gemini", label: "Gemini" },
-  { value: "antigravity", label: "Antigravity" },
-]
+export { PLATFORM_OPTIONS } from "@/entities/platform"
 
 export function maskDisplayKey(key: ChannelKeyWorkspaceItem) {
   return key.key_masked_view || key.key || "—"

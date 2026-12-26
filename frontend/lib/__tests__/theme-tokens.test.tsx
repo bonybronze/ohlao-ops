@@ -3,6 +3,7 @@ import path from 'node:path'
 import { act, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider, useDesignPreferences } from '@/components/theme-provider'
+import { readResolvedCss } from '@/lib/test-css-loader'
 
 function Probe() {
   const { design, palette, pack, density, font, headingFont, fontSize, setDensity, setFontSize, applyAppearanceBundle } =
@@ -116,7 +117,7 @@ describe('ThemeProvider design system integration', () => {
     expect(document.documentElement.style.getPropertyValue('--ops-root-font-size')).toBe('16px')
     expect(window.localStorage.getItem('ohlao_ops_ui_font_size_v1')).toBe('16')
 
-    const globalsCss = fs.readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf8')
+    const globalsCss = readResolvedCss(path.resolve(__dirname, '../../app/globals.css'))
     expect(globalsCss).not.toMatch(/html\[data-ui-density="compact"\][^{]*\{[^}]*font-size\s*:/s)
 
     const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8')

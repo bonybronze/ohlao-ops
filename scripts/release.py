@@ -181,6 +181,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
 
     checks: list[tuple[str, list[str], pathlib.Path, dict[str, str] | None]] = [
         ("css_layers", [node_bin, "scripts/check-css-layers.mjs"], ROOT, None),
+        ("frontend_arch", [node_bin, "scripts/check-frontend-arch.mjs"], ROOT, None),
         ("go_vet", [go_bin, "vet", "./..."], ROOT, None),
         ("go_test", [go_bin, "test", "./backend/...", "./cmd/..."], ROOT, None),
         ("frontend_test", [pnpm_bin, "test"], ROOT / "frontend", {"CI": "true"}),

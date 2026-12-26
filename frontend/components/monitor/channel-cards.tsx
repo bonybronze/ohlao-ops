@@ -69,7 +69,7 @@ import { usePageCommands, type PageContextCommand } from "@/lib/page-context-act
 import { toastWithUndo } from "@/lib/undo-stack"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
-import { buildManagedSites } from "@/features/operations/shared"
+import { buildManagedSites } from "@/entities/workspace"
 import { channelSupportsKeyManagement, channelTypeLabel, decimal, formatRatio, money, relativeTime } from "@/lib/format"
 import { cn, safeExternalURL, safeStorageGet, safeStorageSet } from "@/lib/utils"
 import { syncAllChannelsStream, syncChannelStream, testLoginStream, type ProgressEvent } from "@/lib/sync-stream"

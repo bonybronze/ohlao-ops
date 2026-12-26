@@ -10,7 +10,7 @@ import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-not
 import { GroupStatusCards, type GroupStatusWindow } from "@/features/pools/group-status-cards"
 import { NewAPIStatusWorkspace } from "@/features/pools/newapi-status-workspace"
 import { OfficialStatusStrip } from "@/features/pools/official-telemetry-widgets"
-import { resolveActiveNewAPISite } from "@/features/ledger/newapi-analysis-workspace"
+import { resolveActiveNewAPISite } from "@/entities/workspace"
 import { buildAccountGroupStatuses } from "@/features/pools/shared"
 import { formatShanghaiTime, relativeTime } from "@/lib/date"
 import { useIgnoredErrorClasses } from "@/lib/error-ignore-filter"

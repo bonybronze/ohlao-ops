@@ -8,13 +8,13 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/lib/pq"
 )
@@ -135,19 +135,7 @@ func accountLedgerCandidateURLs(baseURL, kind string) []string {
 		urls = append(urls, raw)
 	}
 
-	extraCPABases := func() []string {
-		raw := strings.TrimSpace(os.Getenv("OPS_CPA_EXTRA_BASE_URLS"))
-		if raw == "" {
-			return nil
-		}
-		var out []string
-		for _, part := range strings.Split(raw, ",") {
-			if trimmed := strings.TrimRight(strings.TrimSpace(part), "/"); trimmed != "" {
-				out = append(out, trimmed)
-			}
-		}
-		return out
-	}()
+	extraCPABases := config.OpsCPAExtraBaseURLsEnv()
 	baseIsLoopback := func(raw string) bool {
 		trimmed := strings.TrimSpace(raw)
 		if trimmed == "" {

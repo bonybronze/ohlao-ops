@@ -5,6 +5,13 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+export function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return true
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
 /** 安全读取浏览器 Storage，隐私模式或配额受限时静默返回 null。 */
 export function safeStorageGet(key: string, storage: 'local' | 'session' = 'local'): string | null {
   if (typeof window === 'undefined') return null

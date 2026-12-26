@@ -255,6 +255,15 @@ export interface OwnedSiteNewAPIAnalysisResponse {
   channels: OwnedSiteNewAPIChannelProfit[]
 }
 
+export interface AccountingSourceStatus {
+  connected: boolean
+  host: string
+  port: number
+  database: string
+  latest_usage_at?: string
+  error?: string
+}
+
 export interface OwnedSiteNewAPIStatusBucket {
   start_unix: number
   requests: number

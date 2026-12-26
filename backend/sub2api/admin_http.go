@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/bejix/upstream-ops/backend/connector"
 )
 
@@ -25,14 +25,11 @@ type adminHTTPClient struct {
 }
 
 func envAdminBaseURL() string {
-	if u := strings.TrimSpace(os.Getenv("SUB2API_ADMIN_URL")); u != "" {
-		return u
-	}
-	return strings.TrimSpace(os.Getenv("SUB2API_ADMIN_BASE_URL"))
+	return config.Sub2APIAdminBaseURLEnv()
 }
 
 func envAdminAPIKey() string {
-	return strings.TrimSpace(os.Getenv("SUB2API_ADMIN_API_KEY"))
+	return config.Sub2APIAdminAPIKeyEnv()
 }
 
 func normalizeAdminBaseURL(raw string) string {

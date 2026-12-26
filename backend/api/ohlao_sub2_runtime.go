@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 
 	"github.com/bejix/upstream-ops/backend/config"
@@ -131,17 +130,14 @@ func loadSub2APIAdminTestConfig(ctx context.Context, db *sql.DB, configPath stri
 
 	baseURL := strings.TrimSpace(configured.APIBaseURL)
 	if baseURL == "" {
-		baseURL = strings.TrimSpace(os.Getenv("SUB2API_ADMIN_URL"))
-	}
-	if baseURL == "" {
-		baseURL = strings.TrimSpace(os.Getenv("SUB2API_ADMIN_BASE_URL"))
+		baseURL = config.Sub2APIAdminBaseURLEnv()
 	}
 	if baseURL == "" {
 		baseURL = values[sub2APIBaseURLSetting]
 	}
 	adminKey := strings.TrimSpace(configured.AdminAPIKey)
 	if adminKey == "" {
-		adminKey = strings.TrimSpace(os.Getenv("SUB2API_ADMIN_API_KEY"))
+		adminKey = config.Sub2APIAdminAPIKeyEnv()
 	}
 	if adminKey == "" {
 		adminKey = values[sub2APIAdminKeySetting]

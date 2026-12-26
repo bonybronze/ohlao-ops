@@ -1,8 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { readResolvedCss } from '@/lib/test-css-loader'
 
-const globalsCss = fs.readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf8')
+const globalsEntryPath = path.resolve(__dirname, '../../app/globals.css')
+const globalsCss = readResolvedCss(globalsEntryPath)
 const kpiRow = fs.readFileSync(path.resolve(__dirname, '../../features/dashboard/kpi-row.tsx'), 'utf8')
 const securityHero = fs.readFileSync(path.resolve(__dirname, '../../features/security/defense-cards.tsx'), 'utf8')
 
@@ -104,6 +106,34 @@ describe('visual weight token ladder', () => {
     expect(securityHero).toContain('text-[var(--ops-on-inverse)]')
     expect(securityHero).toContain('text-[var(--ops-on-inverse-muted)]')
     expect(securityHero).toContain('text-[var(--ops-status-success-on-inverse)]')
+  })
+
+  it('keeps globals.css as a thin layer manifest and separates the 5 layered style modules', () => {
+    const rawManifest = fs.readFileSync(globalsEntryPath, 'utf8')
+    const manifestLines = rawManifest.replace(/\r?\n$/, '').split(/\r?\n/)
+    expect(manifestLines.length).toBeLessThanOrEqual(45)
+    expect(rawManifest).toContain('@layer reset, theme, base, components, languages, effects, tokens, utilities, app;')
+    expect(rawManifest).not.toContain('@layer tokens {')
+    expect(rawManifest).not.toContain('@layer base {')
+    expect(rawManifest).not.toContain('@layer components {')
+    expect(rawManifest).not.toContain('@layer app {')
+
+    const stylesDir = path.resolve(__dirname, '../../styles')
+    const expectedModules: Array<[string, string]> = [
+      ['tokens.css', '@layer tokens {'],
+      ['base.css', '@layer base {'],
+      ['components.css', '@layer components {'],
+      ['app-surfaces.css', '@layer app {'],
+      ['app-themes.css', '@layer app {'],
+    ]
+    for (const [filename, expectedDirective] of expectedModules) {
+      const fullPath = path.join(stylesDir, filename)
+      expect(fs.existsSync(fullPath), `${filename} must exist under frontend/styles/`).toBe(true)
+      const content = fs.readFileSync(fullPath, 'utf8')
+      expect(content.trim().length).toBeGreaterThan(0)
+      expect(content).toContain(expectedDirective)
+      expect(rawManifest).toContain(`@import '../styles/${filename}';`)
+    }
   })
 
   it('forbids legacy @/components/ui/badge imports and <Badge> usage across frontend source', () => {

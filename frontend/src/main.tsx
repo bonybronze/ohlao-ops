@@ -6,19 +6,26 @@ import { ThemeProvider } from '@/components/theme-provider'
 import { AuthProvider } from '@/lib/auth-context'
 import { RefreshProvider } from '@/lib/refresh-context'
 import { OpsWorkspaceProvider } from '@/lib/ops-workspace-context'
-import { AddChannelProvider } from '@/lib/add-channel-context'
-import { AddOwnedSiteProvider } from '@/lib/add-owned-site-context'
+import { AddChannelProvider, AddOwnedSiteProvider } from '@/app/providers/global-dialogs-provider'
 import { AuthGate } from '@/components/auth/auth-gate'
 import { AppShell } from '@/components/app-shell'
 import { WorkspaceErrorBoundary } from '@/components/error-boundary'
-import { PageLoading } from '@/components/ui/state-feedback'
+import { ErrorAlert, PageLoading } from '@/components/ui/state-feedback'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { registerDemoTransport } from '@/lib/api'
 import { getRouterBasename } from '@/lib/base-path'
 import '@/app/globals.css'
 import { initBaseSurface } from '@/lib/base-surface-preference'
 
 initBaseSurface()
+
+if (import.meta.env.VITE_DEMO_MODE === 'true') {
+  registerDemoTransport(async (path, opts) => {
+    const { demoApiFetch } = await import('@/lib/demo-mock')
+    return demoApiFetch(path, opts)
+  })
+}
 
 // 液态玻璃高光跟随：全局委托 pointermove 写 --ops-mx/--ops-my 到命中的发光层（rAF 取最新坐标，滚动中自动跳过防重排）
 if (typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {
@@ -155,7 +162,18 @@ createRoot(document.getElementById('root')!).render(
         <AuthProvider>
         <AuthGate>
           <RefreshProvider>
-            <OpsWorkspaceProvider>
+            <OpsWorkspaceProvider
+              renderUnavailable={({ message, onRetry, retrying }) => (
+                <div className="mx-auto max-w-xl p-6">
+                  <ErrorAlert
+                    title="无法读取主站配置"
+                    message={message}
+                    onRetry={onRetry}
+                    retrying={retrying}
+                  />
+                </div>
+              )}
+            >
               {isDemoMode ? (
                 <HashRouter>{appRoutes}</HashRouter>
               ) : (

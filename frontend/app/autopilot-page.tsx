@@ -1,5 +1,4 @@
-"use client"
-
+import { lazy, Suspense } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { Route, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -9,6 +8,22 @@ import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-not
 import { AutopilotInboxPanel } from "@/features/channel-keys/autopilot-inbox-panel"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useSystemCapabilities } from "@/lib/queries"
+
+const AutoPricingPanel = lazy(() =>
+  import("@/features/pricing/auto-pricing-panel").then((m) => ({
+    default: m.AutoPricingPage,
+  })),
+)
+const AdaptiveDispatchPanel = lazy(() =>
+  import("@/features/scheduler/adaptive-dispatch-panel").then((m) => ({
+    default: m.AdaptiveDispatchPanel,
+  })),
+)
+const AIAdvisorPanel = lazy(() =>
+  import("@/features/scheduler/ai-advisor-panel").then((m) => ({
+    default: m.AIAdvisorPanel,
+  })),
+)
 
 export default function AutopilotPage() {
   const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
@@ -60,6 +75,21 @@ export default function AutopilotPage() {
         initialFocus={initialFocus}
         initialSupplyOpen={initialSupplyOpen}
         initialSupplyQuery={initialSupplyQuery}
+        renderAutoPricingPanel={() => (
+          <Suspense fallback={<div className="py-6 text-center text-xs text-muted-foreground">加载自动调价面板…</div>}>
+            <AutoPricingPanel embedded />
+          </Suspense>
+        )}
+        renderAdaptiveDispatchPanel={(slotProps) => (
+          <Suspense fallback={<div className="py-6 text-center text-xs text-muted-foreground">加载故障避险细调面板…</div>}>
+            <AdaptiveDispatchPanel {...slotProps} />
+          </Suspense>
+        )}
+        renderAIAdvisorPanel={(slotProps) => (
+          <Suspense fallback={<div className="py-6 text-center text-xs text-muted-foreground">加载 AI 诊断顾问…</div>}>
+            <AIAdvisorPanel {...slotProps} />
+          </Suspense>
+        )}
       />
     </div>
   )

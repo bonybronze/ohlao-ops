@@ -23,7 +23,7 @@ import {
 import type { Channel, OHLaoRealChannelPricingSummary } from "@/lib/api-types"
 import { cnyMoney, decimal, formatRatio, officialDiscountLabel } from "@/lib/format"
 import { cn, safeExternalURL } from "@/lib/utils"
-import { percentText } from "@/features/ledger/accounting-range"
+import { percentText } from "@/entities/accounting"
 import { formatDriftPct, statusMeta } from "@/features/pricing/shared"
 
 export interface PricingDetailDialogProps {

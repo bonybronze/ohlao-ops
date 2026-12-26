@@ -29,15 +29,15 @@ import type {
   OwnedSite,
 } from "@/lib/api-types"
 import {
+  BusinessFinanceMetric,
   businessProfitTextClass,
   formatCompactNumber,
   formatPercent,
   isBusinessCostUnverified,
-  ownedPoolKindLabel,
   todayMargin,
   type BillingRangeKey,
-} from "@/features/operations/shared"
-import { BusinessFinanceMetric } from "@/features/operations/ui-controls"
+} from "@/entities/accounting"
+import { ownedPoolKindLabel } from "@/entities/workspace"
 import { ChannelCompareBarChart } from "@/components/charts/finance-charts"
 import { UiShareBar } from "@/components/charts/kinetic"
 import { setChartHighlight, useChartHighlight } from "@/lib/chart-highlight"

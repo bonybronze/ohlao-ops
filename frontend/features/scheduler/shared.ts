@@ -1,6 +1,7 @@
 import { isFutureTime } from "@/lib/date"
 import { formatMs as ms } from "@/lib/format"
-import type { useConfirm } from "@/components/ui/confirm-dialog"
+import type { ConfirmFn } from "@/components/ui/confirm-dialog"
+import { adaptiveModeLabel, adaptiveModeUiTone } from "@/entities/scheduler"
 import type {
   AdaptiveDispatchMode,
   AdaptiveDispatchPreset,
@@ -18,7 +19,8 @@ export type SchedulerTab = "groups" | "rates"
 export type GroupRiskFilter = "all" | "issues" | "single"
 
 export const SCHEDULER_VIEW_MODE_KEY = "ohlao_ops_scheduler_view_mode_v1"
-export type ConfirmFn = ReturnType<typeof useConfirm>["confirm"]
+export type { ConfirmFn }
+export { adaptiveModeLabel, adaptiveModeUiTone }
 export type SchedulerBooleanField =
   | "advanced_enabled"
   | "sticky_weighted_enabled"
@@ -453,18 +455,6 @@ export function formatOptionalNumber(value?: number | null) {
 
 export function formatWeight(value: number) {
   return Number(value.toFixed(4)).toString()
-}
-
-export function adaptiveModeLabel(mode?: AdaptiveDispatchMode) {
-  if (mode === "full") return "调权 + 临停"
-  if (mode === "priority") return "自动调权"
-  return "仅观测"
-}
-
-export function adaptiveModeUiTone(mode?: AdaptiveDispatchMode): "danger" | "warning" | "neutral" {
-  if (mode === "full") return "danger"
-  if (mode === "priority") return "warning"
-  return "neutral"
 }
 
 export function rateGuardScheduleLabel(cron?: string) {

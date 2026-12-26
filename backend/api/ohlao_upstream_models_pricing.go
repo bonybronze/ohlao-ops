@@ -7,12 +7,12 @@ import (
 	"io"
 	"math"
 	"net/http"
-	"os"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/bejix/upstream-ops/backend/connector"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"golang.org/x/sync/singleflight"
@@ -81,10 +81,8 @@ func resolveConfiguredMainSub2APIPublicBaseURL(d *Deps) string {
 			return snap.mainAPIBaseURL
 		}
 	}
-	for _, envKey := range []string{"SUB2API_ADMIN_URL", "SUB2API_ADMIN_BASE_URL"} {
-		if base := strings.TrimSpace(os.Getenv(envKey)); base != "" {
-			return strings.TrimRight(base, "/")
-		}
+	if base := config.Sub2APIAdminBaseURLEnv(); base != "" {
+		return strings.TrimRight(base, "/")
 	}
 	return ""
 }

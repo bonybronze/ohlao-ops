@@ -67,7 +67,12 @@ const NotificationFormDialog = lazy(() =>
     default: m.NotificationFormDialog,
   })),
 )
-const ProxyPoolsEmbeddedView = lazy(() => import("@/app/proxy-pools-page"))
+const ProxyPoolsEmbeddedView = lazy(() => import("@/features/pools/proxy-pools-view"))
+const SchedulerStrategyPanel = lazy(() =>
+  import("@/features/scheduler/strategy-panel").then((m) => ({
+    default: m.SchedulerStrategyPanel,
+  })),
+)
 
 type SettingsTopTab = "system" | "notifications" | "captcha" | "proxy-pools"
 
@@ -824,6 +829,11 @@ export default function SettingsPage() {
                   removePriorityPreset={removePriorityPreset}
                   resetPriorityPresets={resetPriorityPresets}
                   confirm={confirm}
+                  renderStrategyPanel={(slotProps) => (
+                    <Suspense fallback={<div className="py-4 text-xs text-muted-foreground">加载 Sub2API 网关参数…</div>}>
+                      <SchedulerStrategyPanel {...slotProps} />
+                    </Suspense>
+                  )}
                 />
               </div>
 

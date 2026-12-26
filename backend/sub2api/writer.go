@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/lib/pq"
 )
 
@@ -102,7 +102,7 @@ type WriterConfig struct {
 // WriterConfigFromEnv constructs a WriterConfig from runtime environment variables.
 func WriterConfigFromEnv(openDB func(context.Context) (*sql.DB, error), outbox OutboxEnqueuer) WriterConfig {
 	return WriterConfig{
-		Mode:        strings.TrimSpace(os.Getenv("SUB2API_WRITE_MODE")),
+		Mode:        config.Sub2APIWriteModeEnv(),
 		AdminURL:    normalizeAdminBaseURL(envAdminBaseURL()),
 		AdminAPIKey: envAdminAPIKey(),
 		OpenDB:      openDB,
@@ -141,8 +141,7 @@ func NewWriter(cfg WriterConfig) Writer {
 // IsSchedulerWriteDisabled returns true when SUB2API_SCHEDULER_WRITE_DISABLED
 // is configured as a truthy value ("true", "1", "yes", "on"), ignoring case and whitespace.
 func IsSchedulerWriteDisabled() bool {
-	v := strings.TrimSpace(os.Getenv("SUB2API_SCHEDULER_WRITE_DISABLED"))
-	return strings.EqualFold(v, "true") || v == "1" || strings.EqualFold(v, "yes") || strings.EqualFold(v, "on")
+	return config.Sub2APISchedulerWriteDisabledEnv()
 }
 
 // WriteDisabled returns true when Sub2API scheduler writes are disabled via env.
@@ -161,8 +160,8 @@ func ManualModelEditAllowed() bool {
 }
 
 func hasSchedulerScope(name string) bool {
-	for _, scope := range strings.Split(os.Getenv("SUB2API_SCHEDULER_WRITE_SCOPES"), ",") {
-		if strings.EqualFold(strings.TrimSpace(scope), name) {
+	for _, scope := range config.Sub2APISchedulerWriteScopesEnv() {
+		if strings.EqualFold(scope, name) {
 			return true
 		}
 	}

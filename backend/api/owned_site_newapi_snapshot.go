@@ -12,13 +12,13 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/bejix/upstream-ops/backend/connector"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/bejix/upstream-ops/backend/sub2api"
@@ -334,7 +334,7 @@ func parseNewAPISiteCredential(site *storage.OwnedSite, secret string, overrideU
 
 	// Backward compatibility: fallback to process-level NEWAPI_DATABASE_DSN only when per-site secret is empty.
 	if cred.Mode == "" && trimmed == "" {
-		if envDSN := strings.TrimSpace(os.Getenv("NEWAPI_DATABASE_DSN")); envDSN != "" {
+		if envDSN := config.NewAPIDatabaseDSNEnv(); envDSN != "" {
 			cred.Mode = "db"
 			cred.DSN = envDSN
 		}
@@ -385,7 +385,7 @@ func resolveNewAPISiteCredential(d *Deps, site *storage.OwnedSite, overrideURL, 
 		}
 		secret = decrypted
 	}
-	if secret == "" && strings.TrimSpace(os.Getenv("NEWAPI_DATABASE_DSN")) != "" {
+	if secret == "" && config.NewAPIDatabaseDSNEnv() != "" {
 		if !activeNewAPISite(site) || d == nil || d.OwnedSites == nil {
 			return newAPISiteCredential{}, errors.New("请为该站点单独配置凭据")
 		}

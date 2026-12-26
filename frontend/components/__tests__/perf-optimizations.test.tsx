@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from '@/lib/auth-context'
 import { apiFetch, getToken, resetTokenMirrorForTest, setToken, setUnauthorizedHandler } from '@/lib/api'
 import { resetQuerySnapshotCache, useBalanceTrend, useDashboardSummary, useOHLaoGroupStatuses, useOHLaoRateMonitor, useOHLaoSecurityOverview, useOHLaoSubscriptionLedger } from '@/lib/queries'
 import { RefreshProvider, useManualRefreshTick, useRefreshTick, useTriggerRefresh } from '@/lib/refresh-context'
+import { readResolvedCss } from '@/lib/test-css-loader'
 
 describe('Countdown isolation components', () => {
   beforeEach(() => {
@@ -334,7 +335,7 @@ describe('Auth logout clears query caches and font system uses core latin woff2'
     expect(fontsCss).not.toContain('cyrillic')
     expect(fontsCss).not.toContain('vietnamese')
 
-    const globalsCss = fs.readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf8')
+    const globalsCss = readResolvedCss(path.resolve(__dirname, '../../app/globals.css'))
     expect(globalsCss).toContain('--ui-font-mono:')
     expect(globalsCss).not.toContain('font-synthesis-weight: none;')
     expect(globalsCss).toContain('-webkit-font-smoothing: antialiased;')
@@ -680,7 +681,7 @@ describe('queries.ts bypassInflight, rate-monitor polling resilience, and useFor
 
 describe('globals.css cascade layer safety and dead code removal', () => {
   it('protects collapsed compact navigation buttons, card shadows, and removes legacy size classes', () => {
-    const globalsCss = fs.readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf8')
+    const globalsCss = readResolvedCss(path.resolve(__dirname, '../../app/globals.css'))
     expect(globalsCss).toContain('[data-ui-density="compact"] .ops-navigation-link:not([data-collapsible="icon"] *)')
     expect(globalsCss).toContain('[data-ui-density="compact"] [data-collapsible="icon"] .ops-workspace-sidebar .ops-navigation-link')
     expect(globalsCss).toMatch(/\.ops-card-breathe-danger\s*\{[^}]*var\(--ui-shadow\)/s)
@@ -691,7 +692,7 @@ describe('globals.css cascade layer safety and dead code removal', () => {
   it('centers collapsed sidebar icons cleanly and removes main content 1600px width cap', () => {
     const workspaceSidebar = fs.readFileSync(path.resolve(__dirname, '../workspace-sidebar.tsx'), 'utf8')
     const appShell = fs.readFileSync(path.resolve(__dirname, '../app-shell.tsx'), 'utf8')
-    const globalsCss = fs.readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf8')
+    const globalsCss = readResolvedCss(path.resolve(__dirname, '../../app/globals.css'))
 
     expect(workspaceSidebar).toContain('group-data-[collapsible=icon]:hidden">{item.label}</span>')
     expect(workspaceSidebar).toContain('group-data-[collapsible=icon]:p-0!')
@@ -808,7 +809,7 @@ describe('RefreshProvider context splitting, scroll throttling, and GPU composit
   })
 
   it('enforces globals.css compositor, backdrop-filter, content-visibility, and static breathe guards', () => {
-    const globalsCss = fs.readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf8')
+    const globalsCss = readResolvedCss(path.resolve(__dirname, '../../app/globals.css'))
     expect(globalsCss).not.toContain('text-rendering: optimizeLegibility')
     expect(globalsCss).toMatch(/\.ops-workspace-scroll\s*\{[^}]*contain:\s*layout paint;/s)
     expect(globalsCss).toMatch(/\.ops-workspace-scroll\s*\{[^}]*background-color:\s*var\(--background\);/s)

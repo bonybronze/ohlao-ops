@@ -11,12 +11,12 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/gin-gonic/gin"
 )
 
@@ -559,10 +559,7 @@ func runOHLaoRuntimeHotStateCollector(ctx context.Context, cfg ohlaoRuntimeHotSt
 }
 
 func ohlaoRuntimeHotStateCollectorWindows() []ohlaoRuntimeWindow {
-	raw := strings.TrimSpace(os.Getenv("OPS_REDIS_HOT_STATE_WINDOWS"))
-	if raw == "" {
-		raw = "1m,5m,15m"
-	}
+	raw := config.RedisHotStateEnv().WindowsRaw
 	seen := map[string]bool{}
 	windows := []ohlaoRuntimeWindow{}
 	for _, part := range strings.Split(raw, ",") {
@@ -581,22 +578,15 @@ func ohlaoRuntimeHotStateCollectorWindows() []ohlaoRuntimeWindow {
 }
 
 func ohlaoRuntimeHotStateRedisConfigFromEnv(windowKey string) ohlaoRuntimeHotStateRedisConfig {
-	addr := strings.TrimSpace(os.Getenv("SUB2API_REDIS_ADDR"))
-	if addr == "" {
-		addr = "redis:6379"
-	}
-	prefix := strings.TrimSpace(os.Getenv("OPS_REDIS_HOT_STATE_KEY_PREFIX"))
-	if prefix == "" {
-		prefix = "ops:runtime_hot_state"
-	}
-	ttl := clampInt(envInt("OPS_REDIS_HOT_STATE_TTL_SECONDS", 180), 30, 300)
-	staleAfter := clampInt(envInt("OPS_REDIS_HOT_STATE_STALE_SECONDS", 90), 10, ttl)
+	env := config.RedisHotStateEnv()
+	ttl := clampInt(env.TTLSeconds, 30, 300)
+	staleAfter := clampInt(env.StaleSeconds, 10, ttl)
 	return ohlaoRuntimeHotStateRedisConfig{
-		Enabled:    envBool("OPS_REDIS_HOT_STATE_ENABLED"),
-		Addr:       addr,
-		Password:   os.Getenv("SUB2API_REDIS_PASSWORD"),
-		DB:         clampInt(envInt("SUB2API_REDIS_DB", 0), 0, 15),
-		KeyPrefix:  strings.TrimSuffix(prefix, ":"),
+		Enabled:    env.Enabled,
+		Addr:       env.Addr,
+		Password:   env.Password,
+		DB:         clampInt(env.DB, 0, 15),
+		KeyPrefix:  env.KeyPrefix,
 		TTLSeconds: ttl,
 		StaleAfter: staleAfter,
 	}
@@ -850,37 +840,13 @@ func redisCommandString(conn net.Conn, reader *bufio.Reader, args ...string) (st
 }
 
 func envBool(name string) bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv(name))) {
-	case "1", "true", "yes", "on":
-		return true
-	default:
-		return false
-	}
+	return config.EnvBool(name)
 }
 
 func envBoolDefault(name string, fallback bool) bool {
-	raw := strings.TrimSpace(os.Getenv(name))
-	if raw == "" {
-		return fallback
-	}
-	switch strings.ToLower(raw) {
-	case "1", "true", "yes", "on":
-		return true
-	case "0", "false", "no", "off":
-		return false
-	default:
-		return fallback
-	}
+	return config.EnvBoolDefault(name, fallback)
 }
 
 func envInt(name string, fallback int) int {
-	raw := strings.TrimSpace(os.Getenv(name))
-	if raw == "" {
-		return fallback
-	}
-	value, err := strconv.Atoi(raw)
-	if err != nil {
-		return fallback
-	}
-	return value
+	return config.EnvInt(name, fallback)
 }

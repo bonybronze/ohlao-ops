@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react"
-import { ErrorAlert } from "@/components/ui/state-feedback"
 import { RequestInstanceContext, resolveWorkspaceID, workspaceInstances } from "@/lib/instance-scope"
 import { setRequestInstance } from "@/lib/api"
 import { useOwnedSites, useSystemCapabilities } from "@/lib/queries"
@@ -25,7 +24,19 @@ interface OpsWorkspaceValue {
 
 const OpsWorkspaceContext = createContext<OpsWorkspaceValue | null>(null)
 
-export function OpsWorkspaceProvider({ children }: { children: ReactNode }) {
+export interface OpsWorkspaceUnavailableProps {
+  message: string
+  onRetry: () => void
+  retrying: boolean
+}
+
+export function OpsWorkspaceProvider({
+  children,
+  renderUnavailable,
+}: {
+  children: ReactNode
+  renderUnavailable?: (props: OpsWorkspaceUnavailableProps) => ReactNode
+}) {
   const [requested, setSelectedInstanceID] = useState(() => readSelectedInstanceID())
   const ownedSites = useOwnedSites()
   const capabilities = useSystemCapabilities()
@@ -92,14 +103,25 @@ export function OpsWorkspaceProvider({ children }: { children: ReactNode }) {
   )
 
   if (selectedInstanceID === "unavailable") {
+    const message =
+      capabilities.error || ownedSites.error || "未能连接 OPS 后端读取实例清单，请确认服务正常后重试。"
+    const onRetry = () => void Promise.allSettled([capabilities.refetch(), ownedSites.refetch()])
+    const retrying = capabilities.fetching || ownedSites.fetching
+    if (renderUnavailable) {
+      return <>{renderUnavailable({ message, onRetry, retrying })}</>
+    }
     return (
-      <div className="mx-auto max-w-xl p-6">
-        <ErrorAlert
-          title="无法读取主站配置"
-          message={capabilities.error || ownedSites.error || "未能连接 OPS 后端读取实例清单，请确认服务正常后重试。"}
-          onRetry={() => void Promise.allSettled([capabilities.refetch(), ownedSites.refetch()])}
-          retrying={capabilities.fetching || ownedSites.fetching}
-        />
+      <div role="alert" className="mx-auto max-w-xl p-6 text-sm">
+        <p className="font-semibold text-destructive">无法读取主站配置</p>
+        <p className="mt-1 text-muted-foreground">{message}</p>
+        <button
+          type="button"
+          className="mt-3 rounded border border-border px-3 py-1.5 text-xs"
+          onClick={onRetry}
+          disabled={retrying}
+        >
+          {retrying ? "重试中..." : "重试"}
+        </button>
       </div>
     )
   }

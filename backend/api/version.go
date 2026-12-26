@@ -420,12 +420,7 @@ func fetchLatestGitHubRelease(ctx context.Context, client *http.Client, latestRe
 }
 
 func githubToken() string {
-	for _, envName := range []string{githubTokenEnv, "GITHUB_TOKEN"} {
-		if token := strings.TrimSpace(os.Getenv(envName)); token != "" {
-			return token
-		}
-	}
-	return ""
+	return config.OpsGitHubTokenEnv(githubTokenEnv)
 }
 
 func isVersionNewer(latest, current string) bool {

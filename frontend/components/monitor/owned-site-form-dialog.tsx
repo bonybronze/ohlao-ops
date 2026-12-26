@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { apiFetch } from "@/lib/api"
-import { isAccountPoolSite } from "@/features/pools/shared"
+import { isAccountPoolSite } from "@/entities/workspace"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { workspaceInstances } from "@/lib/instance-scope"
 import { useOwnedSites, useSystemCapabilities } from "@/lib/queries"

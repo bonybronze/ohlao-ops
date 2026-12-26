@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import type { OHLaoRealChannelPricingSummary } from "@/lib/api-types"
 import { cnyMoney, decimal, formatRatio, money, officialDiscountLabel, relativeTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import { percentText } from "@/features/ledger/accounting-range"
+import { percentText } from "@/entities/accounting"
 import {
   channelMonogram,
   compactRatio,

@@ -1,6 +1,6 @@
 "use client"
 
-import { lazy, Suspense, useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 import {
   Activity,
@@ -43,27 +43,14 @@ import { cn } from "@/lib/utils"
 import type {
   AdaptiveDispatchMode,
   AutopilotMode,
+  OHLaoAIAdvisorConfig,
   OHLaoAdaptiveDispatchSnapshot,
   OHLaoAutoPricingOverview,
   OHLaoAutopilotPolicy,
+  OHLaoSchedulerGroup,
 } from "@/lib/api-types"
-import { adaptiveModeLabel, adaptiveModeUiTone } from "@/features/scheduler/shared"
-
-const AdaptiveDispatchPanel = lazy(() =>
-  import("@/features/scheduler/adaptive-dispatch-panel").then((m) => ({
-    default: m.AdaptiveDispatchPanel,
-  })),
-)
-const AIAdvisorPanel = lazy(() =>
-  import("@/features/scheduler/ai-advisor-panel").then((m) => ({
-    default: m.AIAdvisorPanel,
-  })),
-)
-const AutoPricingPage = lazy(() =>
-  import("@/app/auto-pricing-page").then((m) => ({
-    default: m.AutoPricingPage,
-  })),
-)
+import type { ConfirmFn } from "@/components/ui/confirm-dialog"
+import { adaptiveModeLabel, adaptiveModeUiTone } from "@/entities/scheduler"
 
 export type AutopilotPresetId = "observe" | "safe_stop_loss" | "full_auto" | "custom"
 
@@ -140,7 +127,24 @@ const ADAPTIVE_MODE_OPTIONS: Array<{ value: AdaptiveDispatchMode; label: string 
   { value: "full", label: "降权+临停" },
 ]
 
-export interface AutopilotRulesPanelProps {
+export interface AutopilotPanelSlots {
+  renderAutoPricingPanel?: () => ReactNode
+  renderAdaptiveDispatchPanel?: (props: {
+    snapshot: OHLaoAdaptiveDispatchSnapshot | null
+    groups: OHLaoSchedulerGroup[]
+    loading: boolean
+    confirm: ConfirmFn
+    onSaved: (next: OHLaoAdaptiveDispatchSnapshot) => void
+  }) => ReactNode
+  renderAIAdvisorPanel?: (props: {
+    snapshot: OHLaoAIAdvisorConfig | null
+    loading: boolean
+    confirm: ConfirmFn
+    onChanged: () => void
+  }) => ReactNode
+}
+
+export interface AutopilotRulesPanelProps extends AutopilotPanelSlots {
   policyDraft: OHLaoAutopilotPolicy
   setPolicyDraft: (next: OHLaoAutopilotPolicy) => void
   policyDirty: boolean
@@ -170,6 +174,9 @@ export function AutopilotRulesPanel({
   sendingDigest,
   onSendDigest,
   initialFocus,
+  renderAutoPricingPanel,
+  renderAdaptiveDispatchPanel,
+  renderAIAdvisorPanel,
 }: AutopilotRulesPanelProps) {
   const { confirm, dialog: confirmDialog } = useConfirm()
   const refreshGlobal = useTriggerRefresh()
@@ -883,41 +890,35 @@ export function AutopilotRulesPanel({
             </Button>
           </CardHeader>
           <CardContent className="p-4">
-            <Suspense fallback={<div className="py-6 text-center text-xs text-muted-foreground">加载自动调价面板…</div>}>
-              <AutoPricingPage embedded />
-            </Suspense>
+            {renderAutoPricingPanel ? renderAutoPricingPanel() : null}
           </CardContent>
         </Card>
       ) : null}
 
-      {adaptiveOpen ? (
-        <Suspense fallback={<div className="py-6 text-center text-xs text-muted-foreground">加载故障避险细调面板…</div>}>
-          <AdaptiveDispatchPanel
-            snapshot={adaptive.data}
-            groups={schedulerGroupsQuery.data?.groups ?? []}
-            loading={adaptive.loading}
-            confirm={confirm}
-            onSaved={(next) => {
+      {adaptiveOpen && renderAdaptiveDispatchPanel
+        ? renderAdaptiveDispatchPanel({
+            snapshot: adaptive.data,
+            groups: schedulerGroupsQuery.data?.groups ?? [],
+            loading: adaptive.loading,
+            confirm,
+            onSaved: (next) => {
               adaptive.setData(next)
               refreshGlobal()
-            }}
-          />
-        </Suspense>
-      ) : null}
+            },
+          })
+        : null}
 
-      {aiAdvisorOpen ? (
-        <Suspense fallback={<div className="py-6 text-center text-xs text-muted-foreground">加载 AI 诊断顾问…</div>}>
-          <AIAdvisorPanel
-            snapshot={aiAdvisor.data}
-            loading={aiAdvisor.loading}
-            confirm={confirm}
-            onChanged={() => {
+      {aiAdvisorOpen && renderAIAdvisorPanel
+        ? renderAIAdvisorPanel({
+            snapshot: aiAdvisor.data,
+            loading: aiAdvisor.loading,
+            confirm,
+            onChanged: () => {
               void aiAdvisor.refetch()
               void adaptive.refetch()
-            }}
-          />
-        </Suspense>
-      ) : null}
+            },
+          })
+        : null}
     </div>
   )
 }

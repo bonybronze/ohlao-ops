@@ -6,10 +6,10 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/gin-gonic/gin"
 )
 
@@ -21,7 +21,7 @@ type ohlaoAffiliateSummaryView struct {
 }
 
 func ohlaoAffiliateSummary(c *gin.Context) {
-	expectedToken := strings.TrimSpace(os.Getenv("OPS_AFFILIATE_TOKEN"))
+	expectedToken := config.OpsAffiliateTokenEnv()
 	if expectedToken == "" {
 		fail(c, http.StatusServiceUnavailable, errors.New("affiliate summary is not configured"))
 		return

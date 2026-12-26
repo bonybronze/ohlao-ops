@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
@@ -71,7 +70,7 @@ func buildSystemCapabilities(ctx context.Context, d *Deps) systemCapabilitiesRes
 		}
 		if d.OwnedSites != nil {
 			if sites, err := d.OwnedSites.List(); err == nil {
-				hasEnvNewAPIDSN := strings.TrimSpace(os.Getenv("NEWAPI_DATABASE_DSN")) != ""
+				hasEnvNewAPIDSN := config.NewAPIDatabaseDSNEnv() != ""
 				var fallbackSiteID uint
 				var fallbackSiteName string
 				for _, s := range sites {

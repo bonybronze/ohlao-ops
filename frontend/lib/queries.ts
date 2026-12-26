@@ -47,17 +47,11 @@ import type {
   SystemBackupStatus,
   SystemCapabilities,
 	SystemConfigResponse,
+	AccountingSourceStatus,
 	UpstreamAnnouncementPage,
 } from "@/lib/api-types"
 
-export interface AccountingSourceStatus {
-  connected: boolean
-  host: string
-  port: number
-  database: string
-  latest_usage_at?: string
-  error?: string
-}
+export type { AccountingSourceStatus }
 
 export interface QueryState<T> {
   data: T | null

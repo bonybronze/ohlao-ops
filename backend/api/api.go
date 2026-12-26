@@ -13,7 +13,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 	"sync"
@@ -397,10 +396,10 @@ func stripWeakETagPrefix(tag string) string {
 }
 
 func resolveFrontendBasePath(r *http.Request) string {
-	if raw := strings.TrimSpace(os.Getenv("OPS_BASE_PATH")); raw != "" {
+	if raw := config.OpsBasePathEnv(); raw != "" {
 		return normalizeFrontendBasePath(raw)
 	}
-	if raw := strings.TrimSpace(os.Getenv("SERVER_BASE_URL")); raw != "" {
+	if raw := config.ServerBaseURLEnv(); raw != "" {
 		if u, err := url.Parse(raw); err == nil {
 			if p := normalizeFrontendBasePath(u.Path); p != "" {
 				return p

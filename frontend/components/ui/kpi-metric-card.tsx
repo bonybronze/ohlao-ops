@@ -3,9 +3,8 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { ArrowUpRight } from "lucide-react"
 import { UiRollingNumber } from "@ai-design-system/react/core"
-import { prefersReducedMotion } from "@/components/charts/kinetic"
 import { Card, CardContent } from "@/components/ui/card"
-import { cn } from "@/lib/utils"
+import { cn, prefersReducedMotion } from "@/lib/utils"
 
 export interface KpiMetricCardProps {
   label: ReactNode
