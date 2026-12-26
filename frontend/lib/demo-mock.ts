@@ -2951,7 +2951,7 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
           cache_hit_rate: 76.5,
           sample_count: 540,
           error_count: 15,
-          verdict: "local_issue",
+          verdict: "local_degraded",
           verdict_label: "本站上游异常",
           verdict_detail: "官方状态正常，分站部分渠道存在波动",
           autopilot_guard_active: false,
