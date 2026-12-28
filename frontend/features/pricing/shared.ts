@@ -26,7 +26,7 @@ export function statusMeta(status: OHLaoRealChannelPricingSummary["health_status
         label: "异常",
         tone: "danger",
         dot: "bg-danger",
-        badge: "border-danger/35 bg-danger/10 text-danger",
+        badge: "border-[var(--ops-status-danger-border)] bg-[var(--ops-status-danger-bg)] text-[var(--ops-status-danger-fg)]",
         cardBorder: "border-danger/45",
         sparkColor: "var(--danger)",
       }
@@ -35,7 +35,7 @@ export function statusMeta(status: OHLaoRealChannelPricingSummary["health_status
         label: "有波动",
         tone: "warning",
         dot: "bg-warning",
-        badge: "border-warning/35 bg-warning/10 text-warning",
+        badge: "border-[var(--ops-status-warning-border)] bg-[var(--ops-status-warning-bg)] text-[var(--ops-status-warning-fg)]",
         cardBorder: "border-warning/40",
         sparkColor: "var(--warning)",
       }
@@ -44,7 +44,7 @@ export function statusMeta(status: OHLaoRealChannelPricingSummary["health_status
         label: "稳定",
         tone: "success",
         dot: "bg-success",
-        badge: "border-success/35 bg-success/10 text-success",
+        badge: "border-[var(--ops-status-success-border)] bg-[var(--ops-status-success-bg)] text-[var(--ops-status-success-fg)]",
         cardBorder: "border-border/80",
         sparkColor: "var(--success)",
       }

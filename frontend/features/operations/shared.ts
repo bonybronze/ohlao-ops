@@ -137,10 +137,10 @@ export function formatMargin(value: number | null | undefined) {
 }
 
 export function marginToneClass(value: number | null | undefined) {
-  if (value == null || Number.isNaN(value)) return "bg-muted text-muted-foreground"
-  if (value < -0.0001) return "bg-danger/10 text-danger"
-  if (Math.abs(value) < 0.0001) return "bg-brand/10 text-brand"
-  return "bg-success/10 text-success"
+  if (value == null || Number.isNaN(value)) return "border border-border/60 bg-muted text-muted-foreground"
+  if (value < -0.0001) return "border border-[var(--ops-status-danger-border)] bg-[var(--ops-status-danger-bg)] text-[var(--ops-status-danger-fg)]"
+  if (Math.abs(value) < 0.0001) return "border border-[var(--ui-accent-border)] bg-[var(--ui-accent-soft)] text-brand"
+  return "border border-[var(--ops-status-success-border)] bg-[var(--ops-status-success-bg)] text-[var(--ops-status-success-fg)]"
 }
 
 export function isRateMonitorEntryActive(entry: OHLaoRateMonitorEntry) {

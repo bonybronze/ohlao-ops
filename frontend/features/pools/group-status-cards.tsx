@@ -407,7 +407,7 @@ export function GroupStatusCards({
         <StatusOverviewMetric
           label="异常分组"
           value={String(dangerCount)}
-          badge={pctBadge(dangerCount, dangerCount > 0 ? "bg-danger/12 text-danger" : "bg-success/12 text-success")}
+          badge={pctBadge(dangerCount, dangerCount > 0 ? "border border-[var(--ops-status-danger-border)] bg-[var(--ops-status-danger-bg)] text-[var(--ops-status-danger-fg)]" : "border border-[var(--ops-status-success-border)] bg-[var(--ops-status-success-bg)] text-[var(--ops-status-success-fg)]")}
           tone={dangerCount > 0 ? "danger" : "success"}
           active={statusFilter === "attention"}
           title="点击筛选异常/波动分组"
@@ -416,7 +416,7 @@ export function GroupStatusCards({
         <StatusOverviewMetric
           label="需观察/波动"
           value={String(warningCount)}
-          badge={pctBadge(warningCount, warningCount > 0 ? "bg-warning/12 text-warning" : "bg-success/12 text-success")}
+          badge={pctBadge(warningCount, warningCount > 0 ? "border border-[var(--ops-status-warning-border)] bg-[var(--ops-status-warning-bg)] text-[var(--ops-status-warning-fg)]" : "border border-[var(--ops-status-success-border)] bg-[var(--ops-status-success-bg)] text-[var(--ops-status-success-fg)]")}
           tone={warningCount > 0 ? "warning" : "success"}
           active={statusFilter === "attention"}
           title="点击筛选异常/波动分组"
@@ -425,7 +425,7 @@ export function GroupStatusCards({
         <StatusOverviewMetric
           label="正常分组"
           value={String(healthyCount)}
-          badge={pctBadge(healthyCount, "bg-success/12 text-success")}
+          badge={pctBadge(healthyCount, "border border-[var(--ops-status-success-border)] bg-[var(--ops-status-success-bg)] text-[var(--ops-status-success-fg)]")}
           tone="success"
           active={statusFilter === "healthy"}
           title="点击筛选正常分组"

@@ -609,12 +609,12 @@ export function RateHeaderPill({
 }) {
   const toneClass = {
     muted: "border-border bg-muted/20 text-muted-foreground",
-    success: "border-success/30 bg-success/5 text-success",
-    warning: "border-warning/30 bg-warning/5 text-warning",
-    danger: "border-danger/30 bg-danger/5 text-danger",
+    success: "border-[var(--ops-status-success-border)] bg-[var(--ops-status-success-bg)] text-[var(--ops-status-success-fg)]",
+    warning: "border-[var(--ops-status-warning-border)] bg-[var(--ops-status-warning-bg)] text-[var(--ops-status-warning-fg)]",
+    danger: "border-[var(--ops-status-danger-border)] bg-[var(--ops-status-danger-bg)] text-[var(--ops-status-danger-fg)]",
   }[tone]
   return (
-    <span className={cn("inline-flex h-9 items-center gap-1 rounded-md border px-2 text-xs", toneClass)}>
+    <span className={cn("inline-flex h-9 items-center gap-1 ops-radius border px-2 text-xs", toneClass)}>
       <span>{label}</span>
       <span className="font-mono font-semibold">{value}</span>
     </span>
@@ -643,9 +643,10 @@ export const RateGroupTile = memo(function RateGroupTile({
   return (
     <button
       type="button"
+      data-slot="card"
       onClick={() => onSelect(group)}
       className={cn(
-        "group flex h-full min-h-[112px] w-full flex-col justify-between ops-panel-radius border bg-card/95 p-3.5 text-left transition-[color,background-color,border-color,box-shadow] duration-[var(--ops-dur-fast)] hover:border-[var(--ops-state-hover-border)] hover:shadow-sm",
+        "ops-surface group flex h-full min-h-[112px] w-full flex-col justify-between ops-panel-radius border p-3.5 text-left transition-[color,background-color,border-color,box-shadow] duration-[var(--ops-dur-fast)] hover:border-[var(--ops-state-hover-border)] hover:shadow-sm",
         hasDanger
           ? "border-danger/45 bg-danger/[0.03] hover:border-danger/70 ops-card-breathe-danger"
           : hasWarning
@@ -669,14 +670,14 @@ export const RateGroupTile = memo(function RateGroupTile({
             {group.local_ratios.map(formatRatio).join("/")}
           </span>
           {group.local_ratios.length > 1 ? (
-            <span className="shrink-0 rounded bg-warning/10 px-1.5 py-0.5 text-[0.6875rem] font-medium text-warning">
+            <span className="shrink-0 ops-badge-radius border border-[var(--ops-status-warning-border)] bg-[var(--ops-status-warning-bg)] px-1.5 py-0.5 text-[0.6875rem] font-medium text-[var(--ops-status-warning-fg)]">
               多倍率
             </span>
           ) : null}
         </div>
         <span
           className={cn(
-            "shrink-0 rounded-md px-2 py-0.5 font-mono text-xs font-semibold tabular-nums",
+            "shrink-0 ops-badge-radius px-2 py-0.5 font-mono text-xs font-semibold tabular-nums",
             hasDanger
               ? marginToneClass(group.min_margin)
               : group.inactive_inverted_count > 0
@@ -695,7 +696,7 @@ export const RateGroupTile = memo(function RateGroupTile({
         <div className="flex shrink-0 items-center gap-1.5 font-mono tabular-nums">
           {secondaryHints.length > 0 ? (
             <span
-              className="rounded bg-muted/80 px-1.5 py-px text-[0.6875rem] text-muted-foreground"
+              className="ops-badge-radius bg-muted/80 px-1.5 py-px text-[0.6875rem] text-muted-foreground"
               title="其余已折叠状态计数：未匹配 / 暂停倒挂 / 已豁免"
             >
               {secondaryHints.join("·")}

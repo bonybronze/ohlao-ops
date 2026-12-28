@@ -218,31 +218,31 @@ export const CHANGE_STYLE_META: Record<
 > = {
   price_up: {
     label: "涨价",
-    badgeCls: "border-danger/35 bg-danger/10 text-danger",
+    badgeCls: "border-[var(--ops-status-danger-border)] bg-[var(--ops-status-danger-bg)] text-[var(--ops-status-danger-fg)]",
     rowCls: "border-l-2 border-l-danger bg-danger/[0.04] hover:bg-danger/[0.08]",
     dotCls: "bg-danger",
   },
   price_down: {
     label: "降价",
-    badgeCls: "border-success/35 bg-success/10 text-success",
+    badgeCls: "border-[var(--ops-status-success-border)] bg-[var(--ops-status-success-bg)] text-[var(--ops-status-success-fg)]",
     rowCls: "border-l-2 border-l-success bg-success/[0.04] hover:bg-success/[0.08]",
     dotCls: "bg-success",
   },
   added: {
     label: "新增",
-    badgeCls: "border-brand/35 bg-brand/10 text-brand",
+    badgeCls: "border-[var(--ui-accent-border)] bg-[var(--ui-accent-soft)] text-brand",
     rowCls: "border-l-2 border-l-brand bg-brand/[0.04] hover:bg-brand/[0.08]",
     dotCls: "bg-brand",
   },
   changed: {
     label: "变更",
-    badgeCls: "border-warning/35 bg-warning/10 text-warning",
+    badgeCls: "border-[var(--ops-status-warning-border)] bg-[var(--ops-status-warning-bg)] text-[var(--ops-status-warning-fg)]",
     rowCls: "border-l-2 border-l-warning bg-warning/[0.04] hover:bg-warning/[0.08]",
     dotCls: "bg-warning",
   },
   removed: {
     label: "下架",
-    badgeCls: "border-danger/30 bg-muted/70 text-danger",
+    badgeCls: "border-[var(--ops-status-danger-border)] bg-muted/70 text-[var(--ops-status-danger-fg)]",
     rowCls: "border-l-2 border-l-danger/60 bg-danger/[0.03] hover:bg-danger/[0.06]",
     dotCls: "bg-danger/70",
   },
@@ -251,22 +251,22 @@ export const CHANGE_STYLE_META: Record<
 export const KEY_HEALTH_BADGE: Record<string, { label: string; cls: string; hint: string }> = {
   inverted: {
     label: "净毛利倒挂",
-    cls: "border-danger/40 bg-danger/10 text-danger",
+    cls: "border-[var(--ops-status-danger-border)] bg-[var(--ops-status-danger-bg)] text-[var(--ops-status-danger-fg)]",
     hint: "折后上游成本高于我方净售价，继续放量会亏损，建议降权或替换该分组密钥",
   },
   disabled: {
     label: "密钥失效",
-    cls: "border-danger/40 bg-danger/10 text-danger",
+    cls: "border-[var(--ops-status-danger-border)] bg-[var(--ops-status-danger-bg)] text-[var(--ops-status-danger-fg)]",
     hint: "上游已停用、删除或额度耗尽，请及时检查并解绑失效密钥",
   },
   thin_margin: {
     label: "毛利偏薄",
-    cls: "border-warning/40 bg-warning/10 text-warning",
+    cls: "border-[var(--ops-status-warning-border)] bg-[var(--ops-status-warning-bg)] text-[var(--ops-status-warning-fg)]",
     hint: "净毛利低于安全红线，建议对比同模型更低等效倍率分组",
   },
   arbitrage: {
     label: "低价机会",
-    cls: "border-success/40 bg-success/10 text-success",
+    cls: "border-[var(--ops-status-success-border)] bg-[var(--ops-status-success-bg)] text-[var(--ops-status-success-fg)]",
     hint: "折后成本低于当前在用渠道且尚未接入，适合作为低价备选或补位来源",
   },
 }

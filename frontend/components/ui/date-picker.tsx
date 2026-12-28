@@ -128,7 +128,7 @@ export function MonthPickerPopover({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-7 rounded-lg"
+            className="size-7 ops-radius"
             aria-label="上一年"
             onClick={() => setPanelYear((y) => y - 1)}
           >
@@ -139,7 +139,7 @@ export function MonthPickerPopover({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-7 rounded-lg"
+            className="size-7 ops-radius"
             aria-label="下一年"
             disabled={panelYear >= maxYear}
             onClick={() => setPanelYear((y) => y + 1)}
@@ -182,7 +182,7 @@ export function MonthPickerPopover({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 flex-1 rounded-lg text-xs"
+            className="h-7 flex-1 ops-radius text-xs"
             disabled={Boolean(maxMonth && lastMonth > maxMonth)}
             onClick={() => {
               onChange(lastMonth)
@@ -195,7 +195,7 @@ export function MonthPickerPopover({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 flex-1 rounded-lg text-xs"
+            className="h-7 flex-1 ops-radius text-xs"
             disabled={Boolean(maxMonth && thisMonth > maxMonth)}
             onClick={() => {
               onChange(thisMonth)
@@ -343,7 +343,7 @@ export function DateRangePickerPopover({
                     setOpen(false)
                   }}
                   className={cn(
-                    "rounded-lg border px-2 py-1 text-xs font-medium transition-colors",
+                    "ops-radius border px-2 py-1 text-xs font-medium transition-colors",
                     matched
                       ? "border-brand/40 bg-brand text-brand-foreground"
                       : "border-border/70 bg-background/60 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground",
@@ -361,7 +361,7 @@ export function DateRangePickerPopover({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-7 rounded-lg"
+            className="size-7 ops-radius"
             aria-label="上一月"
             onClick={() => shiftMonth(-1)}
           >
@@ -374,7 +374,7 @@ export function DateRangePickerPopover({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-7 rounded-lg"
+            className="size-7 ops-radius"
             aria-label="下一月"
             onClick={() => shiftMonth(1)}
           >
@@ -409,12 +409,12 @@ export function DateRangePickerPopover({
                   disabled
                     ? "cursor-not-allowed text-muted-foreground/30"
                     : isStart || isEnd
-                      ? "rounded-lg bg-brand font-semibold text-brand-foreground shadow-xs"
+                      ? "ops-radius bg-brand font-semibold text-brand-foreground shadow-xs"
                       : inRange
                         ? "bg-brand/12 text-foreground hover:bg-brand/20"
                         : cell.inMonth
-                          ? "rounded-lg text-foreground hover:bg-[var(--ops-state-hover)]"
-                          : "rounded-lg text-muted-foreground/55 hover:bg-[var(--ops-state-hover)]",
+                          ? "ops-radius text-foreground hover:bg-[var(--ops-state-hover)]"
+                          : "ops-radius text-muted-foreground/55 hover:bg-[var(--ops-state-hover)]",
                 )}
               >
                 {cell.day}
@@ -506,7 +506,7 @@ export function SingleDatePickerPopover({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-7 rounded-lg"
+            className="size-7 ops-radius"
             aria-label="上一月"
             onClick={() => shiftMonth(-1)}
           >
@@ -519,7 +519,7 @@ export function SingleDatePickerPopover({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-7 rounded-lg"
+            className="size-7 ops-radius"
             aria-label="下一月"
             onClick={() => shiftMonth(1)}
           >
@@ -548,7 +548,7 @@ export function SingleDatePickerPopover({
                   setOpen(false)
                 }}
                 className={cn(
-                  "h-8 w-full rounded-lg font-mono text-xs tabular-nums transition-colors",
+                  "h-8 w-full ops-radius font-mono text-xs tabular-nums transition-colors",
                   disabled
                     ? "cursor-not-allowed text-muted-foreground/30"
                     : active

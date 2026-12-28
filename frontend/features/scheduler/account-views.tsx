@@ -987,10 +987,10 @@ export function SchedulerStat({
   ratioPct?: number
 }) {
   const toneClass = {
-    brand: "bg-brand/10 text-brand",
-    success: "bg-success/10 text-success",
-    warning: "bg-warning/10 text-warning",
-    danger: "bg-danger/10 text-danger",
+    brand: "bg-[var(--ui-accent-soft)] text-brand",
+    success: "bg-[var(--ops-status-success-bg)] text-[var(--ops-status-success-fg)]",
+    warning: "bg-[var(--ops-status-warning-bg)] text-[var(--ops-status-warning-fg)]",
+    danger: "bg-[var(--ops-status-danger-bg)] text-[var(--ops-status-danger-fg)]",
   }[tone]
   const barClass = {
     brand: "bg-brand/80",
@@ -1007,7 +1007,7 @@ export function SchedulerStat({
             <p className="mt-0.5 font-mono text-xl font-bold tracking-tight sm:text-2xl">{value}</p>
             <p className="mt-0.5 truncate text-xs text-muted-foreground sm:text-xs">{hint}</p>
           </div>
-          <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md sm:size-9", toneClass)}>
+          <span className={cn("flex size-8 shrink-0 items-center justify-center ops-radius sm:size-9", toneClass)}>
             <Icon className="size-4" />
           </span>
         </div>

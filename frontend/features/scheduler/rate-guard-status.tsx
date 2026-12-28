@@ -2,6 +2,7 @@ import { useState } from "react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
 import { Activity, AlertTriangle, ChevronDown, Clock3, KeyRound, Pencil, RefreshCw, ShieldCheck } from "lucide-react"
+import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
@@ -94,7 +95,7 @@ export function RateGuardStatus({
   }
 
   return (
-    <section aria-label="主实例倍率守护" className="min-w-0 ops-panel-radius border border-border bg-card text-xs">
+    <section aria-label="主实例倍率守护" className="ops-surface min-w-0 ops-panel-radius border border-border text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
           <h3 className="inline-flex items-center gap-2 font-semibold"><ShieldCheck className="size-4 text-muted-foreground" />主实例倍率守护</h3>
@@ -223,9 +224,9 @@ export function RateGuardStatus({
                             <span className="break-all">{sample.account_name || `#${sample.account_id}`}</span>
                             <span className="text-muted-foreground">/</span>
                             <span className="break-all">{sample.group_name || `#${sample.group_id}`}</span>
-                            <span className="rounded border border-border px-1.5 py-0 text-xs text-warning">
+                            <UiBadge variant="dot" tone="warning">
                               {unknownReasonLabels[sample.reason] ?? sample.reason}
-                            </span>
+                            </UiBadge>
                           </div>
                           <p className="break-words text-muted-foreground [overflow-wrap:anywhere]">
                             {sample.channel_name ? `[${sample.channel_name}] ` : ""}

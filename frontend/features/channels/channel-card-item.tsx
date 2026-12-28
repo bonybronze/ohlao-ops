@@ -133,10 +133,10 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
                             ? `${r.model_name} · ${r.description} · 更新于 ${relativeTime(r.last_seen_at)}`
                             : `${r.model_name} · 更新于 ${relativeTime(r.last_seen_at)}`
                         }
-                        className="inline-flex max-w-full items-center gap-1.5 ops-badge-radius border border-border/65 bg-background/85 px-2.5 py-0.5 text-xs leading-[1.4] dark:border-white/[0.08] dark:bg-white/[0.03]"
+                        className="inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 overflow-hidden ops-badge-radius border border-border/65 bg-card/70 px-2 text-xs leading-none dark:border-white/[0.08] dark:bg-white/[0.04]"
                       >
                         <span className={cn("size-1.5 shrink-0 rounded-full", tone.dot)} aria-hidden="true" />
-                        <span className="truncate font-medium text-foreground/85">{r.model_name}</span>
+                        <span className="min-w-0 truncate font-medium text-foreground/85">{r.model_name}</span>
                         <span className="h-2.5 w-px shrink-0 bg-border/75 dark:bg-white/[0.08]" aria-hidden="true" />
                         <span className={cn("shrink-0 font-mono font-semibold tabular-nums", tone.value)}>
                           {formatRatio(r.ratio)}
@@ -151,10 +151,10 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
         ) : null}
       </div>
 
-      <div className="relative min-h-14">
+      <div className="min-h-14">
         <div
           ref={chipBoxRef}
-          className="flex max-h-[3.75rem] flex-wrap gap-1.5 overflow-hidden"
+          className="flex max-h-[3.5rem] flex-wrap content-start gap-1.5 overflow-hidden"
         >
           {previewRates.map((r) => {
             const tone = ratioToneParts(r.ratio)
@@ -166,10 +166,10 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
                     ? `${r.model_name} · ${r.description} · 更新于 ${relativeTime(r.last_seen_at)}`
                     : `${r.model_name} · 更新于 ${relativeTime(r.last_seen_at)}`
                 }
-                className="inline-flex max-w-full cursor-default items-center gap-1.5 ops-badge-radius border border-border/65 bg-background/85 px-2.5 py-0.5 text-xs leading-[1.4] transition-colors hover:border-border dark:border-white/[0.08] dark:bg-white/[0.03]"
+                className="inline-flex h-6 min-w-0 max-w-full cursor-default items-center gap-1.5 overflow-hidden ops-badge-radius border border-border/65 bg-card/60 px-2 text-xs leading-none transition-colors hover:border-border dark:border-white/[0.08] dark:bg-white/[0.04]"
               >
                 <span className={cn("size-1.5 shrink-0 rounded-full", tone.dot)} aria-hidden="true" />
-                <span className="truncate font-medium text-foreground/85">{r.model_name}</span>
+                <span className="min-w-0 truncate font-medium text-foreground/85">{r.model_name}</span>
                 <span className="h-2.5 w-px shrink-0 bg-border/75 dark:bg-white/[0.08]" aria-hidden="true" />
                 <span className={cn("shrink-0 font-mono font-semibold tabular-nums", tone.value)}>
                   {formatRatio(r.ratio)}
@@ -178,10 +178,6 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
             )
           })}
         </div>
-        {/* 固定 2 行预览底部淡出提示 */}
-        {hasOverflow ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-linear-to-t from-card to-transparent" />
-        ) : null}
       </div>
     </div>
   )

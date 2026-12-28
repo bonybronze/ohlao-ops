@@ -58,35 +58,35 @@ const HEALTH_SORT_ORDER: Record<string, number> = {
   ok: 5,
 }
 
-const HEALTH_META: Record<string, { label: string; cls: string; hint: string }> = {
+const HEALTH_META: Record<string, { label: string; tone: "danger" | "warning" | "success" | "neutral"; hint: string }> = {
   removed: {
     label: "上游已删",
-    cls: "border-danger/40 bg-danger/10 text-danger",
+    tone: "danger",
     hint: "上游站点已移除该密钥，建议尽快停用或替换对应本站关联，避免报错",
   },
   disabled: {
     label: "已禁用/耗尽",
-    cls: "border-danger/40 bg-danger/10 text-danger",
+    tone: "danger",
     hint: "上游已停用或额度耗尽，请及时检查本站关联或补充渠道余额",
   },
   inverted: {
     label: "净毛利倒挂",
-    cls: "border-danger/40 bg-danger/10 text-danger",
+    tone: "danger",
     hint: "折后成本高于我方净售价，继续放量会亏损，建议移出分组或降权止损",
   },
   thin_margin: {
     label: "毛利偏薄",
-    cls: "border-warning/40 bg-warning/10 text-warning",
+    tone: "warning",
     hint: "净毛利低于智能调控安全红线，建议降低优先级或引入更便宜的上游替代",
   },
   arbitrage: {
     label: "低价未接入",
-    cls: "border-success/40 bg-success/10 text-success",
+    tone: "success",
     hint: "折后成本明显低于同类在用渠道且尚未接入 Sub2API，可设为预备池或一键接入提毛利",
   },
   ok: {
     label: "正常",
-    cls: "border-border bg-muted/40 text-muted-foreground",
+    tone: "neutral",
     hint: "密钥有效且成本健康",
   },
 }
@@ -646,17 +646,16 @@ export function KeyHubPanel({
                           </div>
                         </TableCell>
                         <TableCell className="align-middle">
-                          <span
+                          <UiBadge
+                            variant="dot"
+                            tone={meta.tone}
                             tabIndex={0}
                             title={meta.hint}
                             aria-label={`${meta.label}：${meta.hint}`}
-                            className={cn(
-                              "inline-flex cursor-help ops-radius border px-2.5 py-0.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)]",
-                              meta.cls,
-                            )}
+                            className="cursor-help outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)]"
                           >
                             {meta.label}
-                          </span>
+                          </UiBadge>
                         </TableCell>
                         <TableCell className="align-middle text-sm tabular-nums">
                           {newAPI ? (

@@ -27,24 +27,24 @@ export function getPlatformVisualMeta(platform?: string | null): PlatformVisualM
         key,
         label: "OpenAI",
         badgeClass:
-          "border-success/25 bg-success/[0.08] text-success dark:border-success/30 dark:bg-success/10 ",
-        iconClass: "text-success ",
+          "border-[var(--ops-status-success-border)] bg-[var(--ops-status-success-bg)] text-[var(--ops-status-success-fg)]",
+        iconClass: "text-[var(--ops-status-success-fg)]",
       }
     case "anthropic":
       return {
         key,
         label: "Anthropic",
         badgeClass:
-          "border-warning/25 bg-warning/[0.08] text-warning dark:border-warning/30 dark:bg-warning/10 ",
-        iconClass: "text-warning ",
+          "border-[var(--ops-status-warning-border)] bg-[var(--ops-status-warning-bg)] text-[var(--ops-status-warning-fg)]",
+        iconClass: "text-[var(--ops-status-warning-fg)]",
       }
     case "gemini":
       return {
         key,
         label: "Gemini",
         badgeClass:
-          "border-brand/25 bg-brand/[0.08] text-brand dark:border-brand/30 dark:bg-brand/10 ",
-        iconClass: "text-brand ",
+          "border-[var(--ops-status-info-border)] bg-[var(--ops-status-info-bg)] text-[var(--ops-status-info-fg)]",
+        iconClass: "text-[var(--ops-status-info-fg)]",
       }
     case "antigravity":
       return {
@@ -59,8 +59,8 @@ export function getPlatformVisualMeta(platform?: string | null): PlatformVisualM
         key,
         label: "DeepSeek",
         badgeClass:
-          "border-brand/25 bg-brand/[0.08] text-brand dark:border-brand/30 dark:bg-brand/10 ",
-        iconClass: "text-brand ",
+          "border-[var(--ops-status-info-border)] bg-[var(--ops-status-info-bg)] text-[var(--ops-status-info-fg)]",
+        iconClass: "text-[var(--ops-status-info-fg)]",
       }
     case "xai":
       return {

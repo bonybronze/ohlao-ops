@@ -312,24 +312,22 @@ export function SchedulerGroupSectionsPanel({
                       共 {section.accounts.length} 个账号
                     </button>
                     {groupMode === "group" && section.group && (section.group.available_balance_usd != null || section.group.avg_quota_remaining_pct != null) ? (
-                      <div className="flex flex-wrap items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {section.group.available_balance_usd != null ? (
-                          <span
-                            className={cn(
-                              "rounded border px-1.5 py-px font-mono text-xs font-medium tabular-nums",
-                              (section.group.low_balance_channel_count ?? 0) > 0
-                                ? "border-warning/35 bg-warning/10 text-warning"
-                                : "border-success/30 bg-success/10 text-success",
-                            )}
+                          <UiBadge
+                            variant="compound"
+                            mono
+                            tone={(section.group.low_balance_channel_count ?? 0) > 0 ? "warning" : "success"}
+                            prefix="可用"
                             title={`按组去重聚合 ${section.group.balance_channel_count ?? 0} 个绑定渠道可用余额${(section.group.low_balance_channel_count ?? 0) > 0 ? `（含 ${section.group.low_balance_channel_count} 个低余额）` : ""}`}
                           >
-                            可用 {money(section.group.available_balance_usd)} · {section.group.balance_channel_count ?? 0}渠道
-                          </span>
+                            {money(section.group.available_balance_usd)} · {section.group.balance_channel_count ?? 0}渠道
+                          </UiBadge>
                         ) : null}
                         {section.group.avg_quota_remaining_pct != null ? (
-                          <span className="rounded border border-brand/30 bg-brand/10 px-1.5 py-px font-mono text-xs font-medium text-brand tabular-nums">
-                            配额余量 {section.group.avg_quota_remaining_pct.toFixed(0)}%
-                          </span>
+                          <UiBadge variant="compound" mono tone="accent" prefix="配额余量">
+                            {section.group.avg_quota_remaining_pct.toFixed(0)}%
+                          </UiBadge>
                         ) : null}
                       </div>
                     ) : null}

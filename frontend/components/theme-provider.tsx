@@ -439,6 +439,11 @@ function ThemeTokens({
     root.dataset.uiGlass = glassVariant
     root.dataset.uiGlassVariant = glassVariant
     root.style.setProperty('--ui-glass-tint', `${100 - transparency}%`)
+    if (style.design === 'ios' || style.design === 'glass' || style.design === 'obsidian' || style.material === 'liquid' || style.material === 'glass' || style.material === 'frosted') {
+      root.dataset.uiForceGlass = 'true'
+    } else {
+      delete root.dataset.uiForceGlass
+    }
     root.dataset.uiPalette = style.palette
     if (style.pack) {
       root.dataset.uiPack = style.pack

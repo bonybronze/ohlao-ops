@@ -744,17 +744,17 @@ export function AdaptiveDispatchPanel({
                       <div className="mt-0.5 flex flex-wrap items-center gap-1">
                         <span className="text-xs text-muted-foreground">{item.platform || "-"}</span>
                         {item.channel_degraded ? (
-                          <span className="rounded bg-warning/15 px-1.5 py-px text-xs font-medium text-warning">
+                          <span className="ops-badge-radius border border-[var(--ops-status-warning-border)] bg-[var(--ops-status-warning-bg)] px-1.5 py-px text-xs font-medium text-[var(--ops-status-warning-fg)]">
                             渠道联动降门槛
                           </span>
                         ) : null}
                         {item.quota_remaining_pct != null ? (
                           <span
                             className={cn(
-                              "rounded px-1.5 py-px font-mono text-xs tabular-nums",
+                              "ops-badge-radius border px-1.5 py-px font-mono text-xs tabular-nums",
                               item.quota_remaining_pct < 15
-                                ? "bg-warning/15 text-warning"
-                                : "bg-brand/10 text-brand",
+                                ? "border-[var(--ops-status-warning-border)] bg-[var(--ops-status-warning-bg)] text-[var(--ops-status-warning-fg)]"
+                                : "border-[var(--ui-accent-border)] bg-[var(--ui-accent-soft)] text-brand",
                             )}
                           >
                             余量 {item.quota_remaining_pct.toFixed(0)}%

@@ -63,8 +63,8 @@
   [data-ui-design='ios'] .ops-workspace-sidebar [data-slot="sidebar-inner"] {
     border-radius: 0;
     background: var(--ops-ios-sheen), var(--ops-ios-card-fill);
-    backdrop-filter: blur(var(--ops-ios-blur)) saturate(var(--ops-ios-sat)) brightness(var(--ops-ios-bri));
     -webkit-backdrop-filter: blur(var(--ops-ios-blur)) saturate(var(--ops-ios-sat)) brightness(var(--ops-ios-bri));
+    backdrop-filter: blur(var(--ops-ios-blur)) saturate(var(--ops-ios-sat)) brightness(var(--ops-ios-bri));
     border: 0;
     border-right: 1px solid rgba(15, 35, 75, 0.08);
     box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.72);
@@ -92,8 +92,8 @@
 
   [data-ui-design='ios'] .ops-workspace-header {
     background: var(--ops-ios-sheen), var(--ops-ios-chrome-fill);
-    backdrop-filter: blur(var(--ops-ios-blur)) saturate(var(--ops-ios-sat)) brightness(var(--ops-ios-bri));
     -webkit-backdrop-filter: blur(var(--ops-ios-blur)) saturate(var(--ops-ios-sat)) brightness(var(--ops-ios-bri));
+    backdrop-filter: blur(var(--ops-ios-blur)) saturate(var(--ops-ios-sat)) brightness(var(--ops-ios-bri));
     border-bottom-color: rgba(15, 35, 75, 0.08);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
   }
@@ -476,32 +476,7 @@
     transform: none;
   }
 
-  /* 液态玻璃主题下，使 UiCraftCard 瓷釉卡与 .ops-surface 晶透玻璃质感完全同源 */
-  [data-ui-design='ios'] .ui-craft-card[data-surface="porcelain"],
-  [data-ui-design='glass'] .ui-craft-card[data-surface="porcelain"] {
-    background: var(--ops-surface-border);
-    box-shadow: var(--ops-shadow-surface);
-  }
-
-  [data-ui-design='ios'] .ui-craft-card[data-surface="porcelain"] > .ui-craft-card-inner,
-  [data-ui-design='glass'] .ui-craft-card[data-surface="porcelain"] > .ui-craft-card-inner {
-    background: var(--ui-section-fill);
-    box-shadow: inset 0 1px 0 var(--ops-surface-highlight);
-  }
-
-  [data-ui-design='ios'] .ui-craft-card[data-surface="porcelain"]::before,
-  [data-ui-design='glass'] .ui-craft-card[data-surface="porcelain"]::before {
-    background: radial-gradient(
-      260px circle at var(--ui-kx, 50%) var(--ui-ky, 50%),
-      color-mix(in srgb, var(--ui-accent) 44%, rgba(255, 255, 255, 0.72)),
-      transparent 72%
-    );
-  }
-
-  [data-ui-design='ios'] .ui-craft-card[data-surface="porcelain"]:hover,
-  [data-ui-design='glass'] .ui-craft-card[data-surface="porcelain"]:hover {
-    box-shadow: var(--ops-shadow-surface-hover);
-  }
+  /* UiCraftCard 瓷釉卡材质交由上游 @ai-design-system/styles/kinetic.css 与 app-themes.css 单源控制，不在此层硬编码白斑覆写 */
 
   .ops-panel {
     border-radius: var(--ui-panel-radius);
@@ -714,9 +689,9 @@
   [data-ui-design='glass'] [data-slot="dropdown-menu-content"],
   [data-ui-design='glass'] [data-slot="dropdown-menu-sub-content"],
   [data-ui-design='glass'] [data-slot="popover-content"]:not(.ops-appearance-popover) {
-    background: color-mix(in srgb, var(--popover) 96%, transparent);
-    backdrop-filter: blur(var(--ui-blur-sm));
-    -webkit-backdrop-filter: blur(var(--ui-blur-sm));
+    background: var(--ops-ios-overlay-fill, color-mix(in srgb, var(--popover) 92%, transparent));
+    -webkit-backdrop-filter: blur(var(--ops-ios-blur, var(--ui-blur-sm)));
+    backdrop-filter: blur(var(--ops-ios-blur, var(--ui-blur-sm)));
     border-color: var(--ops-surface-border);
     box-shadow: var(--ops-shadow-overlay);
   }

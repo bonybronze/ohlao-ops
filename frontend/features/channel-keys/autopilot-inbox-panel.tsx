@@ -60,10 +60,10 @@ import { SupplyDialog } from "./supply-dialog"
 import { costHintCategory, costHintSampleTime } from "./autopilot-cost-hints"
 import { AutopilotRulesPanel, type AutopilotPanelSlots } from "./autopilot-rules-panel"
 
-const SEVERITY_BADGE: Record<string, string> = {
-  p0: "border-danger/50 bg-danger/15 text-danger",
-  p1: "border-warning/50 bg-warning/15 text-warning",
-  p2: "border-border bg-muted/50 text-muted-foreground",
+const SEVERITY_TONE: Record<string, "danger" | "warning" | "neutral"> = {
+  p0: "danger",
+  p1: "warning",
+  p2: "neutral",
 }
 
 const MODE_LABELS: Record<string, string> = {
@@ -989,14 +989,13 @@ export function AutopilotInboxPanel({
                       >
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className={cn(
-                                "inline-flex ops-radius border px-2 py-0.5 text-xs font-semibold uppercase",
-                                SEVERITY_BADGE[act.severity] ?? SEVERITY_BADGE.p2,
-                              )}
+                            <UiBadge
+                              variant="dot"
+                              tone={SEVERITY_TONE[act.severity] ?? "neutral"}
+                              className="uppercase"
                             >
                               {act.severity}
-                            </span>
+                            </UiBadge>
                             <span className="text-sm font-medium text-foreground">{act.kind === "real_cost_surge" ? `旧口径成本记录 · ${act.account_name || act.group_name}` : act.title}</span>
                             {isHighlighted ? (
                               <UiBadge variant="dot" tone="accent">
@@ -1253,16 +1252,13 @@ export function AutopilotInboxPanel({
                               </div>
                             </TableCell>
                             <TableCell className="text-center align-middle tabular-nums">
-                              <span
-                                className={cn(
-                                  "inline-flex ops-radius border px-2.5 py-0.5 text-xs font-semibold",
-                                  row.single_provider_risk
-                                    ? "border-danger/40 bg-danger/10 text-danger"
-                                    : "border-success/40 bg-success/10 text-success",
-                                )}
+                              <UiBadge
+                                variant="dot"
+                                mono
+                                tone={row.single_provider_risk ? "danger" : "success"}
                               >
                                 {row.unique_providers} / {row.min_unique_providers} 家 ({row.active_accounts}号)
-                              </span>
+                              </UiBadge>
                             </TableCell>
                             <TableCell className="whitespace-normal pr-4 align-middle text-[0.8125rem] leading-5">
                               <SupplyDialog

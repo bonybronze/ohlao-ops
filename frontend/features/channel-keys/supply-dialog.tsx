@@ -80,7 +80,7 @@ export function SupplyDialog(props: Props) {
         <Button variant="outline" size="sm" className="mb-1 gap-1.5">
           <span>准入与货源</span>
           {(props.hintCount ?? 0) > 0 ? (
-            <span className="rounded bg-success/15 px-1.5 py-0.5 text-[0.7rem] font-semibold text-success tabular-nums">
+            <span className="ops-badge-radius border border-[var(--ops-status-success-border)] bg-[var(--ops-status-success-bg)] px-1.5 py-0.5 text-[0.7rem] font-semibold text-[var(--ops-status-success-fg)] tabular-nums">
               新机会 {props.hintCount}
             </span>
           ) : null}
