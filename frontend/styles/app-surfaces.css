@@ -816,7 +816,7 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   box-shadow: none;
 }
 /* 折叠条/面板与卡片同材质，明暗跟随主题，禁实色反色条 */
-.ui-theme:is([data-ui-design='ios'],[data-ui-design='glass']) .ops-shell :is(details.ops-surface,.ops-panel,.ops-surface) {
+.ui-theme:is([data-ui-design='ios'],[data-ui-design='glass']) .ops-shell :is(details.ops-surface,.ops-panel,.ops-surface,.ui-skel-card) {
   background: color-mix(in srgb, var(--card) 72%, transparent);
   border-color: var(--ops-surface-border);
   -webkit-backdrop-filter: blur(var(--ui-blur-lg)) saturate(1.5);

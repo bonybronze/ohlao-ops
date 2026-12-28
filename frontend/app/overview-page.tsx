@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { RefreshActionButton } from "@/components/ui/refresh-button"
-import { Skeleton } from "@/components/ui/skeleton"
+import { UiSkeleton } from "@ai-design-system/react/primitives"
 import { ErrorAlert } from "@/components/ui/state-feedback"
 import { money } from "@/lib/format"
 import { useOptionalOpsWorkspace } from "@/lib/ops-workspace-context"
@@ -76,17 +76,7 @@ export default function OverviewPage() {
       </header>
       {query.error && <ErrorAlert title="读取综合总览失败" message={query.error} onRetry={query.refetch} />}
       {query.loading && !data && (
-        <div className="space-y-4" aria-busy="true" aria-label="正在加载综合总览">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Skeleton className="h-24 ops-panel-radius" />
-            <Skeleton className="h-24 ops-panel-radius" />
-            <Skeleton className="h-24 ops-panel-radius" />
-          </div>
-          <div className="grid gap-3 lg:grid-cols-2">
-            <Skeleton className="h-44 ops-panel-radius" />
-            <Skeleton className="h-44 ops-panel-radius" />
-          </div>
-        </div>
+        <UiSkeleton variant="page" cards={3} panels={2} label="正在加载综合总览" />
       )}
       {data && <>
         <div className="grid gap-3 sm:grid-cols-3">

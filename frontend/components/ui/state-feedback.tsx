@@ -1,54 +1,25 @@
-import { createDelayedLoading } from "@ai-design-system/effects"
-import { useEffect, useState, type ReactNode } from "react"
+import { UiSkeleton } from "@ai-design-system/react/primitives"
+import { type ReactNode } from "react"
 import { AlertCircle, Inbox, RefreshCw, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
-import { Skeleton } from "@/components/ui/skeleton"
 import { copyText } from "@/lib/clipboard"
 import { cn } from "@/lib/utils"
 
 /**
- * 全站路由懒加载与页面切换共享骨架屏：统一跟随全局圆角与卡片边框令牌，内置 160ms+280ms 防闪烁延迟。
+ * 全站路由懒加载与页面切换共享骨架屏：统一复用 CraftUI UiSkeleton variant="page"，自动继承液态玻璃卡片壳与 160ms+280ms 防闪烁延迟。
  */
 export function PageLoading({ className, immediate = false }: { className?: string; immediate?: boolean } = {}) {
-  const [visible, setVisible] = useState(immediate)
-
-  useEffect(() => {
-    if (immediate) {
-      setVisible(true)
-      return
-    }
-    const ctrl = createDelayedLoading({
-      delayMs: 160,
-      minDurationMs: 280,
-      onChange: (next) => setVisible(next),
-    })
-    ctrl.setLoading(true)
-    return () => ctrl.destroy()
-  }, [immediate])
-
-  if (!visible) {
-    return <div role="status" aria-live="polite" aria-busy="true" className={cn("min-h-[240px]", className)} />
-  }
-
   return (
-    <div role="status" aria-live="polite" className={cn("space-y-3", className)}>
-      <span className="sr-only">加载页面中...</span>
-      <div className="ops-surface flex items-center justify-between gap-3 ops-panel-radius border px-3 py-2.5">
-        <Skeleton className="h-4 w-40 ops-radius" />
-        <Skeleton className="h-7 w-28 ops-radius" />
-      </div>
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <Skeleton className="h-20 ops-panel-radius" />
-        <Skeleton className="h-20 ops-panel-radius" />
-        <Skeleton className="h-20 ops-panel-radius" />
-        <Skeleton className="h-20 ops-panel-radius" />
-      </div>
-      <div className="grid gap-3 xl:grid-cols-2">
-        <Skeleton className="h-56 ops-panel-radius" />
-        <Skeleton className="h-56 ops-panel-radius" />
-      </div>
-    </div>
+    <UiSkeleton
+      variant="page"
+      cards={4}
+      panels={2}
+      delayMs={immediate ? 0 : 160}
+      minDurationMs={280}
+      label="加载页面中..."
+      className={cn("min-h-[240px]", className)}
+    />
   )
 }
 

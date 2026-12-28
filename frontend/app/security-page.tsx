@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { AutoRefreshCountdown } from "@/components/ui/countdown-timer"
 import { PageHeader } from "@/components/ui/page-header"
 import { Segmented } from "@/components/ui/segmented"
-import { Skeleton } from "@/components/ui/skeleton"
+import { UiSkeleton } from "@ai-design-system/react/primitives"
 import { ErrorAlert } from "@/components/ui/state-feedback"
 import { InstanceDataNotice } from "@/entities/workspace/instance-data-notice"
 import { ackSecurityEvent, scanSecurityOverview, updateSecurityPolicy } from "@/features/security/api"
@@ -380,7 +380,7 @@ export default function SecurityPage() {
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
         {overview.loading && !data
           ? Array.from({ length: 8 }).map((_, idx) => (
-              <Skeleton key={idx} className="h-28 ops-panel-radius" />
+              <UiSkeleton key={idx} variant="card" lines={1} />
             ))
           : (data?.defense_cards ?? []).map((card) => (
               <DefenseCardTile
