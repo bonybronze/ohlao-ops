@@ -1285,8 +1285,48 @@ html.ui-theme.dark[data-ops-base] .ops-shell :is([data-slot='input'],[data-slot=
 /* 表格深色：表头分层、行线可见、悬停玻璃扫光 */
 html.ui-theme.dark[data-ops-base] .ops-shell thead th{background:rgba(255,255,255,.045);color:#c3c9d4}
 html.ui-theme.dark[data-ops-base] .ops-shell tbody tr{border-color:rgba(255,255,255,.08)}
-/* 回到顶部圆钮：玻璃控件，深色下边缘清晰 */
-.ops-back-to-top{color:var(--foreground)}
+/* 回到顶部圆钮：同心进度环 + 弹簧浮现 + 悬停接力箭 + 点击发射光环 */
+@keyframes ops-btt-halo{0%{opacity:.56;transform:scale(.96)}100%{opacity:0;transform:scale(1.42)}}
+.ops-back-to-top{
+  position:relative;overflow:visible;color:var(--foreground);border-radius:9999px;
+  visibility:hidden;opacity:0;pointer-events:none;
+  transform:translate3d(0,14px,0) scale(.78);filter:blur(4px);
+  transition:visibility 220ms,opacity 220ms cubic-bezier(.22,1,.36,1),filter 220ms cubic-bezier(.22,1,.36,1),transform 340ms cubic-bezier(.22,1.32,.36,1),border-color 180ms ease,box-shadow 220ms ease}
+.ops-back-to-top::before{
+  content:'';position:absolute;inset:-2px;border-radius:inherit;
+  border:1.5px solid color-mix(in srgb,var(--brand,var(--ui-accent)) 64%,transparent);
+  opacity:0;pointer-events:none}
+.ops-back-to-top::after{
+  content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:var(--ui-btn-sheen,linear-gradient(118deg,transparent 28%,rgba(255,255,255,.45) 50%,transparent 72%)) no-repeat;
+  background-size:260% 100%;background-position:140% 0;opacity:0;
+  transition:background-position 520ms cubic-bezier(.22,1,.36,1),opacity 180ms ease}
+.ops-back-to-top[data-visible='true']{
+  visibility:visible;opacity:1;pointer-events:auto;
+  transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+.ops-back-to-top[data-launching='true']::before{
+  animation:ops-btt-halo 460ms cubic-bezier(.22,1,.36,1) forwards}
+.ops-btt-ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none}
+.ops-btt-track{fill:none;stroke:color-mix(in srgb,var(--foreground) 11%,transparent);stroke-width:2}
+.ops-btt-progress{fill:none;stroke:var(--brand,var(--ui-accent));stroke-width:2.2;stroke-linecap:round;transition:stroke-dashoffset 140ms cubic-bezier(.22,1,.36,1),filter 200ms ease}
+.ops-btt-arrows{position:relative;z-index:1;display:inline-grid;place-items:center;width:18px;height:18px;overflow:hidden}
+.ops-btt-icon{grid-area:1/1;transition:transform 340ms cubic-bezier(.22,1.24,.36,1),opacity 220ms cubic-bezier(.22,1,.36,1),color 180ms ease}
+.ops-btt-icon-relay{color:var(--brand,var(--ui-accent));transform:translate3d(0,125%,0);opacity:0}
+@media (hover: hover) and (pointer: fine){
+  .ops-back-to-top[data-visible='true']:hover{
+    transform:translate3d(0,-3px,0) scale(1.06);
+    border-color:color-mix(in srgb,var(--brand,var(--ui-accent)) 50%,var(--ops-base-border));
+    box-shadow:var(--ui-btn-shadow-hover),0 10px 24px -10px color-mix(in srgb,var(--brand,var(--ui-accent)) 34%,transparent)}
+  .ops-back-to-top[data-visible='true']:hover::after{opacity:1;background-position:-40% 0}
+  .ops-back-to-top[data-visible='true']:hover .ops-btt-progress{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--brand,var(--ui-accent)) 48%,transparent))}
+  .ops-back-to-top[data-visible='true']:hover .ops-btt-icon:not(.ops-btt-icon-relay){transform:translate3d(0,-125%,0);opacity:0}
+  .ops-back-to-top[data-visible='true']:hover .ops-btt-icon-relay{transform:translate3d(0,0,0);opacity:1}
+}
+.ops-back-to-top[data-visible='true']:active{transform:translate3d(0,0,0) scale(.91);transition-duration:90ms}
+.ops-back-to-top[data-launching='true'] .ops-btt-icon{transform:translate3d(0,-150%,0);opacity:0;transition-duration:240ms}
+@media (prefers-reduced-motion: reduce){
+  .ops-back-to-top,.ops-back-to-top::before,.ops-back-to-top::after,.ops-btt-progress,.ops-btt-icon{transition:none;animation:none;filter:none}
+}
 
 /* 深色字糊修复：antialiased 在深底把笔画削细、透明混色文字对比不足。
    深色改 subpixel 渲染 + 字重抬半档 + 次要文字去透明化提亮。 */
@@ -1350,11 +1390,9 @@ html.ui-theme.dark[data-ops-base] .ops-back-to-top{
   border:1px solid color-mix(in srgb,var(--ops-panel) 58%,#fff 26%);color:#fff;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 14px 30px -10px rgba(0,0,0,.72)}
 html.ui-theme:not(.dark)[data-ops-base] .ops-back-to-top{
-  background:linear-gradient(180deg,
-    color-mix(in srgb,var(--ops-panel) 92%,transparent),
-    color-mix(in srgb,var(--ops-panel) 76%,transparent));
-  border:1px solid var(--ops-base-border);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 14px 30px -12px rgba(20,24,32,.32)}
+  background:var(--ui-btn-bg,linear-gradient(180deg,color-mix(in srgb,var(--ops-panel) 94%,transparent),color-mix(in srgb,var(--ops-panel) 80%,transparent)));
+  border:1px solid var(--ui-btn-border,var(--ops-base-border));
+  box-shadow:var(--ui-btn-shadow,0 14px 30px -12px color-mix(in srgb,var(--foreground) 24%,transparent))}
 /* craft 卡外层透明承接，内层材质与玻璃统一归口 app-themes.css */
 html.ui-theme[data-ops-base] .ops-shell .ui-craft-card{background:transparent}
 

@@ -16,15 +16,21 @@ import { MobileKineticBottomNav } from "@/components/mobile-bottom-nav"
 import { WorkspaceSidebar } from "@/components/workspace-sidebar"
 import { TopbarPageSlotProvider } from "@/lib/topbar-page-slot-context"
 
+const BTT_RING_RADIUS = 19
+const BTT_RING_CIRCUMFERENCE = Number((2 * Math.PI * BTT_RING_RADIUS).toFixed(2))
+
 export function AppShell() {
   const location = useLocation()
   const { selectedInstanceID, isMainInstance, showOverview } = useOpsWorkspace()
   const available = workspaceRouteAvailable(location.pathname, isMainInstance, showOverview)
   const contentRef = useRef<HTMLDivElement>(null)
+  const backToTopProgressRef = useRef<SVGCircleElement>(null)
+  const launchTimerRef = useRef(0)
   const scrollRestorerRef = useRef<ReturnType<typeof createScrollRestoration> | null>(null)
   const prevPathRef = useRef(location.pathname)
   const [scrolled, setScrolled] = useState(false)
   const [showBackToTop, setShowBackToTop] = useState(false)
+  const [launchingBackToTop, setLaunchingBackToTop] = useState(false)
 
   if (!scrollRestorerRef.current) {
     scrollRestorerRef.current = createScrollRestoration({ storageKey: "ohlao-ops:scroll:v1" })
@@ -55,10 +61,12 @@ export function AppShell() {
     let scrollingTimer = 0
     let prevScrolled = false
     let prevBackToTop = false
+    let lastDashOffset = BTT_RING_CIRCUMFERENCE
 
     const syncScroll = () => {
       rafId = 0
       const top = el.scrollTop || 0
+      const max = Math.max(0, el.scrollHeight - el.clientHeight)
       const nextScrolled = top > 8
       const nextBackToTop = top > 560
       if (nextScrolled !== prevScrolled) {
@@ -68,6 +76,14 @@ export function AppShell() {
       if (nextBackToTop !== prevBackToTop) {
         prevBackToTop = nextBackToTop
         setShowBackToTop(nextBackToTop)
+      }
+      if (backToTopProgressRef.current) {
+        const ratio = max > 0 ? Math.min(1, Math.max(0, top / max)) : 0
+        const nextOffset = Number((BTT_RING_CIRCUMFERENCE * (1 - ratio)).toFixed(2))
+        if (nextOffset !== lastDashOffset) {
+          lastDashOffset = nextOffset
+          backToTopProgressRef.current.style.strokeDashoffset = String(nextOffset)
+        }
       }
     }
 
@@ -95,6 +111,7 @@ export function AppShell() {
       if (rafId) cancelAnimationFrame(rafId)
       if (saveTimer) window.clearTimeout(saveTimer)
       if (scrollingTimer) window.clearTimeout(scrollingTimer)
+      if (launchTimerRef.current) window.clearTimeout(launchTimerRef.current)
       delete document.documentElement.dataset.opsScrolling
       scrollRestorerRef.current?.save(prevPathRef.current, el)
       el.removeEventListener("scroll", onScroll, { capture: true })
@@ -105,6 +122,14 @@ export function AppShell() {
     const el = contentRef.current
     if (!el) return
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
+    if (!reduce) {
+      setLaunchingBackToTop(true)
+      if (launchTimerRef.current) window.clearTimeout(launchTimerRef.current)
+      launchTimerRef.current = window.setTimeout(() => {
+        launchTimerRef.current = 0
+        setLaunchingBackToTop(false)
+      }, 460)
+    }
     el.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" })
   }
 
@@ -139,23 +164,40 @@ export function AppShell() {
             </main>
           </div>
         </TopbarPageSlotProvider>
-        {showBackToTop ? (
-          /* 锚定内容区右下：absolute 相对内容列（relative），不用 fixed——
-             Button/GlassButton 基类带 relative，会覆盖 fixed 使按钮留在流内贴侧栏。 */
-          <div className="absolute right-5 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-30 md:bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))]">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                onClick={scrollToTop}
-                aria-label="回到顶部"
-                title="回到顶部"
-                className="ops-surface ops-back-to-top size-10 rounded-full shadow-lg backdrop-blur-md animate-in fade-in-0 zoom-in-95 duration-[var(--ops-dur-fast)]"
-              >
-                <ArrowUp className="size-4.5" aria-hidden="true" />
-              </Button>
-          </div>
-        ) : null}
+        {/* 锚定内容区右下：absolute 相对内容列（relative），常驻以承接进出场弹簧动效与滚动进度环 */}
+        <div className="pointer-events-none absolute right-5 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-30 md:bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))]">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            data-ui-shape="circle"
+            data-visible={showBackToTop ? "true" : undefined}
+            data-launching={launchingBackToTop ? "true" : undefined}
+            aria-hidden={!showBackToTop || undefined}
+            tabIndex={showBackToTop ? 0 : -1}
+            onClick={scrollToTop}
+            aria-label="回到顶部"
+            title="回到顶部"
+            className="ops-surface ops-back-to-top ui-circle relative size-10 rounded-full p-0 shadow-lg backdrop-blur-md"
+          >
+            <svg className="ops-btt-ring" viewBox="0 0 44 44" aria-hidden="true">
+              <circle className="ops-btt-track" cx="22" cy="22" r={BTT_RING_RADIUS} />
+              <circle
+                ref={backToTopProgressRef}
+                className="ops-btt-progress"
+                cx="22"
+                cy="22"
+                r={BTT_RING_RADIUS}
+                strokeDasharray={BTT_RING_CIRCUMFERENCE}
+                strokeDashoffset={BTT_RING_CIRCUMFERENCE}
+              />
+            </svg>
+            <span className="ops-btt-arrows" aria-hidden="true">
+              <ArrowUp className="ops-btt-icon size-4" />
+              <ArrowUp className="ops-btt-icon ops-btt-icon-relay size-4" />
+            </span>
+          </Button>
+        </div>
         <MobileKineticBottomNav />
       </div>
     </SidebarProvider>
