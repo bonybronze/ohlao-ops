@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { Activity, ChevronRight, Layers3, LayoutGrid, List, ListChecks, Lock, Search, Unlock, UserPlus } from "lucide-react"
 import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
@@ -116,30 +117,36 @@ export function SchedulerGroupSectionsPanel({
   onRiskFilterChange,
   groupSummary,
 }: SchedulerGroupSectionsPanelProps) {
-  function countInvertedInSection(section: AccountSection): number {
-    if (!rateByKey || rateByKey.size === 0) return 0
-    let cnt = 0
-    for (const acc of section.accounts) {
+  const invertedCountByName = useMemo(() => {
+    const counts = new Map<string, number>()
+    if (!rateByKey || rateByKey.size === 0) return counts
+    for (const section of sections) {
+      let cnt = 0
       const groupName = section.group?.name ?? section.name
-      const entry = (groupName ? rateByKey.get(`${acc.id}:${groupName}`) : undefined) ?? rateByKey.get(String(acc.id))
-      if (!entry || entry.rate_guard_exempt || !entry.matched) continue
-      const m = entry.effective_margin ?? entry.margin
-      if (m != null && m < -0.01) cnt++
+      for (const acc of section.accounts) {
+        const entry = (groupName ? rateByKey.get(`${acc.id}:${groupName}`) : undefined) ?? rateByKey.get(String(acc.id))
+        if (!entry || entry.rate_guard_exempt || !entry.matched) continue
+        const m = entry.effective_margin ?? entry.margin
+        if (m != null && m < -0.01) cnt++
+      }
+      counts.set(section.name, cnt)
     }
-    return cnt
-  }
+    return counts
+  }, [rateByKey, sections])
 
-  const visibleSections = sections.filter((section) => {
-    if (riskFilter === "all") return true
-    const econ = section.group?.id ? economicsByGroupID?.get(section.group.id) : undefined
-    if (riskFilter === "single") {
-      return Boolean(econ?.single_provider_risk)
-    }
-    return section.errors > 0 || countInvertedInSection(section) > 0 || Boolean(econ?.priority_inverted) || Boolean(econ?.single_provider_risk)
-  })
+  const visibleSections = useMemo(() => {
+    if (riskFilter === "all") return sections
+    return sections.filter((section) => {
+      const econ = section.group?.id ? economicsByGroupID?.get(section.group.id) : undefined
+      if (riskFilter === "single") {
+        return Boolean(econ?.single_provider_risk)
+      }
+      return section.errors > 0 || (invertedCountByName.get(section.name) ?? 0) > 0 || Boolean(econ?.priority_inverted) || Boolean(econ?.single_provider_risk)
+    })
+  }, [economicsByGroupID, invertedCountByName, riskFilter, sections])
 
   return (
-    <Card className="ops-surface ops-panel-radius border shadow-none">
+    <Card data-ui-spotlight="false" className="ops-surface ops-panel-radius border shadow-none">
       <CardHeader className="flex flex-col gap-3 pb-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <div>
@@ -223,7 +230,6 @@ export function SchedulerGroupSectionsPanel({
 
         <div
           className={cn(
-            "max-h-[720px] overflow-y-auto pr-1",
             viewMode === "cards"
               ? "grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3"
               : "space-y-3",
@@ -237,7 +243,7 @@ export function SchedulerGroupSectionsPanel({
           {visibleSections.map((section) => {
             const isCollapsed = expandedSection !== section.name
             const slowCount = section.accounts.filter(isSlowAccount).length
-            const invertedCount = countInvertedInSection(section)
+            const invertedCount = invertedCountByName.get(section.name) ?? 0
             const econ = section.group?.id ? economicsByGroupID?.get(section.group.id) : undefined
             if (viewMode === "cards" && isCollapsed) {
               const statusDotClass =

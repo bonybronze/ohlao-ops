@@ -1,7 +1,7 @@
 import { mountOpticalPointerGlow } from '@ai-design-system/effects'
 
 const GLOW_SELECTOR =
-  ".ops-navigation-link,.ops-navigation-sublink,.ops-workspace-header,.ops-sidebar-dock,.ops-login-card,.ops-login-feature,.ops-chart-detail,[data-slot='card']"
+  ".ops-navigation-link,.ops-navigation-sublink,.ops-workspace-header,.ops-sidebar-dock,.ops-login-card,.ops-login-feature,.ops-chart-detail,[data-slot='card']:not([data-ui-spotlight='false'])"
 
 /**
  * 液态玻璃光学聚光阻尼跟随器：

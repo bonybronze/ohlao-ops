@@ -827,6 +827,18 @@ describe('RefreshProvider context splitting, scroll throttling, and GPU composit
     expect(globalsCss).not.toMatch(/^\s*\.ops-workspace-sidebar\s+\[data-slot="sidebar-inner"\]\s*\{[^}]*backdrop-filter/m)
     expect(globalsCss).not.toMatch(/^\s*\.ops-workspace-header\s*\{[^}]*backdrop-filter/m)
     expect(globalsCss).toMatch(/\.ops-cv-card\s*\{[^}]*content-visibility:\s*auto;/s)
+    // 防止指针聚光坐标继承触发整卡 1500+ 后代 RecalcStyle（必须注册 inherits: false）
+    expect(globalsCss).toMatch(/@property\s+--ui-spot-x\s*\{[^}]*inherits:\s*false;/s)
+    expect(globalsCss).toMatch(/@property\s+--ui-spot-y\s*\{[^}]*inherits:\s*false;/s)
+    // 防止滚动区内容卡片重新挂上 backdrop-filter 引发多卡嵌套毛玻璃掉帧
+    expect(globalsCss).toMatch(/:is\(\[data-slot='card'\],\.ops-surface,\.ops-panel,\.ui-craft-card-inner,\.ops-group-section\):not\(\.ops-kpi-hero\)\{[^}]*backdrop-filter:\s*none/s)
+    expect(globalsCss).not.toMatch(/details\.ops-surface,\.ops-panel,\.ops-surface,\.ui-skel-card\)\s*\{[^}]*backdrop-filter:/s)
+    const schedulerPanelSrc = fs.readFileSync(
+      path.resolve(__dirname, '../../features/scheduler/group-sections-panel.tsx'),
+      'utf8',
+    )
+    expect(schedulerPanelSrc).not.toContain('max-h-[720px] overflow-y-auto')
+    expect(schedulerPanelSrc).toContain('data-ui-spotlight="false"')
     expect(globalsCss).toMatch(/\.ops-card-breathe-danger::before\s*\{[^}]*animation:\s*none;/s)
     expect(globalsCss).toMatch(/\.ops-card-breathe-warning::before\s*\{[^}]*animation:\s*none;/s)
     expect(globalsCss).toMatch(/\.ops-card-breathe-success::before\s*\{[^}]*animation:\s*none;/s)

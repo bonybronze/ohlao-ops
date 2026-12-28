@@ -71,7 +71,7 @@ export function AppShell() {
       }
     }
 
-    const onScroll = () => {
+    const onScroll = (event: Event) => {
       if (document.documentElement.dataset.opsScrolling !== "true") {
         document.documentElement.dataset.opsScrolling = "true"
       }
@@ -79,7 +79,8 @@ export function AppShell() {
       scrollingTimer = window.setTimeout(() => {
         scrollingTimer = 0
         delete document.documentElement.dataset.opsScrolling
-      }, 160)
+      }, 260)
+      if (event.target !== el) return
       if (saveTimer) window.clearTimeout(saveTimer)
       saveTimer = window.setTimeout(() => {
         saveTimer = 0
@@ -89,14 +90,14 @@ export function AppShell() {
     }
 
     syncScroll()
-    el.addEventListener("scroll", onScroll, { passive: true })
+    el.addEventListener("scroll", onScroll, { capture: true, passive: true })
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
       if (saveTimer) window.clearTimeout(saveTimer)
       if (scrollingTimer) window.clearTimeout(scrollingTimer)
       delete document.documentElement.dataset.opsScrolling
       scrollRestorerRef.current?.save(prevPathRef.current, el)
-      el.removeEventListener("scroll", onScroll)
+      el.removeEventListener("scroll", onScroll, { capture: true })
     }
   }, [])
 

@@ -1,3 +1,15 @@
+@property --ui-spot-x {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+
+@property --ui-spot-y {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+
 @layer tokens {
 :root {
   --ops-shell-gap: 0.75rem;
