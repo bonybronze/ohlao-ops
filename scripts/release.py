@@ -123,14 +123,23 @@ def scan_tracked_audit() -> list[dict[str, object]]:
                         continue
                     findings.append({"file": rel_norm, "rule": rule_name, "line": lineno, "match": matched})
     readme_path = ROOT / "README.md"
+    expected_version = read_app_version()
     if readme_path.is_file():
-        expected_version = read_app_version()
         readme_text = readme_path.read_text(encoding="utf-8")
         badge_match = re.search(r"Release-v(\d+\.\d+\.\d+)-", readme_text)
         if not badge_match:
             findings.append({"file": "README.md", "rule": "readme_version_mismatch", "line": 0, "match": f"missing badge for v{expected_version}"})
         elif badge_match.group(1) != expected_version:
             findings.append({"file": "README.md", "rule": "readme_version_mismatch", "line": 0, "match": f"badge v{badge_match.group(1)} != v{expected_version}"})
+    frontend_pkg = ROOT / "frontend" / "package.json"
+    if frontend_pkg.is_file():
+        try:
+            pkg_ver = str(json.loads(frontend_pkg.read_text(encoding="utf-8")).get("version") or "").strip()
+        except Exception as exc:
+            findings.append({"file": "frontend/package.json", "rule": "frontend_version_parse_error", "line": 0, "match": str(exc)})
+        else:
+            if pkg_ver != expected_version:
+                findings.append({"file": "frontend/package.json", "rule": "frontend_version_mismatch", "line": 0, "match": f"package.json {pkg_ver} != version.go {expected_version}"})
     return findings
 
 
@@ -253,7 +262,7 @@ def main() -> int:
     p_verify.set_defaults(func=cmd_verify)
 
     p_plan = sub.add_parser("plan", help="Print immutable SHA build & deploy plan without executing remotely")
-    p_plan.add_argument("--tag", required=True, help="Release tag such as v0.2.0")
+    p_plan.add_argument("--tag", required=True, help="Release tag such as v26.12.1")
     p_plan.add_argument("--app-dir", default="/opt/ohlao-ops", help="Target host app directory")
     p_plan.add_argument("--host", default="your-ops-host", help="Target host label")
     p_plan.set_defaults(func=cmd_plan)

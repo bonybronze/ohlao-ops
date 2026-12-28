@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag (e.g. v1.1.4)
+        description: Release tag (e.g. v26.12.1)
         required: true
         type: string
 
@@ -28,6 +28,21 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.verify.outputs.source_sha }}
+
+      - name: Verify release tag matches backend/global/version.go
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid release tag format: ${RELEASE_TAG} (expected vYY.M.N, e.g. v26.12.1)" >&2
+            exit 1
+          fi
+          APP_VER="$(sed -n 's/^[[:space:]]*VERSION[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' backend/global/version.go | head -n 1)"
+          if [[ "$RELEASE_TAG" != "v${APP_VER}" ]]; then
+            echo "::error::Release tag ${RELEASE_TAG} does not match backend/global/version.go (${APP_VER})" >&2
+            exit 1
+          fi
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
