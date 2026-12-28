@@ -496,24 +496,24 @@
     box-shadow: var(--ops-shadow-surface);
   }
 
-  /* 主按钮与危险按钮：克制单层实色，无厚黑外框与多层白高光渐变 */
-  [data-slot="button"][data-variant="default"] {
+  /* 主按钮与危险按钮：克制单层实色，无厚黑外框与多层白高光渐变（兼容 TooltipTrigger asChild） */
+  :is([data-slot="button"], .ops-btn)[data-variant="default"] {
     border: 1px solid transparent;
     box-shadow: var(--ops-shadow-primary);
   }
 
-  [data-slot="button"][data-variant="default"]:active:not(:disabled) {
+  :is([data-slot="button"], .ops-btn)[data-variant="default"]:active:not(:disabled) {
     box-shadow: none;
   }
 
-  [data-slot="button"][data-variant="destructive"] {
+  :is([data-slot="button"], .ops-btn)[data-variant="destructive"] {
     border: 1px solid transparent;
     box-shadow: var(--ops-shadow-destructive);
   }
 
   /* 次按钮与主按钮同族：raised 底衬（带主题色相）+ 强边 + strong 字，不白飘 */
-  [data-slot="button"][data-variant="outline"],
-  [data-slot="button"][data-variant="secondary"] {
+  :is([data-slot="button"], .ops-btn)[data-variant="outline"],
+  :is([data-slot="button"], .ops-btn)[data-variant="secondary"] {
     border-color: color-mix(in srgb, var(--ops-text-default) 22%, transparent);
     background-color: var(--ops-surface-raised);
     color: var(--ops-text-strong);
@@ -521,21 +521,21 @@
     box-shadow: var(--ops-shadow-control);
   }
 
-  [data-slot="button"][data-variant="outline"]:hover:not(:disabled),
-  [data-slot="button"][data-variant="secondary"]:hover:not(:disabled) {
+  :is([data-slot="button"], .ops-btn)[data-variant="outline"]:hover:not(:disabled),
+  :is([data-slot="button"], .ops-btn)[data-variant="secondary"]:hover:not(:disabled) {
     border-color: color-mix(in srgb, var(--ops-text-default) 34%, transparent);
     background-color: color-mix(in srgb, var(--ops-surface-raised) 86%, var(--ui-accent) 14%);
   }
 
-  .dark [data-slot="button"][data-variant="outline"],
-  .dark [data-slot="button"][data-variant="secondary"] {
+  .dark :is([data-slot="button"], .ops-btn)[data-variant="outline"],
+  .dark :is([data-slot="button"], .ops-btn)[data-variant="secondary"] {
     border-color: rgba(255, 255, 255, 0.09);
     background-color: color-mix(in oklch, var(--ops-surface-raised) 82%, transparent);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
   }
 
-  .dark [data-slot="button"][data-variant="outline"]:hover:not(:disabled),
-  .dark [data-slot="button"][data-variant="secondary"]:hover:not(:disabled) {
+  .dark :is([data-slot="button"], .ops-btn)[data-variant="outline"]:hover:not(:disabled),
+  .dark :is([data-slot="button"], .ops-btn)[data-variant="secondary"]:hover:not(:disabled) {
     border-color: rgba(255, 255, 255, 0.15);
     background-color: color-mix(in oklch, var(--ops-surface-raised) 92%, #ffffff 8%);
   }

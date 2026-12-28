@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v2.7.5](https://img.shields.io/badge/Release-v2.7.5-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.7.5)
+[![Release: v2.7.6](https://img.shields.io/badge/Release-v2.7.6-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.7.6)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://margetrp-hub.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
@@ -96,7 +96,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.7.5`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.7.6`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -140,9 +140,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
 
-### 近期重要更新（v1.12.0 ~ v2.7.5）
+### 近期重要更新（v1.12.0 ~ v2.7.6）
 
-- **v2.7.5**　**彻底修通液态玻璃雾度实时调节 + 收口遗留旧框徽章与渠道分组截断（同步 `@ai-design-system/*` `v1.44.2`）**：① 移除了 `app-surfaces.css` 对 `.ui-ap-panel` 与外观浮层外框的实色 `#fcfcfd` 覆盖，在 `ThemeTokens` 首屏挂载透传 `data-ui-force-glass` 并在 `@layer app` 恢复液态玻璃极光天幕，使外观浮层与卡片随 `0%–100%` 雾度滑块实时通透变化；② 将分组运营折叠卡「可用总额 / 配额余量」、倍率守卫异常标签、智能调控优先级/单点风险及全网密钥池健康态全量迁至 C2 琉璃薄釉 `UiBadge` 并校准平台徽章与状态统计色阶，彻底清除脏黄旧方框；③ 移除渠道列表分组芯片底部实色白遮罩，锁定 2 行精确无裁切高度并修复长分组名右侧倍率截断；④ 同步上游 `v1.44.2` 纯棱边冷蓝 `UiGlowBorder`。
+- **v2.7.6**　**彻底修通液态玻璃雾度实时调节 + 收口遗留旧框徽章与渠道分组截断（同步 `@ai-design-system/*` `v1.44.2`）**：① 移除了 `app-surfaces.css` 对 `.ui-ap-panel` 与外观浮层外框的实色 `#fcfcfd` 覆盖，在 `ThemeTokens` 首屏挂载透传 `data-ui-force-glass` 并在 `@layer app` 恢复液态玻璃极光天幕，使外观浮层与卡片随 `0%–100%` 雾度滑块实时通透变化；② 将分组运营折叠卡「可用总额 / 配额余量」、倍率守卫异常标签、智能调控优先级/单点风险及全网密钥池健康态全量迁至 C2 琉璃薄釉 `UiBadge` 并校准平台徽章与状态统计色阶，彻底清除脏黄旧方框；③ 移除渠道列表分组芯片底部实色白遮罩，锁定 2 行精确无裁切高度并修复长分组名右侧倍率截断；④ 同步上游 `v1.44.2` 纯棱边冷蓝 `UiGlowBorder`。
 - **v2.7.4**　**修复液态玻璃「清透 / 柔霜 / 冰川」与 `0%–100%` 雾度调节失效（同步 `@ai-design-system/*` `v1.44.1`）**：① 修复 `@layer app` 卡片/侧栏实色背景覆盖 `--ops-ios-card-fill` / `--ops-ios-chrome-fill` 以及外观弹窗 `.ui-ap-panel` 硬编码 95% 不透明导致拖动滑块无效的问题；② 同步上游 `v1.44.1`（`data-ui-force-glass` 显式穿透 Windows `prefers-reduced-transparency` 降级保护），并柔和校准浅色液态玻璃饱和度。
 - **v2.7.3**　**同步 `@ai-design-system/*` `v1.44.0`（含 `v1.43.1` / `v1.43.2`）与单源令牌、C2 琉璃薄釉及同心圆角升级**：① 升级 5 个 `@ai-design-system/*@1.44.0` 依赖包并接入 `tailwind-bridge.css`，清零下游对 `--ui-*` 的设计语言覆写，统一委托上游 `.ui-optical-surface` 双层光学聚光与 `designsDark` 深色发丝边；② 落地 **C2 琉璃薄釉**状态色阶与 **B2 玉瓷双边扫光**次级按钮阴影，收口液态主题 **20 / 14 / 10 / 7px** 全同心圆角阶梯；③ 修复 21 路由实机视觉巡检细节问题并保持 `ui audit --downstream` 0 问题通过。
 - **v2.7.2**　**同步 `@ai-design-system/*` `v1.42.2` 与上游光学指针微光引擎收口**：① 全量同步 5 个 `@ai-design-system/*@1.42.2` 依赖包（合入暗色模式分段高光/发丝边治理、`UiGlowBorder` 透明玻璃零渗入外溢光晕遮罩及统一控件圆角词元）；② `frontend/lib/pointer-glow.ts` 去除重复阻尼追踪实现（净删 113 行），统一委托上游 `mountOpticalPointerGlow` 引擎。

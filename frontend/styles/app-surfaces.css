@@ -1118,8 +1118,8 @@ html,body,#root{background:var(--background)}
 /* 表格行悬停统一 */
 .ops-shell tbody tr{transition:background-color var(--ops-state-dur) var(--ops-state-ease)}
 .ops-shell tbody tr:hover{background:var(--ops-state-hover)}
-/* 聚焦环统一：3px brand 淡环 */
-.ops-shell :is(button,a,input,select,textarea,[tabindex]):focus-visible{
+/* 聚焦环统一：3px brand 淡环（排除滑块轨道，滑块聚焦环交由滑块圆珠） */
+.ops-shell :is(button,a,input:not(.ui-ap-glass-range),select,textarea,[tabindex]):focus-visible{
   outline:none;box-shadow:0 0 0 3px var(--ops-state-focus)}
 
 /* 悬停玻璃语言：下拉菜单项轻玻璃浮层；侧栏导航克制底衬配合逐项聚光与左侧弹性指示条 */
@@ -1223,10 +1223,10 @@ html.ui-theme[data-ops-base] .ops-shell main#workspace-content{background:transp
 html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{
   margin:.625rem 1.125rem 0;border-radius:16px;
   -webkit-backdrop-filter:blur(var(--ui-blur-lg)) saturate(1.7);backdrop-filter:blur(var(--ui-blur-lg)) saturate(1.7)}
-html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']{border-radius:var(--ops-radius-control)}
-html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']:not(.bg-brand):hover{
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header :is([data-slot='button'],.ops-btn){border-radius:var(--ops-radius-control)}
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header :is([data-slot='button'],.ops-btn):not(.bg-brand):not([data-variant='default']):not([data-variant='destructive']):hover{
   background:linear-gradient(180deg,color-mix(in srgb,#fff 62%,transparent),color-mix(in srgb,#fff 34%,transparent))}
-html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']:not(.bg-brand):hover{
+html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header :is([data-slot='button'],.ops-btn):not(.bg-brand):not([data-variant='default']):not([data-variant='destructive']):hover{
   background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.09))}
 @media (max-width:767px){
   html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{margin:.5rem .75rem 0;border-radius:var(--ops-style-topbar-radius,16px)}
@@ -1268,9 +1268,9 @@ html.ui-theme.dark[data-ops-base]{
   --ops-surface-border:rgba(255,255,255,.075);
   --ops-surface-border-hover:rgba(255,255,255,.16);
   --ops-surface-highlight:rgba(255,255,255,.085)}
-/* 深色主色跟随主题调色（仅蓝系保留提亮） */
+/* 深色主色跟随主题调色（蓝系压深钴蓝保白字对比） */
 html.ui-theme.dark[data-ops-base]:is([data-ui-palette='ios'],[data-ui-palette='glacier']){
-  --brand:#2f7cf6; --brand-foreground:#ffffff; --primary:#2f7cf6; --primary-foreground:#ffffff}
+  --brand:#1a5fd0; --brand-foreground:#ffffff; --primary:#1a5fd0; --primary-foreground:#ffffff}
 /* 深色导航与控件：描边按钮/输入框统一单层哑光底衬（含弹窗 Portal） */
 html.ui-theme.dark[data-ops-base] .ops-navigation-link:hover{background:rgba(255,255,255,.06)}
 html.ui-theme.dark[data-ops-base] .ops-navigation-sublink[data-active='true']{background:rgba(255,255,255,.08)}
@@ -1333,13 +1333,13 @@ html.ui-theme.dark[data-ops-base]:not([data-ui-design='ios']) .ops-shell header.
   background:linear-gradient(180deg,
     color-mix(in oklch,var(--ops-surface-raised) 94%,transparent),
     color-mix(in oklch,var(--ops-surface-panel) 90%,transparent))}
-html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']:not(.bg-brand){
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header :is([data-slot='button'],.ops-btn):not(.bg-brand):not([data-variant='default']):not([data-variant='destructive']){
   background:linear-gradient(180deg,
     color-mix(in srgb,var(--ops-surface-panel) 92%,transparent),
     color-mix(in srgb,var(--ops-surface-raised) 78%,transparent));
   border-color:color-mix(in srgb,var(--foreground) 16%,transparent);
   color:var(--ops-text-strong);font-weight:600}
-html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']:not(.bg-brand){
+html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header :is([data-slot='button'],.ops-btn):not(.bg-brand):not([data-variant='default']):not([data-variant='destructive']){
   background:linear-gradient(180deg,
     rgba(255,255,255,.065),
     rgba(255,255,255,.035));

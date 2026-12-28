@@ -438,7 +438,9 @@ function ThemeTokens({
     root.dataset.uiMaterial = style.material
     root.dataset.uiGlass = glassVariant
     root.dataset.uiGlassVariant = glassVariant
-    root.style.setProperty('--ui-glass-tint', `${100 - transparency}%`)
+    const frost = Math.max(0, Math.min(100, 100 - transparency))
+    root.style.setProperty('--ui-glass-tint', `${frost}%`)
+    root.style.setProperty('--ui-glass-frost', String(frost / 100))
     if (style.design === 'ios' || style.design === 'glass' || style.design === 'obsidian' || style.material === 'liquid' || style.material === 'glass' || style.material === 'frosted') {
       root.dataset.uiForceGlass = 'true'
     } else {

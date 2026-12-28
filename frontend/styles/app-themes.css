@@ -58,21 +58,22 @@ html.ui-theme[data-ui-design='geist'] .ops-shell header.ops-workspace-header,
 html.ui-theme[data-ui-design='carbon'] .ops-shell header.ops-workspace-header,
 html.ui-theme[data-ui-design='base'] .ops-shell header.ops-workspace-header{
   background:var(--ops-panel);box-shadow:var(--ops-style-card-shadow)}
-html.ui-theme .ops-shell [data-slot='button']{
+html.ui-theme .ops-shell :is([data-slot='button'],.ops-btn){
   border-radius:var(--ops-style-control-radius)}
-html.ui-theme .ops-shell [data-slot='button']:not([data-variant='ghost']):not([data-variant='link']){
+html.ui-theme .ops-shell [data-slot='button']:not([data-variant='ghost']):not([data-variant='link']),
+html.ui-theme .ops-shell .ops-btn:not([data-variant='ghost']):not([data-variant='link']){
   box-shadow:var(--ops-style-button-shadow)}
 html.ui-theme .ops-shell .ops-spring-track{
   border-radius:var(--ops-radius-track)}
-html.ui-theme .ops-shell .ops-spring-track :is(button,a,[data-slot='button'],.ops-spring-indicator){
+html.ui-theme .ops-shell .ops-spring-track :is(button,a,[data-slot='button'],.ops-btn,.ops-spring-indicator){
   border-radius:var(--ops-radius-control)}
-html.ui-theme .ops-shell .ops-spring-track [data-slot='button']{
+html.ui-theme .ops-shell .ops-spring-track :is([data-slot='button'],.ops-btn){
   border:0;box-shadow:none}
-html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']{
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header :is([data-slot='button'],.ops-btn){
   border-radius:var(--ops-style-control-radius)}
-html.ui-theme[data-ui-button-feel='stamp'] .ops-shell [data-slot='button']:active:not(:disabled){
+html.ui-theme[data-ui-button-feel='stamp'] .ops-shell :is([data-slot='button'],.ops-btn):active:not(:disabled){
   transform:translate(2px,2px);box-shadow:none}
-html.ui-theme[data-ui-button-feel='flat'] .ops-shell [data-slot='button']{box-shadow:none}
+html.ui-theme[data-ui-button-feel='flat'] .ops-shell :is([data-slot='button'],.ops-btn){box-shadow:none}
 html.ui-theme .ops-shell :is([data-slot='input'],[data-slot='textarea'],[data-slot='select-trigger']){
   border-radius:var(--ops-style-control-radius);
   border-width:var(--ops-style-border-width);border-color:var(--ops-base-border)}
@@ -122,8 +123,8 @@ html.ui-theme.dark[data-ui-design][data-ops-base]{
   --ops-shadow-control:var(--ops-style-button-shadow)}
 html.ui-theme.dark[data-ui-design][data-ops-base]{
   --ops-surface-border-hover:rgba(255,255,255,.14)}
-html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']:not(.bg-brand),
-html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']:not(.bg-brand){
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header :is([data-slot='button'],.ops-btn):not(.bg-brand):not([data-variant='default']):not([data-variant='destructive']),
+html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header :is([data-slot='button'],.ops-btn):not(.bg-brand):not([data-variant='default']):not([data-variant='destructive']){
   border:var(--ops-style-border-width) solid var(--ops-style-border);
   box-shadow:var(--ops-style-button-shadow)}
 
@@ -229,12 +230,12 @@ html.ui-theme.dark[data-ui-design='ios'][data-ops-base] .ops-shell::before{
     radial-gradient(ellipse 56% 48% at 88% 14%,rgba(14,165,233,.22),transparent 58%),
     radial-gradient(ellipse 54% 48% at 58% 92%,rgba(20,184,166,.18),transparent 62%),
     linear-gradient(160deg,#060c18 0%,#0a1528 52%,#070e1d 100%)}
-html.ui-theme[data-ui-design='ios'][data-ui-glass='tinted']{
-  --ops-style-border:rgba(125,211,252,.56);
-  --ops-surface-border:rgba(125,211,252,.56)}
-html.ui-theme.dark[data-ui-design='ios'][data-ui-glass='tinted']{
-  --ops-style-border:rgba(125,211,252,.28);
-  --ops-surface-border:rgba(125,211,252,.28)}
+html.ui-theme[data-ui-design='ios'][data-ops-base]{
+  --ops-style-border:color-mix(in srgb,rgba(125,211,252,.56) clamp(0%,calc((var(--ui-glass-tint,14%) - 20%)*1.1),100%),rgba(255,255,255,.78));
+  --ops-surface-border:var(--ops-style-border)}
+html.ui-theme.dark[data-ui-design='ios'][data-ops-base]{
+  --ops-style-border:color-mix(in srgb,rgba(125,211,252,.28) clamp(0%,calc((var(--ui-glass-tint,14%) - 20%)*1.1),100%),rgba(148,197,255,.14));
+  --ops-surface-border:var(--ops-style-border)}
 html.ui-theme[data-ui-design='ios'][data-ops-base] .ops-shell :is([data-slot='card'],.ops-surface,.ops-panel,.ui-craft-card-inner,.ops-group-section):not(.ops-kpi-hero){
   background:var(--ops-ios-sheen),var(--ops-ios-card-fill);
   -webkit-backdrop-filter:blur(var(--ops-ios-blur,14px)) saturate(var(--ops-ios-sat,1.45)) brightness(var(--ops-ios-bri,1.04));
@@ -259,7 +260,7 @@ html.ui-theme[data-ui-design='ios'] :is(
 html.ui-theme[data-ui-glass-dragging='true'] :is(.ops-workspace-header,.ops-workspace-sidebar [data-slot='sidebar-inner'],.ops-sidebar-dock,.ops-surface,.ops-panel,.ops-group-section,[data-slot='card'],.ui-craft-card-inner,.ui-ap-panel,[data-slot='dialog-content'],[data-slot='popover-content'],[data-slot='sheet-content']){
   transition-duration:0ms}
 html.ui-theme[data-ui-design='ios'] .ops-appearance-popover{
-  background:transparent;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  background:transparent;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;animation:none;transform:none}
 html.ui-theme.dark[data-ops-base] .ops-shell :is(.ops-navigation-link,.ops-navigation-sublink)[data-active='true']{
   border-color:rgba(255,255,255,.07);
   background:color-mix(in oklch,var(--brand) 16%,var(--ops-surface-panel) 84%);
@@ -280,8 +281,8 @@ html.ui-theme.dark[data-ops-base]:not([data-ui-palette='ios']):not([data-ui-pale
 html.ui-theme.dark[data-ops-base]:is([data-ui-palette='ios'],[data-ui-palette='glacier']){
   --brand:var(--ui-accent); --primary:var(--ui-accent);
   --brand-foreground:#ffffff; --primary-foreground:#ffffff}
-html.ui-theme.dark[data-ops-base]:is([data-ui-palette='ios'],[data-ui-palette='glacier']) :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) [data-slot='button'][data-variant='default']{
-  background:color-mix(in srgb,var(--ui-accent) 72%,#0a2351)}
+html.ui-theme.dark[data-ops-base]:is([data-ui-palette='ios'],[data-ui-palette='glacier']) :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='default']{
+  background:color-mix(in srgb,var(--ui-accent) 44%,#0b2e6e)}
 /* 深色状态：fg/bg/solid 已拆 token（见 @layer tokens .dark），
    实心白字走 --ops-status-*-solid，不再把 --danger 压深牺牲小字对比 */
 html.ui-theme.dark[data-ops-base]{
@@ -303,26 +304,29 @@ html.ui-theme .ops-shell :is(.text-\[10px\],.text-\[11px\],.text-\[0\.65rem\],.t
   font-size:0.78125rem;line-height:1.4}
 html.ui-theme .ops-shell :is(.ops-navigation-link,.ops-navigation-sublink){
   border-radius:min(var(--ops-style-nav-radius,var(--ops-radius-control)),18px)}
-/* 主按钮与危险按钮：全站（含弹窗 Portal）统一克制单层实色，无多层白棱/渐变/重影叠加 */
-html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) [data-slot='button'][data-variant='default']{
+/* 主按钮与危险按钮：全站（含顶栏与弹窗 Portal，兼容 TooltipTrigger asChild）统一单源精工实色，无白内框杂影 */
+html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='default']{
   background:var(--primary);color:var(--primary-foreground);font-weight:600;border:1px solid transparent;
-  box-shadow:var(--ops-shadow-primary),var(--ops-style-button-shadow);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),var(--ops-shadow-primary),0 4px 12px -4px color-mix(in srgb,var(--primary) 36%,transparent);
   transition:background-color .15s ease,box-shadow .15s ease,opacity .15s ease}
-html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) [data-slot='button'][data-variant='default']:hover:not(:disabled){
-  background:color-mix(in oklch,var(--primary) 90%,#000000 10%);
+html.ui-theme[data-ui-design='brutal'] :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='default'],
+html.ui-theme[data-ui-button-feel='stamp'] :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='default']{
   box-shadow:var(--ops-shadow-primary),var(--ops-style-button-shadow)}
-html.ui-theme.dark :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) [data-slot='button'][data-variant='default']:hover:not(:disabled){
+html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='default']:hover:not(:disabled){
+  background:color-mix(in oklch,var(--primary) 90%,#000000 10%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 2px 6px rgba(15,23,42,.14),0 6px 16px -4px color-mix(in srgb,var(--primary) 42%,transparent)}
+html.ui-theme.dark :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='default']:hover:not(:disabled){
   background:color-mix(in oklch,var(--primary) 88%,#ffffff 12%)}
-html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) [data-slot='button'][data-variant='default']:active:not(:disabled){
+html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='default']:active:not(:disabled){
   background:color-mix(in oklch,var(--primary) 84%,#000000 16%);
-  box-shadow:var(--ops-style-button-shadow)}
-html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) [data-slot='button'][data-variant='destructive']{
+  box-shadow:var(--ops-shadow-primary)}
+html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='destructive']{
   background:var(--destructive);color:#ffffff;font-weight:600;border:1px solid transparent;
-  box-shadow:var(--ops-shadow-destructive),var(--ops-style-button-shadow);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),var(--ops-shadow-destructive);
   transition:background-color .15s ease,box-shadow .15s ease,opacity .15s ease}
-html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) [data-slot='button'][data-variant='destructive']:hover:not(:disabled){
+html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='destructive']:hover:not(:disabled){
   background:color-mix(in oklch,var(--destructive) 90%,#000000 10%)}
-html.ui-theme.dark :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) [data-slot='button'][data-variant='destructive']:hover:not(:disabled){
+html.ui-theme.dark :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='destructive']:hover:not(:disabled){
   background:color-mix(in oklch,var(--destructive) 88%,#ffffff 12%)}
 
 /* 残留圆角收尾：全站及弹窗 Portal 的 .ops-radius 与交互控件统一走单源阶梯 */

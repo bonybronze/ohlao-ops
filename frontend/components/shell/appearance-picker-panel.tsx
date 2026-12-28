@@ -117,6 +117,8 @@ export default function AppearancePickerPanel() {
             font,
             fontSize,
             density,
+            glassVariant,
+            transparency,
           }
           resetAppearance()
           toast.success("已恢复默认外观设置", {
@@ -130,6 +132,8 @@ export default function AppearancePickerPanel() {
                     palette: prev.palette,
                     pack: prev.pack,
                     font: prev.font,
+                    glassVariant: prev.glassVariant,
+                    transparency: prev.transparency,
                   })
                   setFontSize(prev.fontSize)
                   setDensity(prev.density)

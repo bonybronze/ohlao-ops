@@ -402,9 +402,9 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
           <Tooltip delayDuration={200}>
             <TooltipTrigger asChild>
               <Button
-                variant="ghost"
+                variant="default"
                 size="sm"
-                className="h-7.5 gap-1.5 ops-radius bg-brand px-2.5 text-xs font-medium text-brand-foreground shadow-sm hover:bg-brand/90"
+                className="h-8 gap-1.5 ops-radius px-2.5 text-xs"
                 onClick={poolPage ? openAddPool : openAddSite}
                 aria-label={poolPage ? "新增监控项" : "添加实例"}
               >
