@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v2.7.7](https://img.shields.io/badge/Release-v2.7.7-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.7.7)
+[![Release: v2.7.8](https://img.shields.io/badge/Release-v2.7.8-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.7.8)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://margetrp-hub.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
@@ -96,7 +96,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.7.7`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.7.8`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -140,8 +140,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
 
-### 近期重要更新（v1.12.0 ~ v2.7.7）
+### 近期重要更新（v1.12.0 ~ v2.7.8）
 
+- **v2.7.8**　**彻底解决分组运营页与液态玻璃长卡片列表上下滚动卡顿**：① 在 `tokens.css` 注册 `@property --ui-spot-x / --ui-spot-y`（`inherits: false`），阻断指针聚光坐标沿容器卡片向 1500+ 后代节点级联引发的全量 `RecalcStyle`（实测样式重算耗时下降 96.7%，6,407ms → 209ms）；② 移除滚动区内内容卡片的嵌套实时 `backdrop-filter`（40 层 → 5 层，仅保留顶栏、侧栏、底部悬浮岛与弹窗浮层毛玻璃，保留 0%–100% 液态玻璃雾度响应与同等观感）；③ 移除分组运营「分组调度与毛利总览」`max-h-[720px] overflow-y-auto` 双层滚动陷阱，关闭外层总容器卡片聚光并缓存倒挂统计，同时升级 `AppShell` 捕获阶段滚动监听以在任意子区滚动时暂停背景极光与聚光计算，并补齐防回流自动化单测。
 - **v2.7.7**　**同步 `@ai-design-system/*` `v1.45.1` + 工作台/安全页液态玻璃骨架屏统一**：① 升级全部 5 个 `@ai-design-system/*@1.45.1` 设计系统依赖包；② 将 `components/ui/skeleton.tsx`、`PageLoading`、工作台与安全防护页加载态全量收敛至官方 `<UiSkeleton variant="page|card" />` 与 `.ui-skel-card` 液态玻璃壳，彻底消除首屏加载时平铺不透明灰砖与顶栏材质割裂；③ 同步收口 CraftUI `v1.45.0` React 19 对齐增强与 `--downstream` 骨架防回流审计（0 违规）。
 
 - **v2.7.6**　**彻底修通液态玻璃雾度实时调节 + 收口遗留旧框徽章与渠道分组截断（同步 `@ai-design-system/*` `v1.44.2`）**：① 移除了 `app-surfaces.css` 对 `.ui-ap-panel` 与外观浮层外框的实色 `#fcfcfd` 覆盖，在 `ThemeTokens` 首屏挂载透传 `data-ui-force-glass` 并在 `@layer app` 恢复液态玻璃极光天幕，使外观浮层与卡片随 `0%–100%` 雾度滑块实时通透变化；② 将分组运营折叠卡「可用总额 / 配额余量」、倍率守卫异常标签、智能调控优先级/单点风险及全网密钥池健康态全量迁至 C2 琉璃薄釉 `UiBadge` 并校准平台徽章与状态统计色阶，彻底清除脏黄旧方框；③ 移除渠道列表分组芯片底部实色白遮罩，锁定 2 行精确无裁切高度并修复长分组名右侧倍率截断；④ 同步上游 `v1.44.2` 纯棱边冷蓝 `UiGlowBorder`。
