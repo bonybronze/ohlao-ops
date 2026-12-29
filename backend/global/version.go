@@ -1,6 +1,6 @@
 package global
 
 const (
-	VERSION = "26.1229.1"
+	VERSION = "26.1229.2"
 	AUTHOR  = "ops"
 )
