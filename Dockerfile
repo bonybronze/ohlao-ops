@@ -55,7 +55,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build \
 FROM alpine:3.23
 LABEL org.opencontainers.image.authors="ohlao" \
       org.opencontainers.image.vendor="ohlao" \
-      org.opencontainers.image.source="https://github.com/margetrp-hub/ohlao-ops"
+      org.opencontainers.image.source="https://github.com/ohlao/ohlao-ops"
 RUN apk add --no-cache ca-certificates postgresql18-client tzdata wget && \
     addgroup -S -g 10001 ops && \
     adduser -S -u 10001 -G ops -h /app -s /sbin/nologin ops && \

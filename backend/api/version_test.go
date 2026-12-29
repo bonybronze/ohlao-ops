@@ -147,7 +147,7 @@ func TestVersionEndpointCachesAndProtectsForce(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		n := hits.Add(1)
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"tag_name":"v999.0.` + string(rune('0'+n)) + `","html_url":"https://github.com/margetrp-hub/ohlao-ops/releases"}`))
+		_, _ = w.Write([]byte(`{"tag_name":"v999.0.` + string(rune('0'+n)) + `","html_url":"https://github.com/ohlao/ohlao-ops/releases"}`))
 	}))
 	t.Cleanup(srv.Close)
 
@@ -217,7 +217,7 @@ func TestVersionEndpointSingleflightCoalescesConcurrentRequests(t *testing.T) {
 		}
 		<-release
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"tag_name":"v999.1.0","html_url":"https://github.com/margetrp-hub/ohlao-ops/releases/tag/v999.1.0"}`))
+		_, _ = w.Write([]byte(`{"tag_name":"v999.1.0","html_url":"https://github.com/ohlao/ohlao-ops/releases/tag/v999.1.0"}`))
 	}))
 	t.Cleanup(srv.Close)
 
@@ -279,7 +279,7 @@ func TestVersionEndpointSingleflightLeaderCancelDoesNotPoisonWaitersOrCache(t *t
 		}
 		<-release
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"tag_name":"v999.2.0","html_url":"https://github.com/margetrp-hub/ohlao-ops/releases/tag/v999.2.0"}`))
+		_, _ = w.Write([]byte(`{"tag_name":"v999.2.0","html_url":"https://github.com/ohlao/ohlao-ops/releases/tag/v999.2.0"}`))
 	}))
 	t.Cleanup(srv.Close)
 
@@ -369,7 +369,7 @@ func TestVersionConfigSnapshotReloadsOnFileModification(t *testing.T) {
 
 func TestSelfUpdateEndpointValidationAndRequestGeneration(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	withGitHubReleaseServer(t, http.StatusOK, `{"tag_name":"v999.0.0","html_url":"https://github.com/margetrp-hub/ohlao-ops/releases/tag/v999.0.0"}`)
+	withGitHubReleaseServer(t, http.StatusOK, `{"tag_name":"v999.0.0","html_url":"https://github.com/ohlao/ohlao-ops/releases/tag/v999.0.0"}`)
 
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config.yaml")
@@ -445,5 +445,28 @@ func TestSelfUpdateEndpointValidationAndRequestGeneration(t *testing.T) {
 	}
 	if !v2.CanSelfUpdate || v2.UpdateStatus == nil || v2.UpdateStatus.State != "queued" || v2.UpdateStatus.TargetTag != "v999.0.0" {
 		t.Fatalf("unexpected /api/version self-update metadata: %+v", v2)
+	}
+}
+
+func TestCalVerComparisonAndLegacyOrgAutoHeal(t *testing.T) {
+	if !isVersionNewer("v26.12.1", "2.7.11") {
+		t.Fatalf("expected CalVer v26.12.1 to be newer than legacy SemVer 2.7.11")
+	}
+	if !isVersionNewer("v26.12.2", "26.12.1") {
+		t.Fatalf("expected v26.12.2 to be newer than 26.12.1")
+	}
+	if isVersionNewer("v26.12.1", "26.12.1") {
+		t.Fatalf("expected equal CalVer versions not to report update available")
+	}
+	if tag, ok := normalizeReleaseTag("26.12.1"); !ok || tag != "v26.12.1" {
+		t.Fatalf("normalizeReleaseTag(26.12.1) = (%q, %v), want (v26.12.1, true)", tag, ok)
+	}
+
+	repo, latest := versionSource(config.AppConfig{
+		RepoURL:          "https://github.com/margetrp-hub/ohlao-ops/",
+		LatestReleaseURL: "https://api.github.com/repos/margetrp-hub/ohlao-ops/releases/latest",
+	})
+	if repo != defaultGitHubRepoURL || latest != defaultGitHubLatestRelease {
+		t.Fatalf("expected legacy margetrp-hub URLs to auto-heal to ohlao org, got repo=%q latest=%q", repo, latest)
 	}
 }

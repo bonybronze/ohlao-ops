@@ -24,8 +24,10 @@ import (
 )
 
 const (
-	defaultGitHubRepoURL       = "https://github.com/margetrp-hub/ohlao-ops"
-	defaultGitHubLatestRelease = "https://api.github.com/repos/margetrp-hub/ohlao-ops/releases/latest"
+	defaultGitHubRepoURL       = "https://github.com/ohlao/ohlao-ops"
+	defaultGitHubLatestRelease = "https://api.github.com/repos/ohlao/ohlao-ops/releases/latest"
+	legacyGitHubRepoURL        = "https://github.com/margetrp-hub/ohlao-ops"
+	legacyGitHubLatestRelease  = "https://api.github.com/repos/margetrp-hub/ohlao-ops/releases/latest"
 	githubTokenEnv             = "OPS_GITHUB_TOKEN"
 	versionCacheTTL            = 15 * time.Minute
 	versionErrorCacheTTL       = 60 * time.Second
@@ -333,11 +335,11 @@ func buildVersionResponse(ctx context.Context, d *Deps, force bool) versionRespo
 
 func versionSource(app config.AppConfig) (string, string) {
 	repoURL := strings.TrimSpace(app.RepoURL)
-	if repoURL == "" {
+	if repoURL == "" || strings.EqualFold(strings.TrimRight(repoURL, "/"), legacyGitHubRepoURL) {
 		repoURL = defaultGitHubRepoURL
 	}
 	latestReleaseURL := strings.TrimSpace(app.LatestReleaseURL)
-	if latestReleaseURL == "" {
+	if latestReleaseURL == "" || strings.EqualFold(strings.TrimRight(latestReleaseURL, "/"), legacyGitHubLatestRelease) {
 		latestReleaseURL = githubLatestReleaseURL
 	}
 	return repoURL, latestReleaseURL

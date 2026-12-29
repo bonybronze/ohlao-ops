@@ -1340,8 +1340,8 @@ export const DEMO_SYSTEM_CONFIG_RESPONSE: SystemConfigResponse = {
       title: "OPS",
       showInstanceOverview: false,
       notificationPrefix: "OPS",
-      repoURL: "https://github.com/margetrp-hub/ohlao-ops",
-      latestReleaseURL: "https://github.com/margetrp-hub/ohlao-ops/releases",
+      repoURL: "https://github.com/ohlao/ohlao-ops",
+      latestReleaseURL: "https://github.com/ohlao/ohlao-ops/releases",
     },
     accounting: {
       sub2APIHost: "postgres.demo.internal",
@@ -1438,7 +1438,7 @@ export const DEMO_SYSTEM_CONFIG_RESPONSE: SystemConfigResponse = {
     },
     upstream: {
       timeoutSeconds: 20,
-      userAgent: "OPS/2.7.11",
+      userAgent: "OPS/26.12.1",
     },
     backup: {
       objectLine: "ops-main",

@@ -125,7 +125,7 @@ describe("MonitorHeader top-right migrated actions", () => {
         title: "OPS",
         author: "ops",
         version: "1.2.0",
-        repo_url: "https://github.com/margetrp-hub/ohlao-ops",
+        repo_url: "https://github.com/ohlao/ohlao-ops",
       },
       setData: vi.fn(),
     })
@@ -140,7 +140,7 @@ describe("MonitorHeader top-right migrated actions", () => {
         title: "OPS",
         author: "ops",
         version: "1.2.0",
-        repo_url: "https://github.com/margetrp-hub/ohlao-ops",
+        repo_url: "https://github.com/ohlao/ohlao-ops",
       },
       setData: vi.fn(),
     })
@@ -170,7 +170,7 @@ describe("MonitorHeader top-right migrated actions", () => {
     expect(screen.getByRole("link", { name: "系统设置" })).toHaveAttribute("href", "/settings")
     expect(screen.getByRole("link", { name: "打开 GitHub 项目仓库" })).toHaveAttribute(
       "href",
-      "https://github.com/margetrp-hub/ohlao-ops",
+      "https://github.com/ohlao/ohlao-ops",
     )
     expect(screen.queryByRole("button", { name: "关闭窗口" })).not.toBeInTheDocument()
     expect(screen.getAllByRole("link", { name: "系统设置" })).toHaveLength(1)
@@ -342,7 +342,7 @@ describe("MonitorHeader top-right migrated actions", () => {
     expect(screen.getByText("新版本 1.3.6")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "打开 GitHub 项目仓库" })).toHaveAttribute(
       "href",
-      "https://github.com/margetrp-hub/ohlao-ops",
+      "https://github.com/ohlao/ohlao-ops",
     )
 
     const trigger = screen.getByRole("button", { name: "外观与主题" })

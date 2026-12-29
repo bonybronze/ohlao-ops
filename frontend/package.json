@@ -1,8 +1,8 @@
 {
   "name": "ops-web",
-  "version": "2.7.11",
+  "version": "26.12.1",
   "author": "ops",
-  "homepage": "https://github.com/margetrp-hub/ohlao-ops",
+  "homepage": "https://github.com/ohlao/ohlao-ops",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.4.0",

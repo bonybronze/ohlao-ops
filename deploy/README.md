@@ -3,7 +3,7 @@
 ## CI/CD 与发行链路
 
 - `.github/workflows/ci.yml`（`Verify OPS`）：运行 `scripts/release.py audit`、部署回滚模拟测试 `scripts/test-release-deploy.py`、前端 Vitest / Typecheck / Build、`go vet ./...`、`go test -race` 与镜像构建校验。
-- `.github/workflows/publish-image.yml`：推入 `v*` 标签后自动构建并推送多架构镜像（`linux/amd64` / `linux/arm64`）至 `ghcr.io/margetrp-hub/ohlao-ops`。
+- `.github/workflows/publish-image.yml`：推入 `v*` 标签后自动构建并推送多架构镜像（`linux/amd64` / `linux/arm64`）至 `ghcr.io/ohlao/ohlao-ops`。
 - `scripts/release.py`：本地统一维护入口（`audit` / `verify` / `plan`）。
 
 ## 生产更新与回滚（`deploy/ops-release-deploy.sh`）
@@ -40,7 +40,7 @@ sudo OPS_APP_DIR=/opt/ops-staging \
 - `OPS_UPDATER_UNIT`：systemd 单元名前缀（默认 `ops-self-update`），多实例必须不同；
 - `OPS_CONTAINER_NAME`：目标容器名（默认 `ohlao-ops`）；
 - `OPS_IMAGE_REPO`：宿主机本地镜像仓库名（默认 `ohlao-ops`，目标镜像为 `<repo>:<tag>`）；
-- `OPS_GHCR_IMAGE_REPO`：远端拉取镜像仓库（默认 `ghcr.io/margetrp-hub/ohlao-ops`）；
+- `OPS_GHCR_IMAGE_REPO`：远端拉取镜像仓库（默认 `ghcr.io/ohlao/ohlao-ops`）；
 - `OPS_SKIP_PULL=1`：跳过远端拉取，直接使用已构建好的本地 `<repo>:<tag>` 镜像；
 - `OPS_HEALTH_PORT`：容器内健康检查端口（默认 `8418`）；
 - `OPS_COMPOSE_FILE`：显式指定 compose 文件；若同目录存在 `docker-compose.override.yml`，部署脚本会一并合并并把两处 `app.image` 同步为目标镜像。

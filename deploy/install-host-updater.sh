@@ -14,7 +14,10 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 unit_name="${OPS_UPDATER_UNIT:-ops-self-update}"
 container_name="${OPS_CONTAINER_NAME:-ohlao-ops}"
 image_repo="${OPS_IMAGE_REPO:-ohlao-ops}"
-remote_image_repo="${OPS_GHCR_IMAGE_REPO:-ghcr.io/margetrp-hub/ohlao-ops}"
+remote_image_repo="${OPS_GHCR_IMAGE_REPO:-ghcr.io/ohlao/ohlao-ops}"
+if [ "$remote_image_repo" = "ghcr.io/margetrp-hub/ohlao-ops" ]; then
+  remote_image_repo="ghcr.io/ohlao/ohlao-ops"
+fi
 skip_pull="${OPS_SKIP_PULL:-0}"
 health_port="${OPS_HEALTH_PORT:-8418}"
 compose_file="${OPS_COMPOSE_FILE:-}"

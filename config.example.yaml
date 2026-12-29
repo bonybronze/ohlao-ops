@@ -3,8 +3,8 @@ app:
   title: "OPS"
   showInstanceOverview: false  # 双主站只读综合总览入口
   notificationPrefix: "OPS"
-  repoURL: "https://github.com/margetrp-hub/ohlao-ops"
-  latestReleaseURL: "https://api.github.com/repos/margetrp-hub/ohlao-ops/releases/latest"
+  repoURL: "https://github.com/ohlao/ohlao-ops"
+  latestReleaseURL: "https://api.github.com/repos/ohlao/ohlao-ops/releases/latest"
 
 server:
   port: 8418

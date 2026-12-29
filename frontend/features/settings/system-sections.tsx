@@ -80,7 +80,7 @@ export function SettingsBasicOverviewSections({
   )
   const latestTag = versionInfo?.latest_version?.trim() || ""
   const manualUpgradeCommand = latestTag
-    ? `docker pull ghcr.io/margetrp-hub/ohlao-ops:${latestTag} && docker tag ghcr.io/margetrp-hub/ohlao-ops:${latestTag} ohlao-ops:${latestTag} && sudo /opt/ohlao-ops/bin/ops-release-deploy.sh ${latestTag} ohlao-ops:${latestTag}`
+    ? `docker pull ghcr.io/ohlao/ohlao-ops:${latestTag} && docker tag ghcr.io/ohlao/ohlao-ops:${latestTag} ohlao-ops:${latestTag} && sudo /opt/ohlao-ops/bin/ops-release-deploy.sh ${latestTag} ohlao-ops:${latestTag}`
     : "sudo ./deploy/install-host-updater.sh"
   return (
     <>
@@ -271,7 +271,7 @@ export function SettingsBasicOverviewSections({
           >
             <Input
               value={form.app.repoURL ?? ""}
-              placeholder="https://github.com/margetrp-hub/ohlao-ops"
+              placeholder="https://github.com/ohlao/ohlao-ops"
               onChange={(e) =>
                 setForm((prev) =>
                   prev
@@ -293,7 +293,7 @@ export function SettingsBasicOverviewSections({
           >
             <Input
               value={form.app.latestReleaseURL ?? ""}
-              placeholder="https://api.github.com/repos/margetrp-hub/ohlao-ops/releases/latest"
+              placeholder="https://api.github.com/repos/ohlao/ohlao-ops/releases/latest"
               onChange={(e) =>
                 setForm((prev) =>
                   prev

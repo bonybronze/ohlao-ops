@@ -13,7 +13,7 @@ OPS 在服务端持续采集数据，浏览器用于管理。先部署 OPS，再
 ## 2. 启动服务
 
 ```sh
-git clone https://github.com/margetrp-hub/ohlao-ops.git
+git clone https://github.com/ohlao/ohlao-ops.git
 cd ohlao-ops
 cp .env.example .env
 ```
@@ -23,7 +23,7 @@ cp .env.example .env
 使用预构建镜像时，在 `.env` 中设置以下变量。首次运行建议先开启主站写保护。以下端口写法适用于根目录的两个模板。
 
 ```dotenv
-OPS_IMAGE=ghcr.io/margetrp-hub/ohlao-ops:v2.7.11
+OPS_IMAGE=ghcr.io/ohlao/ohlao-ops:v26.12.1
 OPS_PORT=127.0.0.1:8418
 SUB2API_SCHEDULER_WRITE_DISABLED=true
 ```

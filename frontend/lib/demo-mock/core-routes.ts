@@ -27,19 +27,19 @@ export function handleDemoCoreGet<T>(pathname: string, params: URLSearchParams):
       name: "ops",
       title: "OPS",
       author: "ops",
-      version: "2.7.11",
-      latest_version: "2.7.11",
+      version: "26.12.1",
+      latest_version: "26.12.1",
       update_available: false,
       can_self_update: false,
-      repo_url: "https://github.com/margetrp-hub/ohlao-ops",
-      release_url: "https://github.com/margetrp-hub/ohlao-ops/releases",
+      repo_url: "https://github.com/ohlao/ohlao-ops",
+      release_url: "https://github.com/ohlao/ohlao-ops/releases",
     } as T
   }
   if (pathname === "/system/capabilities") {
     const caps: SystemCapabilities = {
       app_title: "OPS",
       show_instance_overview: true,
-      version: "2.7.11",
+      version: "26.12.1",
       database_driver: "postgres",
       auth_enabled: true,
       sub2api_configured: true,

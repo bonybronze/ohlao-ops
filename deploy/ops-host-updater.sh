@@ -7,7 +7,10 @@ data_dir="$app_dir/data"
 req_file="$data_dir/update-request.json"
 proc_file="$data_dir/update-request.processing.json"
 status_file="$data_dir/update-status.json"
-image_repo="${OPS_GHCR_IMAGE_REPO:-ghcr.io/margetrp-hub/ohlao-ops}"
+image_repo="${OPS_GHCR_IMAGE_REPO:-ghcr.io/ohlao/ohlao-ops}"
+if [ "$image_repo" = "ghcr.io/margetrp-hub/ohlao-ops" ]; then
+  image_repo="ghcr.io/ohlao/ohlao-ops"
+fi
 local_repo="${OPS_IMAGE_REPO:-ohlao-ops}"
 skip_pull="${OPS_SKIP_PULL:-0}"
 container="${OPS_CONTAINER_NAME:-ohlao-ops}"

@@ -125,7 +125,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
   const latestVersion = appVersion.data?.latest_version?.trim()
   const updateAvailable = Boolean(appVersion.data?.update_available && latestVersion)
   const updateURL = safeExternalURL(appVersion.data?.release_url) || safeExternalURL(appVersion.data?.repo_url)
-  const repoURL = safeExternalURL(appVersion.data?.repo_url) || "https://github.com/margetrp-hub/ohlao-ops"
+  const repoURL = safeExternalURL(appVersion.data?.repo_url) || "https://github.com/ohlao/ohlao-ops"
   const sub2apiConnected = capabilities.data?.sub2api_connected ?? false
   const { sub2, newapi } = workspaceInstances(ownedSites.data ?? [], capabilities.data)
   const current = newapi.find(site => `site:${site.id}` === selectedInstanceID)
