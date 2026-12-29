@@ -1171,7 +1171,7 @@ function ChannelKeyWorkspace() {
             />
             {channelList.length > 0 ? (
               <Select value={selectedChannelID != null ? String(selectedChannelID) : ""} onValueChange={handleSelectChannel}>
-                <SelectTrigger className="h-8 w-44 bg-background text-xs sm:w-48" aria-label="选择上游渠道">
+                <SelectTrigger className="h-8 w-44 text-xs sm:w-48" aria-label="选择上游渠道">
                   <SelectValue placeholder="选择渠道" />
                 </SelectTrigger>
                 <SelectContent>

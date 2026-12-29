@@ -113,7 +113,7 @@ export function InlineLocalGroupCreator({
         }}
       />
       <Select value={platform} onValueChange={setPlatform} disabled={creating || disabled}>
-        <SelectTrigger className="h-7 w-28 bg-background text-xs">
+        <SelectTrigger className="h-7 w-28 text-xs">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

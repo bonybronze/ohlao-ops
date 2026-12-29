@@ -877,7 +877,7 @@ export function AutopilotInboxPanel({
                 className="w-44"
               />
               <Select value={pendingKind} onValueChange={(v) => setPendingKind(v as PendingKindFilter)}>
-                <SelectTrigger size="sm" className="h-8 min-w-28 ops-radius bg-background text-xs" aria-label="按建议类型筛选">
+                <SelectTrigger size="sm" className="h-8 min-w-28 ops-radius text-xs" aria-label="按建议类型筛选">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent align="end">

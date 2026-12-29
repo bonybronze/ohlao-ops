@@ -8,6 +8,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { UiBadge } from "@ai-design-system/react/core"
+import { UiSkeleton } from "@ai-design-system/react/primitives"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -756,9 +757,9 @@ export function AccountPriorityControl({
     >
       <SelectTrigger
         className={cn(
-          "h-7 border-border/70 bg-background/70 px-2 text-xs shadow-none",
+          "h-7 px-2 text-xs",
           compact ? "w-[104px]" : "w-[124px]",
-          saving && "bg-muted/50 text-muted-foreground",
+          saving && "opacity-70 text-muted-foreground",
         )}
         aria-label={`${account.name} 优先级`}
       >
@@ -947,21 +948,21 @@ export function SchedulerSkeleton() {
   return (
     <div className="space-y-3" aria-hidden="true">
       {[0, 1, 2].map((i) => (
-        <div key={i} className="overflow-hidden rounded-lg border border-border bg-background/50">
-          <div className="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-3">
+        <div key={i} className="ops-surface ops-panel-radius overflow-hidden border border-border">
+          <div className="flex items-center justify-between border-b border-border/75 px-4 py-3">
             <div className="flex min-w-0 items-center gap-2">
-              <div className="size-4 shrink-0 rounded bg-muted animate-pulse motion-reduce:animate-none" />
+              <UiSkeleton variant="block" width={16} height={16} delayMs={0} minDurationMs={0} className="block shrink-0 rounded" />
               <div className="space-y-1.5">
-                <div className="h-3.5 w-32 rounded bg-muted animate-pulse motion-reduce:animate-none" />
-                <div className="h-3 w-48 rounded bg-muted/70 animate-pulse motion-reduce:animate-none" />
+                <UiSkeleton variant="block" width={128} height={14} delayMs={0} minDurationMs={0} className="block rounded" />
+                <UiSkeleton variant="block" width={192} height={12} delayMs={0} minDurationMs={0} className="block rounded" />
               </div>
             </div>
-            <div className="h-5 w-16 rounded-full bg-muted animate-pulse motion-reduce:animate-none" />
+            <UiSkeleton variant="block" width={64} height={20} delayMs={0} minDurationMs={0} className="block rounded-full" />
           </div>
           {i === 0 ? (
             <div className="grid grid-cols-1 gap-1.5 p-2.5 lg:grid-cols-2 2xl:grid-cols-3">
               {[0, 1, 2, 3].map((j) => (
-                <div key={j} className="h-24 rounded-md border border-border/60 bg-muted/20 animate-pulse motion-reduce:animate-none" />
+                <UiSkeleton key={j} variant="block" height={96} delayMs={0} minDurationMs={0} className="block w-full rounded-md" />
               ))}
             </div>
           ) : null}

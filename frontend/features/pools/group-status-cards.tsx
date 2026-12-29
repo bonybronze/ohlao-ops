@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react"
 import { Activity, ChevronRight, Layers } from "lucide-react"
 import { UiBadge } from "@ai-design-system/react/core"
+import { UiSkeleton } from "@ai-design-system/react/primitives"
 import { Card, CardContent } from "@/components/ui/card"
 import { PlatformBadge } from "@/components/ui/platform-badge"
 import {
@@ -521,9 +522,14 @@ export function GroupStatusCards({
       ) : null}
 
       {loading && cards.length === 0 ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" aria-hidden="true">
           {Array.from({ length: 8 }).map((_, idx) => (
-            <div key={idx} className="h-40 animate-pulse rounded-lg border border-border bg-muted/20" />
+            <div key={idx} className="ui-skel-card min-h-40 space-y-2.5">
+              <UiSkeleton variant="block" width="48%" height={14} delayMs={0} minDurationMs={0} className="block rounded-sm" />
+              <UiSkeleton variant="block" width="32%" height={24} delayMs={0} minDurationMs={0} className="block rounded-sm" />
+              <UiSkeleton variant="block" width="100%" height={12} delayMs={0} minDurationMs={0} className="block rounded-sm" />
+              <UiSkeleton variant="block" width="76%" height={12} delayMs={0} minDurationMs={0} className="block rounded-sm" />
+            </div>
           ))}
         </div>
       ) : filteredCards.length === 0 ? (

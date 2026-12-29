@@ -511,7 +511,7 @@ export function KeyHubPanel({
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Select value={sortBy} onValueChange={(v) => setSortBy(v as HubSort)}>
-                <SelectTrigger size="sm" className="h-8 min-w-32 ops-radius bg-background text-xs" aria-label="排序方式">
+                <SelectTrigger size="sm" className="h-8 min-w-32 ops-radius text-xs" aria-label="排序方式">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent align="end">

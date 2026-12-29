@@ -13,7 +13,7 @@ html.ui-theme[data-ui-motion='soft']{--ops-dur-fast:var(--ui-fast,180ms);--ops-d
 
 /* --- 正向承接 @ai-design-system/tokens 12 套视觉语言（明暗双态自动跟随上游）--- */
 html.ui-theme{
-  --ops-style-ink:#16181d;
+  --ops-style-ink:var(--ui-text,var(--foreground));
   --ops-style-card-py:1rem;
   --ops-style-topbar-blur:none;
   --ops-style-border-width:var(--ui-stroke,1px);
@@ -26,7 +26,7 @@ html.ui-theme{
   --ops-style-heading-weight:var(--ui-heading-weight,600);
   --ops-style-heading-tracking:var(--ui-heading-tracking,-.015em);
   --ops-badge-radius:var(--ui-badge-radius,var(--ui-radius-control-capped,6px))}
-html.ui-theme.dark{--ops-style-ink:#f2f3f6}
+html.ui-theme.dark{--ops-style-ink:var(--ui-text,var(--foreground))}
 /* 仅保留非 L0 的 OPS 布局密度与玻璃顶栏折射微调 */
 html.ui-theme[data-ui-design='ios'],
 html.ui-theme[data-ui-design='glass']{--ops-style-topbar-blur:blur(var(--ui-blur-lg)) saturate(1.7)}
@@ -149,7 +149,7 @@ html.ui-theme[data-ops-base='ambient']{
   --ops-panel:var(--ops-surface-panel);
   --ops-panel-side:var(--ops-surface-canvas-deep);
   --ops-base:var(--ops-surface-canvas);
-  --ops-base-border:rgba(15,23,42,.08);
+  --ops-base-border:color-mix(in srgb,var(--foreground) 8%,transparent);
   --background:var(--ops-base); --card:var(--ops-panel); --sidebar:var(--ops-panel-side)}
 html.ui-theme.dark[data-ops-base='ambient']{
   --ops-panel:var(--ops-surface-panel);
@@ -192,7 +192,7 @@ html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:is(.ops-card-breathe-
 @media (hover: hover) and (pointer: fine){
   html.ui-theme[data-ops-base] .ops-shell [data-slot='card']:not(.ops-kpi-hero):hover{
     border-color:color-mix(in oklch,var(--foreground) 15%,var(--ops-style-border));
-    box-shadow:inset 0 1px 0 var(--ops-surface-highlight),0 6px 20px -12px rgba(15,23,42,.13),var(--ops-style-card-shadow)}
+    box-shadow:inset 0 1px 0 var(--ops-surface-highlight),0 6px 20px -12px color-mix(in srgb,var(--ops-shadow-ink,var(--foreground)) 13%,transparent),var(--ops-style-card-shadow)}
   html.ui-theme.dark[data-ops-base] .ops-shell [data-slot='card']:not(.ops-kpi-hero):hover{
     border-color:rgba(255,255,255,.14);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px rgba(0,0,0,.45),0 16px 38px -14px rgba(0,0,0,.82)}
@@ -319,7 +319,7 @@ html.ui-theme[data-ui-design='brutal'] :is(.ops-shell,[data-slot='dialog-content
   box-shadow:var(--ops-shadow-primary),var(--ops-style-button-shadow)}
 html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='default']:hover:not(:disabled){
   background:color-mix(in oklch,var(--primary) 90%,#000000 10%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 2px 6px rgba(15,23,42,.14),0 6px 16px -4px color-mix(in srgb,var(--primary) 42%,transparent)}
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 2px 6px color-mix(in srgb,var(--ops-shadow-ink,var(--foreground)) 14%,transparent),0 6px 16px -4px color-mix(in srgb,var(--primary) 42%,transparent)}
 html.ui-theme.dark :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='default']:hover:not(:disabled){
   background:color-mix(in oklch,var(--primary) 88%,#ffffff 12%)}
 html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='default']:active:not(:disabled){

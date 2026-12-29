@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useState } from "react"
 import { ArrowDownRight, ArrowUpRight } from "lucide-react"
+import { UiSkeleton } from "@ai-design-system/react/primitives"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -97,11 +98,11 @@ export const MultiplierChanges = memo(function MultiplierChanges() {
             <div className="space-y-3 px-5 py-3" aria-busy="true">
               {[0, 1, 2, 3].map((row) => (
                 <div key={row} className="flex items-center justify-between gap-3">
-                  <div className="space-y-1.5 flex-1">
-                    <div className="h-3.5 w-2/5 animate-pulse rounded-sm bg-muted/70" />
-                    <div className="h-3 w-3/5 animate-pulse rounded-sm bg-muted/50" />
+                  <div className="flex-1 space-y-1.5">
+                    <UiSkeleton variant="block" height={14} width="40%" delayMs={0} minDurationMs={0} className="block rounded-sm" />
+                    <UiSkeleton variant="block" height={12} width="60%" delayMs={0} minDurationMs={0} className="block rounded-sm" />
                   </div>
-                  <div className="h-4 w-16 animate-pulse rounded-sm bg-muted/65" />
+                  <UiSkeleton variant="block" height={16} width={64} delayMs={0} minDurationMs={0} className="block shrink-0 rounded-sm" />
                 </div>
               ))}
             </div>

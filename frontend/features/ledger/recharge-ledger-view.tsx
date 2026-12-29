@@ -422,7 +422,7 @@ export function RechargeLedgerView({
           </label>
           {view === "summary" ? (
             <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as StatusFilter)}>
-              <SelectTrigger size="sm" className="h-8 min-w-32 ops-radius bg-background"><SelectValue /></SelectTrigger>
+              <SelectTrigger size="sm" className="h-8 min-w-32 ops-radius"><SelectValue /></SelectTrigger>
               <SelectContent align="end">
                 <SelectItem value="all">全部状态</SelectItem>
                 <SelectItem value="attention">待处理</SelectItem>
@@ -432,7 +432,7 @@ export function RechargeLedgerView({
             </Select>
           ) : (
             <Select value={eventKindFilter} onValueChange={(value) => setEventKindFilter(value as EventKindFilter)}>
-              <SelectTrigger size="sm" className="h-8 min-w-32 ops-radius bg-background"><SelectValue /></SelectTrigger>
+              <SelectTrigger size="sm" className="h-8 min-w-32 ops-radius"><SelectValue /></SelectTrigger>
               <SelectContent align="end">
                 <SelectItem value="all">全部类型</SelectItem>
                 <SelectItem value="recharge">新增充值</SelectItem>
@@ -449,7 +449,7 @@ export function RechargeLedgerView({
             className="w-48"
           />
           <Select value={channelID} onValueChange={setChannelID}>
-            <SelectTrigger size="sm" className="h-8 min-w-40 ops-radius bg-background"><SelectValue placeholder="全部渠道" /></SelectTrigger>
+            <SelectTrigger size="sm" className="h-8 min-w-40 ops-radius"><SelectValue placeholder="全部渠道" /></SelectTrigger>
             <SelectContent align="end">
               <SelectItem value="all">全部渠道</SelectItem>
               {channelOptions.map((channel) => <SelectItem key={channel.id} value={String(channel.id)}>{channel.name}</SelectItem>)}

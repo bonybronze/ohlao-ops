@@ -278,7 +278,7 @@ export default function AnalysisChannelsPage() {
               <Switch checked={activeOnly} onCheckedChange={setActiveOnly} aria-label="仅看活跃渠道" />
             </label>
             <Select value={profitFilter} onValueChange={(v) => setProfitFilter(v as ProfitFilter)}>
-              <SelectTrigger size="sm" className="h-8 min-w-24 ops-radius bg-background"><SelectValue /></SelectTrigger>
+              <SelectTrigger size="sm" className="h-8 min-w-24 ops-radius"><SelectValue /></SelectTrigger>
               <SelectContent align="end">
                 <SelectItem value="all">全部盈亏</SelectItem>
                 <SelectItem value="positive">盈利渠道</SelectItem>
@@ -286,7 +286,7 @@ export default function AnalysisChannelsPage() {
               </SelectContent>
             </Select>
             <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortField)}>
-              <SelectTrigger size="sm" className="h-8 min-w-28 ops-radius bg-background"><SelectValue /></SelectTrigger>
+              <SelectTrigger size="sm" className="h-8 min-w-28 ops-radius"><SelectValue /></SelectTrigger>
               <SelectContent align="end">
                 <SelectItem value="margin">按渠道毛利</SelectItem>
                 <SelectItem value="revenue">按客户收入</SelectItem>

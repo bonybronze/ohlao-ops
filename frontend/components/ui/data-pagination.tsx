@@ -39,7 +39,7 @@ export function DataPagination({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-3 border-t border-border/75 bg-muted/20 px-4 py-2.5 text-xs text-muted-foreground",
+        "flex flex-wrap items-center justify-between gap-3 border-t border-border/75 bg-transparent px-4 py-2.5 text-xs text-muted-foreground",
         className,
       )}
     >
@@ -68,7 +68,7 @@ export function DataPagination({
               <SelectTrigger
                 size="sm"
                 aria-label="每页显示条数"
-                className="h-7 w-20 ops-radius bg-background text-xs"
+                className="h-7 w-20 ops-radius text-xs"
               >
                 <SelectValue />
               </SelectTrigger>

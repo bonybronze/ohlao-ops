@@ -1,4 +1,5 @@
 import { memo, useMemo, useState } from "react"
+import { UiSkeleton } from "@ai-design-system/react/primitives"
 import { Segmented } from "@/components/ui/segmented"
 import { KineticCard, UiLiveSpreadChart, type LiveSpreadPoint, type LiveSpreadSummaryStat } from "@/components/charts/kinetic"
 import { useBalanceTrend, useCostTrend } from "@/lib/queries"
@@ -120,13 +121,16 @@ export const BalanceOverview = memo(function BalanceOverview() {
         </div>
         <div className="flex flex-1 flex-col justify-end gap-2.5 p-4" aria-busy="true">
           <div className="flex flex-1 items-end gap-2.5 px-2">
-            <div className="h-[38%] flex-1 animate-pulse rounded-sm bg-muted/65" />
-            <div className="h-[62%] flex-1 animate-pulse rounded-sm bg-muted/65" />
-            <div className="h-[48%] flex-1 animate-pulse rounded-sm bg-muted/65" />
-            <div className="h-[74%] flex-1 animate-pulse rounded-sm bg-muted/65" />
-            <div className="h-[55%] flex-1 animate-pulse rounded-sm bg-muted/65" />
-            <div className="h-[82%] flex-1 animate-pulse rounded-sm bg-muted/65" />
-            <div className="h-[64%] flex-1 animate-pulse rounded-sm bg-muted/65" />
+            {["38%", "62%", "48%", "74%", "55%", "82%", "64%"].map((barHeight, idx) => (
+              <UiSkeleton
+                key={idx}
+                variant="block"
+                height={barHeight}
+                delayMs={0}
+                minDurationMs={0}
+                className="flex-1 rounded-sm"
+              />
+            ))}
           </div>
           <div className="h-px w-full bg-border/60" />
         </div>

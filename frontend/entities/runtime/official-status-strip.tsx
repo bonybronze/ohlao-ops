@@ -1,6 +1,7 @@
 import { memo } from "react"
 import { ExternalLink, Globe2 } from "lucide-react"
 import { UiBadge } from "@ai-design-system/react/core"
+import { UiSkeleton } from "@ai-design-system/react/primitives"
 import { PlatformIcon } from "@/components/ui/platform-badge"
 import { cn } from "@/lib/utils"
 import type { OHLaoOfficialProviderStatus } from "@/lib/api-types"
@@ -139,11 +140,15 @@ export const OfficialStatusStrip = memo(function OfficialStatusStrip({
       </div>
 
       {list.length === 0 ? (
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-3" aria-hidden="true">
           {["OpenAI", "Anthropic", "Google (Gemini)"].map((name) => (
-            <div
+            <UiSkeleton
               key={name}
-              className="h-[74px] animate-pulse ops-radius border border-border/60 bg-muted/20"
+              variant="block"
+              height={74}
+              delayMs={0}
+              minDurationMs={0}
+              className="block w-full ops-radius"
             />
           ))}
         </div>

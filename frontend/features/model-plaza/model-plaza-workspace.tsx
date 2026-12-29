@@ -1114,7 +1114,7 @@ export function ModelPlazaPage() {
                 setPage(1)
               }}
             >
-              <SelectTrigger size="sm" className="h-8 min-w-[104px] ops-radius bg-background text-xs" aria-label="按上游渠道筛选">
+              <SelectTrigger size="sm" className="h-8 min-w-[104px] ops-radius text-xs" aria-label="按上游渠道筛选">
                 <SelectValue placeholder="全部渠道" />
               </SelectTrigger>
               <SelectContent>
@@ -1136,7 +1136,7 @@ export function ModelPlazaPage() {
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger size="sm" className="h-8 max-w-[168px] min-w-[108px] ops-radius bg-background text-xs" aria-label="按上游分组筛选">
+                  <SelectTrigger size="sm" className="h-8 max-w-[168px] min-w-[108px] ops-radius text-xs" aria-label="按上游分组筛选">
                     <SelectValue placeholder="全部分组" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1158,7 +1158,7 @@ export function ModelPlazaPage() {
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger size="sm" className="h-8 min-w-[98px] ops-radius bg-background text-xs" aria-label="按厂商筛选">
+                  <SelectTrigger size="sm" className="h-8 min-w-[98px] ops-radius text-xs" aria-label="按厂商筛选">
                     <SelectValue placeholder="全部厂商" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1178,7 +1178,7 @@ export function ModelPlazaPage() {
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger size="sm" className="h-8 min-w-[108px] ops-radius bg-background text-xs" aria-label="按官价核验状态筛选">
+                  <SelectTrigger size="sm" className="h-8 min-w-[108px] ops-radius text-xs" aria-label="按官价核验状态筛选">
                     <SelectValue placeholder="全部官价态" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1196,7 +1196,7 @@ export function ModelPlazaPage() {
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger size="sm" className="h-8 min-w-[126px] ops-radius bg-background text-xs" aria-label="排序方式">
+                  <SelectTrigger size="sm" className="h-8 min-w-[126px] ops-radius text-xs" aria-label="排序方式">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent align="end">
@@ -1265,7 +1265,7 @@ export function ModelPlazaPage() {
                             setPage(1)
                           }}
                         >
-                          <SelectTrigger size="sm" className="h-8 w-full ops-radius bg-background text-xs" aria-label="按模型分类筛选">
+                          <SelectTrigger size="sm" className="h-8 w-full ops-radius text-xs" aria-label="按模型分类筛选">
                             <SelectValue placeholder="全部分类" />
                           </SelectTrigger>
                           <SelectContent>
@@ -1287,7 +1287,7 @@ export function ModelPlazaPage() {
                             setPage(1)
                           }}
                         >
-                          <SelectTrigger size="sm" className="h-8 w-full ops-radius bg-background text-xs" aria-label="按计费方式筛选">
+                          <SelectTrigger size="sm" className="h-8 w-full ops-radius text-xs" aria-label="按计费方式筛选">
                             <SelectValue placeholder="全部计费" />
                           </SelectTrigger>
                           <SelectContent>
@@ -1309,7 +1309,7 @@ export function ModelPlazaPage() {
                             setPage(1)
                           }}
                         >
-                          <SelectTrigger size="sm" className="h-8 w-full ops-radius bg-background text-xs" aria-label="按本站接入态筛选">
+                          <SelectTrigger size="sm" className="h-8 w-full ops-radius text-xs" aria-label="按本站接入态筛选">
                             <SelectValue placeholder="全部接入态" />
                           </SelectTrigger>
                           <SelectContent>

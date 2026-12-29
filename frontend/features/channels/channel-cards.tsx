@@ -813,7 +813,7 @@ export function ChannelCards({
                 className="w-full min-w-[180px] flex-1 sm:w-52 sm:flex-none"
               />
               <Select value={sortMode} onValueChange={(v) => changeSortMode(v as ChannelSortMode)}>
-                <SelectTrigger size="sm" aria-label="渠道排序方式" className="h-8 min-w-36 shrink-0 ops-radius bg-background text-xs">
+                <SelectTrigger size="sm" aria-label="渠道排序方式" className="h-8 min-w-36 shrink-0 ops-radius text-xs">
                   <ArrowUpDown className="mr-1 size-3.5 text-muted-foreground" />
                   <SelectValue />
                 </SelectTrigger>
