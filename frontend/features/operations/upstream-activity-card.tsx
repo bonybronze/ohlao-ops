@@ -49,12 +49,14 @@ export function UpstreamActivityCard({
   channels,
   loading,
   onRefresh,
+  className,
 }: {
   announcements: UpstreamAnnouncement[]
   changes: RateChangeLog[]
   channels: Channel[]
   loading: boolean
   onRefresh: () => void | Promise<unknown>
+  className?: string
 }) {
   const [readAnnouncements, setReadAnnouncements] = useState<string[]>([])
   const [dismissedAnnouncements, setDismissedAnnouncements] = useState<string[]>([])
@@ -188,7 +190,7 @@ export function UpstreamActivityCard({
 
   return (
     <>
-      <Card className="w-full min-w-0 border border-border shadow-none">
+      <Card className={cn("w-full min-w-0 border border-border shadow-none", className)}>
         <CardHeader className="px-4 pb-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm font-semibold">

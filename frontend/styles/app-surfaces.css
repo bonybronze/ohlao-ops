@@ -415,6 +415,11 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   [role="menuitem"] {
     min-height: 44px;
   }
+  /* 顶栏紧凑图标按钮在触控端保持等比方正，避免被拉成 32×40 细长条（兼容 TooltipTrigger/PopoverTrigger asChild 覆写 data-slot） */
+  header.ops-workspace-header :is([data-slot="button"], .ops-btn) {
+    min-height: 36px;
+    min-width: 36px;
+  }
   /* 表格内小钮不撑高行：用扩区伪元素补足点按面 */
   td button,
   th button {
@@ -882,8 +887,7 @@ html,body,#root{background:var(--background)}
 /* 3 侧栏子项权重与颜色 */
 .ops-navigation-sublink{font-weight:400;color:color-mix(in srgb,var(--foreground) 72%,transparent)}
 .ops-navigation-sublink[data-active="true"]{font-weight:600;color:var(--foreground)}
-/* 5 间距组内紧组间松 */
-.ops-shell main .space-y-3>*+*{margin-top:1rem}
+/* 5 间距组内紧组间松（Tailwind v4 space-y-* 已由 margin-block-end 驱动，禁止叠加 margin-top 造成双倍留白） */
 .ops-shell main .gap-3{gap:.85rem}
 /* 7 移动端：KPI 两列、表格横滚转卡片感、底部导航留白 */
 @media (max-width:640px){

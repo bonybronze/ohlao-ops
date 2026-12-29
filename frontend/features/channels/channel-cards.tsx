@@ -659,115 +659,77 @@ export function ChannelCards({
     return `${result.message || "兑换成功"}${extra}`
   }
 
-  return (
-    <section className="flex h-full min-h-0 flex-col space-y-3">
-      <PageHeader
-        title="渠道管理"
-        description={
-          <span className="tabular-nums">
-            {effectiveScopeLabel ? `${effectiveScopeLabel} · ` : ""}
-            {channels
-              ? hasActiveFilter
-                ? `命中 ${filteredTotal} / 共 ${totalChannels} 个渠道`
-                : totalChannels > 0
-                  ? `显示 ${rangeStart}–${rangeEnd} / 共 ${totalChannels} 个渠道`
-                  : "0 个渠道"
-              : "渠道列表"}
-          </span>
-        }
-        onRefresh={() => void triggerLocalRefresh()}
-        refreshing={manualRefreshing}
-        actions={
-          <>
-            {extraActions}
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 ops-radius text-xs"
-              disabled={anySyncRunning || !(channels ?? []).some((channel) => channel.monitor_enabled)}
-              onClick={() => void startBulkSync()}
-            >
-              <RefreshCw className={cn("size-3.5", bulkSync.running && "animate-spin")} />
-              {bulkSync.running ? `同步中 ${bulkSync.completed}/${bulkSync.total}` : "同步已启用"}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 ops-radius text-xs"
-              disabled={channelsLoading || totalChannels === 0}
-              onClick={() => setGroupsOpen(true)}
-            >
-              <Tags className="size-3.5" />
-              {"分组"}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 ops-radius text-xs"
-              onClick={() => setQuickBootstrapOpen(true)}
-            >
-              <Wand2 className="size-3.5" />
-              {"一键导入"}
-            </Button>
-            <Button
-              size="sm"
-              className="h-8 gap-1.5 ops-radius text-xs"
-              onClick={() => {
-                setEditing(null)
-                setCreating(true)
-              }}
-            >
-              <Plus className="size-3.5" />
-              {"新增"}
-            </Button>
-          </>
-        }
-      />
+  const showToolbarFilters = Boolean(channels && totalChannels > 0)
 
-      {channelsError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 ops-radius border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger"><span>{channels ? "刷新失败，保留上次渠道数据。" : "渠道读取失败。"}{channelsError}</span><Button variant="outline" size="sm" onClick={() => void triggerLocalRefresh()} disabled={manualRefreshing}>重试</Button></div> : null}
-      {channelsLoading && !channels ? (
-        <div aria-busy="true" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-3">
-          <span className="sr-only">正在读取渠道</span>
-          {[0, 1].map((item) => <Card key={item} className="gap-3 p-3"><Skeleton className="h-5 w-1/2" /><div className="grid grid-cols-2 gap-2">{[0, 1, 2, 3].map((tile) => <Skeleton key={tile} className="h-16" />)}</div><Skeleton className="h-16" /><Skeleton className="h-8" /></Card>)}
-        </div>
-      ) : !channels ? null : totalChannels === 0 ? (
-        <div className="ops-panel-radius border border-dashed border-border px-4 py-10 text-center">
-          <p className="text-sm text-muted-foreground">
-            {effectiveIsMainScope
-              ? "还没有任何渠道。"
-              : `当前实例「${effectiveScopeLabel || "NewAPI"}」暂无绑定渠道。`}
-          </p>
-          {!effectiveIsMainScope ? (
-            <p className="mt-1 text-xs text-muted-foreground">
-              在当前主站添加上游渠道，渠道将归属此主站。
-            </p>
-          ) : null}
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-            <Button
-              size="sm"
-              className="gap-1.5 ops-radius"
-              onClick={() => setQuickBootstrapOpen(true)}
-            >
-              <Wand2 className="size-3.5" />
-              {"一键登录并自动同步"}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="gap-1.5 ops-radius"
-              onClick={() => {
-                setEditing(null)
-                setCreating(true)
-              }}
-            >
-              <Plus className="size-3.5" />
-              {"手工添加渠道"}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-1 flex-col gap-3">
-          <div className="ops-surface flex flex-col gap-2 ops-panel-radius border px-3 py-2.5 2xl:flex-row 2xl:items-center 2xl:justify-between">
+  return (
+    <section className="flex min-h-0 flex-col gap-3">
+      <div className="ops-surface ops-panel-radius border">
+        <PageHeader
+          title="渠道管理"
+          className="border-b-0 px-3.5 py-2.5"
+          description={
+            <span className="tabular-nums">
+              {effectiveScopeLabel ? `${effectiveScopeLabel} · ` : ""}
+              {channels
+                ? hasActiveFilter
+                  ? `命中 ${filteredTotal} / 共 ${totalChannels} 个渠道`
+                  : totalChannels > 0
+                    ? `显示 ${rangeStart}–${rangeEnd} / 共 ${totalChannels} 个渠道`
+                    : "0 个渠道"
+                : "渠道列表"}
+            </span>
+          }
+          onRefresh={() => void triggerLocalRefresh()}
+          refreshing={manualRefreshing}
+          actions={
+            <>
+              {extraActions}
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 ops-radius text-xs"
+                disabled={anySyncRunning || !(channels ?? []).some((channel) => channel.monitor_enabled)}
+                onClick={() => void startBulkSync()}
+              >
+                <RefreshCw className={cn("size-3.5", bulkSync.running && "animate-spin")} />
+                {bulkSync.running ? `同步中 ${bulkSync.completed}/${bulkSync.total}` : "同步已启用"}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 ops-radius text-xs"
+                disabled={channelsLoading || totalChannels === 0}
+                onClick={() => setGroupsOpen(true)}
+              >
+                <Tags className="size-3.5" />
+                {"分组"}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 ops-radius text-xs"
+                onClick={() => setQuickBootstrapOpen(true)}
+              >
+                <Wand2 className="size-3.5" />
+                {"一键导入"}
+              </Button>
+              <Button
+                size="sm"
+                className="h-8 gap-1.5 ops-radius text-xs"
+                onClick={() => {
+                  setEditing(null)
+                  setCreating(true)
+                }}
+              >
+                <Plus className="size-3.5" />
+                {"新增"}
+              </Button>
+            </>
+          }
+        />
+
+        {showToolbarFilters ? (
+          <div className="flex flex-col gap-2 border-t border-border/55 px-3.5 py-2.5 2xl:flex-row 2xl:items-center 2xl:justify-between">
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="渠道状态筛选">
               {([
                 { key: "all", label: "全部" },
@@ -844,6 +806,52 @@ export function ChannelCards({
               ) : null}
             </div>
           </div>
+        ) : null}
+      </div>
+
+      {channelsError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 ops-radius border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger"><span>{channels ? "刷新失败，保留上次渠道数据。" : "渠道读取失败。"}{channelsError}</span><Button variant="outline" size="sm" onClick={() => void triggerLocalRefresh()} disabled={manualRefreshing}>重试</Button></div> : null}
+      {channelsLoading && !channels ? (
+        <div aria-busy="true" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-3">
+          <span className="sr-only">正在读取渠道</span>
+          {[0, 1].map((item) => <Card key={item} className="gap-3 p-3"><Skeleton className="h-5 w-1/2" /><div className="grid grid-cols-2 gap-2">{[0, 1, 2, 3].map((tile) => <Skeleton key={tile} className="h-16" />)}</div><Skeleton className="h-16" /><Skeleton className="h-8" /></Card>)}
+        </div>
+      ) : !channels ? null : totalChannels === 0 ? (
+        <div className="ops-panel-radius border border-dashed border-border px-4 py-10 text-center">
+          <p className="text-sm text-muted-foreground">
+            {effectiveIsMainScope
+              ? "还没有任何渠道。"
+              : `当前实例「${effectiveScopeLabel || "NewAPI"}」暂无绑定渠道。`}
+          </p>
+          {!effectiveIsMainScope ? (
+            <p className="mt-1 text-xs text-muted-foreground">
+              在当前主站添加上游渠道，渠道将归属此主站。
+            </p>
+          ) : null}
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <Button
+              size="sm"
+              className="gap-1.5 ops-radius"
+              onClick={() => setQuickBootstrapOpen(true)}
+            >
+              <Wand2 className="size-3.5" />
+              {"一键登录并自动同步"}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1.5 ops-radius"
+              onClick={() => {
+                setEditing(null)
+                setCreating(true)
+              }}
+            >
+              <Plus className="size-3.5" />
+              {"手工添加渠道"}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
 
           {hiddenCreatedNotice ? (
             <div role="status" className="flex flex-wrap items-center justify-between gap-2 ops-radius border border-brand/35 bg-brand/5 px-3 py-2 text-xs">
@@ -898,7 +906,7 @@ export function ChannelCards({
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] items-stretch gap-3">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] items-stretch gap-3">
                 {visibleChannels.map((c) => (
                   <ChannelCardItem
                     key={c.id}
@@ -925,7 +933,7 @@ export function ChannelCards({
                 ))}
               </div>
 
-              <div className="mt-auto pt-1">
+              <div>
                 <DataPagination
                   page={currentPage}
                   pageSize={pageSize}

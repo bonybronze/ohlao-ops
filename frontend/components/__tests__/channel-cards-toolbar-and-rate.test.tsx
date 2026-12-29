@@ -169,6 +169,12 @@ describe("ChannelCards search, quick filters, sort, and true All pagination (#19
     fireEvent.change(search, { target: { value: "special-51.example" } })
     expect(screen.getByText("Channel-51")).toBeInTheDocument()
     expect(screen.queryByText("Channel-52")).not.toBeInTheDocument()
+
+    // 分页条紧跟渠道卡片，不得用 mt-auto 拉伸出大块底部留白
+    const section = document.querySelector("section")
+    expect(section?.className).not.toContain("h-full")
+    const cardsGrid = section?.querySelector("[data-channel-card-id]")?.parentElement
+    expect(cardsGrid?.nextElementSibling?.className ?? "").not.toContain("mt-auto")
   }, 20_000)
 
   it("hides unsupported actions on ollama/third_party_media while preserving redeem on newapi/sub2api", () => {

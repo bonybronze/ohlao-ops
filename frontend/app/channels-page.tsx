@@ -29,7 +29,7 @@ export default function ChannelsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_clamp(17.5rem,28%,22.5rem)]">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_clamp(17.5rem,28%,22.5rem)]">
         <div className="flex min-w-0 flex-col">
           <OperationsChannelCards
             channels={siteScopedChannels}
@@ -42,13 +42,14 @@ export default function ChannelsPage() {
             onOptimisticChannelsChange={channels.setData}
           />
         </div>
-        <div className="flex min-h-full min-w-0 xl:self-stretch">
+        <div className="min-w-0 xl:sticky xl:top-3">
           <UpstreamActivityCard
             announcements={scopedAnnouncementItems}
             changes={scopedChangeItems}
             channels={siteScopedChannels}
             loading={manualRefreshing}
             onRefresh={refreshActivity}
+            className="xl:max-h-[calc(100dvh-6.25rem)]"
           />
         </div>
       </div>

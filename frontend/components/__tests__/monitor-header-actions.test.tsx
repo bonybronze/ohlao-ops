@@ -459,5 +459,12 @@ describe("MonitorHeader top-right migrated actions", () => {
     expect(mockSetTheme).toHaveBeenCalledTimes(1)
     expect(mockSetTheme).toHaveBeenCalledWith("light")
     expect(screen.queryByRole("dialog", { name: "外观设置" })).not.toBeInTheDocument()
+
+    // 窄屏/移动端仅显示 + 图标时与相邻图标按钮等宽方正（size-8 px-0），宽屏再展开文字内边距
+    const addButton = screen.getByRole("button", { name: "添加实例" })
+    expect(addButton.className).toContain("size-8")
+    expect(addButton.className).toContain("px-0")
+    expect(addButton.className).toContain("xl:w-auto")
+    expect(addButton.className).toContain("xl:px-2.5")
   })
 })

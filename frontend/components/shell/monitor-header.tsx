@@ -404,7 +404,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
               <Button
                 variant="default"
                 size="sm"
-                className="h-8 gap-1.5 ops-radius px-2.5 text-xs"
+                className="size-8 gap-1.5 ops-radius px-0 text-xs xl:w-auto xl:px-2.5"
                 onClick={poolPage ? openAddPool : openAddSite}
                 aria-label={poolPage ? "新增监控项" : "添加实例"}
               >
