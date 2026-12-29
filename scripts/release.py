@@ -262,7 +262,7 @@ def main() -> int:
     p_verify.set_defaults(func=cmd_verify)
 
     p_plan = sub.add_parser("plan", help="Print immutable SHA build & deploy plan without executing remotely")
-    p_plan.add_argument("--tag", required=True, help="Release tag such as v26.12.1")
+    p_plan.add_argument("--tag", required=True, help="Release tag such as v26.1229.1")
     p_plan.add_argument("--app-dir", default="/opt/ohlao-ops", help="Target host app directory")
     p_plan.add_argument("--host", default="your-ops-host", help="Target host label")
     p_plan.set_defaults(func=cmd_plan)

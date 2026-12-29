@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v26.12.1](https://img.shields.io/badge/Release-v26.12.1-059669.svg)](https://github.com/ohlao/ohlao-ops/releases/tag/v26.12.1)
+[![Release: v26.1229.1](https://img.shields.io/badge/Release-v26.1229.1-059669.svg)](https://github.com/ohlao/ohlao-ops/releases/tag/v26.1229.1)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://ohlao.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/ohlao/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ohlao/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/ohlao/ohlao-ops/pkgs/container/ohlao-ops)
@@ -96,7 +96,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/ohlao/ohlao-ops:v26.12.1`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/ohlao/ohlao-ops:v26.1229.1`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -140,9 +140,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
 
-### 近期重要更新（v1.12.0 ~ v26.12.1）
+### 近期重要更新（v1.12.0 ~ v26.1229.1）
 
-- **v26.12.1**　**切换日期版本号（`vYY.M.N`）+ 默认更新源全面迁至 `ohlao/ohlao-ops` 与自动 Release 发行闭环**：① 正式启用日期版本规范（`v26.12.1`，三段式兼容旧版 `v2.7.x` 宿主机一键更新）；② 后端默认更新仓库、GHCR 镜像与宿主机一键更新脚本全部迁至 `ohlao/ohlao-ops`，并自动兼容纠正已存 `margetrp-hub/ohlao-ops` 旧配置与旧 systemd 环境变量；③ `publish-image.yml` 新增自动创建 GitHub Release 步骤，每次打标推镜像后自动同步官方最新版本，彻底解决控制台检测不到新版问题；④ 拆分 `pages-demo.yml` 为 `build` / `deploy` 两阶段消除 Live Demo 部署偶发失败。
+- **v26.1229.1**　**切换日期版本号（`vYY.MMDD.N`）+ 默认更新源全面迁至 `ohlao/ohlao-ops` 与自动 Release 发行闭环**：① 正式启用日期版本规范（`v26.1229.1`，三段式兼容旧版 `v2.7.x` 宿主机一键更新）；② 后端默认更新仓库、GHCR 镜像与宿主机一键更新脚本全部迁至 `ohlao/ohlao-ops`，并自动兼容纠正已存 `margetrp-hub/ohlao-ops` 旧配置与旧 systemd 环境变量；③ `publish-image.yml` 新增自动创建 GitHub Release 步骤，每次打标推镜像后自动同步官方最新版本，彻底解决控制台检测不到新版问题；④ 拆分 `pages-demo.yml` 为 `build` / `deploy` 两阶段消除 Live Demo 部署偶发失败。
 - **v2.7.11**　**全站手写骨架、下拉硬编码底色与冷灰阴影彻底收口（`ui audit --downstream` 零违规）**：① 将 5 个页面模块共 17 处手写 `animate-pulse` 灰砖骨架全部迁至 `@ai-design-system/react/primitives` `<UiSkeleton />`；② 清除全站 19 处 `<SelectTrigger>` 遗留 `bg-background` 覆写与分页栏 `bg-muted/20` 灰带，让全部下拉控件透传方案 A 轻瓷质感；③ `app-surfaces.css` / `app-themes.css` 全部冷灰 `rgba(15,23,42,...)` 阴影与明暗表头底色全面令牌化（新增 `--ops-shadow-ink` 与透明表头，彻底消除暖色主题冷灰串色）。
 - **v2.7.10**　**同步 Craft UI `v1.45.4` 方案 A 轻瓷键帽按钮、无底槽悬浮分段与全站去灰块精修**：① 次按钮与下拉选择框统一切换为极细清透边线 + 底缘微唇影的轻瓷键帽质感（克制 `500` 字重）；② `Segmented` / `Tabs` / `RouteViewTabs` 移除厚灰胶囊底槽，选中项以轻瓷白片双弹簧悬浮滑动且彻底修复计数裁切；③ 表格表头、`SearchInput` / `CommandPalette` 快捷键 `<kbd>` 及筛选下拉框同步去除不透明水泥灰底块。
 - **v2.7.9**　**同步 Craft UI `v1.45.3` 主题自适应次按钮与返回顶部圆钮动效升级**：① 同步上游主题自适应 `--ui-btn-*` / `--ui-badge-quiet-*` 令牌，彻底消除温润纸墨等暖色主题下的冷蓝白按钮与冷灰影硬编码；② 升级全局 `.ops-back-to-top` 为严格圆形同心滚动进度环按钮（免受 `.ops-surface` 卡片圆角覆写），新增弹簧模糊浮现、悬停双箭接力 + 镜面扫光与点击发射完成光环。

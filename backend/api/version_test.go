@@ -449,17 +449,20 @@ func TestSelfUpdateEndpointValidationAndRequestGeneration(t *testing.T) {
 }
 
 func TestCalVerComparisonAndLegacyOrgAutoHeal(t *testing.T) {
-	if !isVersionNewer("v26.12.1", "2.7.11") {
-		t.Fatalf("expected CalVer v26.12.1 to be newer than legacy SemVer 2.7.11")
+	if !isVersionNewer("v26.1229.1", "2.7.11") {
+		t.Fatalf("expected CalVer v26.1229.1 to be newer than legacy SemVer 2.7.11")
 	}
-	if !isVersionNewer("v26.12.2", "26.12.1") {
-		t.Fatalf("expected v26.12.2 to be newer than 26.12.1")
+	if !isVersionNewer("v26.1229.1", "26.12.1") {
+		t.Fatalf("expected CalVer v26.1229.1 to be newer than 26.12.1")
 	}
-	if isVersionNewer("v26.12.1", "26.12.1") {
+	if !isVersionNewer("v26.1229.2", "26.1229.1") {
+		t.Fatalf("expected v26.1229.2 to be newer than 26.1229.1")
+	}
+	if isVersionNewer("v26.1229.1", "26.1229.1") {
 		t.Fatalf("expected equal CalVer versions not to report update available")
 	}
-	if tag, ok := normalizeReleaseTag("26.12.1"); !ok || tag != "v26.12.1" {
-		t.Fatalf("normalizeReleaseTag(26.12.1) = (%q, %v), want (v26.12.1, true)", tag, ok)
+	if tag, ok := normalizeReleaseTag("26.1229.1"); !ok || tag != "v26.1229.1" {
+		t.Fatalf("normalizeReleaseTag(26.1229.1) = (%q, %v), want (v26.1229.1, true)", tag, ok)
 	}
 
 	repo, latest := versionSource(config.AppConfig{
