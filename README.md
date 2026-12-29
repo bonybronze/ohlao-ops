@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v2.7.9](https://img.shields.io/badge/Release-v2.7.9-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.7.9)
+[![Release: v2.7.10](https://img.shields.io/badge/Release-v2.7.10-059669.svg)](https://github.com/ohlao/ohlao-ops/releases/tag/v2.7.10)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://margetrp-hub.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
@@ -96,7 +96,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.7.9`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.7.10`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -140,8 +140,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
 
-### 近期重要更新（v1.12.0 ~ v2.7.9）
+### 近期重要更新（v1.12.0 ~ v2.7.10）
 
+- **v2.7.10**　**同步 Craft UI `v1.45.4` 方案 A 轻瓷键帽按钮、无底槽悬浮分段与全站去灰块精修**：① 次按钮与下拉选择框统一切换为极细清透边线 + 底缘微唇影的轻瓷键帽质感（克制 `500` 字重）；② `Segmented` / `Tabs` / `RouteViewTabs` 移除厚灰胶囊底槽，选中项以轻瓷白片双弹簧悬浮滑动且彻底修复计数裁切；③ 表格表头、`SearchInput` / `CommandPalette` 快捷键 `<kbd>` 及筛选下拉框同步去除不透明水泥灰底块。
 - **v2.7.9**　**同步 Craft UI `v1.45.3` 主题自适应次按钮与返回顶部圆钮动效升级**：① 同步上游主题自适应 `--ui-btn-*` / `--ui-badge-quiet-*` 令牌，彻底消除温润纸墨等暖色主题下的冷蓝白按钮与冷灰影硬编码；② 升级全局 `.ops-back-to-top` 为严格圆形同心滚动进度环按钮（免受 `.ops-surface` 卡片圆角覆写），新增弹簧模糊浮现、悬停双箭接力 + 镜面扫光与点击发射完成光环。
 - **v2.7.8**　**彻底解决分组运营页与液态玻璃长卡片列表上下滚动卡顿**：① 在 `tokens.css` 注册 `@property --ui-spot-x / --ui-spot-y`（`inherits: false`），阻断指针聚光坐标沿容器卡片向 1500+ 后代节点级联引发的全量 `RecalcStyle`（实测样式重算耗时下降 96.7%，6,407ms → 209ms）；② 移除滚动区内内容卡片的嵌套实时 `backdrop-filter`（40 层 → 5 层，仅保留顶栏、侧栏、底部悬浮岛与弹窗浮层毛玻璃，保留 0%–100% 液态玻璃雾度响应与同等观感）；③ 移除分组运营「分组调度与毛利总览」`max-h-[720px] overflow-y-auto` 双层滚动陷阱，关闭外层总容器卡片聚光并缓存倒挂统计，同时升级 `AppShell` 捕获阶段滚动监听以在任意子区滚动时暂停背景极光与聚光计算，并补齐防回流自动化单测。
 - **v2.7.7**　**同步 `@ai-design-system/*` `v1.45.1` + 工作台/安全页液态玻璃骨架屏统一**：① 升级全部 5 个 `@ai-design-system/*@1.45.1` 设计系统依赖包；② 将 `components/ui/skeleton.tsx`、`PageLoading`、工作台与安全防护页加载态全量收敛至官方 `<UiSkeleton variant="page|card" />` 与 `.ui-skel-card` 液态玻璃壳，彻底消除首屏加载时平铺不透明灰砖与顶栏材质割裂；③ 同步收口 CraftUI `v1.45.0` React 19 对齐增强与 `--downstream` 骨架防回流审计（0 违规）。

@@ -519,7 +519,7 @@ export function CommandPalette() {
             aria-label="搜索工作台命令"
             className="h-8 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
           />
-          <kbd className="ops-kbd-key hidden shrink-0 rounded border border-border/80 bg-muted/75 px-1.5 py-0.5 font-mono ops-text-2xs text-muted-foreground sm:inline-block">
+          <kbd className="ops-kbd-key hidden shrink-0 rounded border border-[var(--ui-btn-border,var(--border))] bg-[var(--ops-surface-panel)] px-1.5 py-0.5 font-mono ops-text-2xs text-muted-foreground shadow-[0_1px_0_var(--ui-btn-border,var(--border))] sm:inline-block">
             ESC
           </kbd>
         </div>

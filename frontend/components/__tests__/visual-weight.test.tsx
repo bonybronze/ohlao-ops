@@ -99,6 +99,8 @@ describe('visual weight token ladder', () => {
     expect(globalsCss).toContain(':not(.ops-kpi-hero):not(.ops-back-to-top)')
     expect(globalsCss).toContain('@keyframes ops-btt-halo')
     expect(globalsCss).toContain('.ops-btt-progress')
+    expect(globalsCss).toContain("background:var(--ui-btn-bg,var(--ops-surface-panel))")
+    expect(globalsCss).not.toContain('color-mix(in srgb, var(--ops-text-default) 22%, transparent)')
     expect(globalsCss).not.toContain('--ops-base-border:var(--ops-surface-border)')
     expect(globalsCss).not.toContain(':is([data-slot="card"].ops-surface.ops-card-motion):not(.border-0)')
   })

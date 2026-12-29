@@ -99,7 +99,7 @@ export function Segmented<T extends string = string>({
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
       className={cn(
-        "ops-spring-track inline-flex w-fit max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[var(--ops-radius-track)] border-0 bg-foreground/[0.055] p-[3px] ring-1 ring-inset ring-foreground/[0.05] dark:bg-white/[0.055] dark:ring-white/[0.06] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        "ops-spring-track inline-flex w-fit max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[var(--ops-radius-track)] border-0 bg-transparent p-[2px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         "[&[data-indicator-ready='true']>button[aria-pressed='true']]:border-transparent [&[data-indicator-ready='true']>button[aria-pressed='true']]:bg-transparent [&[data-indicator-ready='true']>button[aria-pressed='true']]:shadow-none [&[data-indicator-ready='true']>button[aria-pressed='true']]:hover:bg-transparent",
         className,
       )}
@@ -107,11 +107,11 @@ export function Segmented<T extends string = string>({
       <span
         aria-hidden="true"
         className={cn(
-          "ops-spring-indicator rounded-[var(--ops-radius-control)] border-0 bg-[var(--ops-surface-panel)] shadow-[var(--ui-control-thumb-shadow)] dark:bg-white/[0.11]",
+          "ops-spring-indicator rounded-[var(--ops-radius-control)] border border-[var(--ui-btn-border,var(--ops-base-border))] bg-[image:var(--ui-btn-bg)] bg-[var(--ops-surface-panel)] shadow-[var(--ui-btn-shadow,var(--ui-control-thumb-shadow))]",
         )}
         style={{
-          top: "var(--ui-tab-indicator-y, 3px)",
-          height: "var(--ui-tab-indicator-h, calc(100% - 6px))",
+          top: "var(--ui-tab-indicator-y, 2px)",
+          height: "var(--ui-tab-indicator-h, calc(100% - 4px))",
         }}
       />
       {visibleOptions.map((option, idx) => {
@@ -128,10 +128,10 @@ export function Segmented<T extends string = string>({
             aria-pressed={active}
             onClick={() => onValueChange(option.value)}
             className={cn(
-              "min-h-7 h-auto w-auto max-w-none shrink-0 gap-1.5 whitespace-nowrap rounded-[var(--ops-radius-control)] border-0 px-2.5 py-1 text-xs shadow-none transition-[color,background-color] duration-[var(--ops-dur-fast)]",
+              "min-h-7 h-auto w-auto max-w-none shrink-0 gap-1.5 whitespace-nowrap rounded-[var(--ops-radius-control)] border border-transparent px-3 py-1 text-xs shadow-none transition-[color,background-color] duration-[var(--ops-dur-fast)]",
               active
-                ? "bg-[var(--ops-surface-panel)] font-semibold text-[var(--ops-text-strong)] shadow-[var(--ui-control-thumb-shadow)] hover:bg-[var(--ops-surface-panel)] dark:bg-white/[0.11] dark:hover:bg-white/[0.11]"
-                : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-[var(--ops-text-strong)] dark:hover:bg-white/[0.05]",
+                ? "border-[var(--ui-btn-border,var(--ops-base-border))] bg-[image:var(--ui-btn-bg)] bg-[var(--ops-surface-panel)] font-medium text-[var(--ops-text-strong)] shadow-[var(--ui-btn-shadow,var(--ui-control-thumb-shadow))] hover:bg-[var(--ops-surface-panel)]"
+                : "font-normal text-muted-foreground hover:bg-transparent hover:text-[var(--ops-text-strong)]",
               option.count === 0 && !active && "text-muted-foreground/75",
             )}
           >
@@ -143,9 +143,9 @@ export function Segmented<T extends string = string>({
             {option.count !== undefined ? (
               <span
                 className={cn(
-                  "rounded-[var(--ops-badge-radius,999px)] px-1.5 py-px text-[0.6875rem] leading-4 font-medium tabular-nums",
-                  active ? "bg-foreground/[0.07] text-foreground/70" : "bg-foreground/[0.055] text-muted-foreground",
-                  option.count === 0 && "text-muted-foreground/75",
+                  "text-[0.75rem] leading-4 font-normal tabular-nums",
+                  active ? "text-muted-foreground" : "text-muted-foreground/80",
+                  option.count === 0 && "text-muted-foreground/65",
                 )}
               >
                 {option.count}

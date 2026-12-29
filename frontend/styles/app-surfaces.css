@@ -1372,17 +1372,14 @@ html.ui-theme.dark[data-ops-base]:not([data-ui-design='ios']) .ops-shell header.
     color-mix(in oklch,var(--ops-surface-raised) 94%,transparent),
     color-mix(in oklch,var(--ops-surface-panel) 90%,transparent))}
 html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header :is([data-slot='button'],.ops-btn):not(.bg-brand):not([data-variant='default']):not([data-variant='destructive']){
-  background:linear-gradient(180deg,
-    color-mix(in srgb,var(--ops-surface-panel) 92%,transparent),
-    color-mix(in srgb,var(--ops-surface-raised) 78%,transparent));
-  border-color:color-mix(in srgb,var(--foreground) 16%,transparent);
-  color:var(--ops-text-strong);font-weight:600}
+  background:var(--ui-btn-bg,var(--ops-surface-panel));
+  border-color:var(--ui-btn-border,color-mix(in srgb,var(--foreground) 11%,transparent));
+  box-shadow:var(--ui-btn-shadow,var(--ops-shadow-control));
+  color:var(--ops-text-strong);font-weight:500}
 html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header :is([data-slot='button'],.ops-btn):not(.bg-brand):not([data-variant='default']):not([data-variant='destructive']){
-  background:linear-gradient(180deg,
-    rgba(255,255,255,.065),
-    rgba(255,255,255,.035));
-  border-color:rgba(255,255,255,.085);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 1px 2px rgba(0,0,0,.35)}
+  background:var(--ui-btn-bg,var(--ops-surface-raised));
+  border-color:var(--ui-btn-border,rgba(255,255,255,.11));
+  box-shadow:var(--ui-btn-shadow,inset 0 1px 0 rgba(255,255,255,.09),0 1px 2px rgba(0,0,0,.36))}
 html.ui-theme.dark[data-ops-base] .ops-back-to-top{
   background:linear-gradient(180deg,
     color-mix(in srgb,var(--ops-panel) 88%,#fff 12%),

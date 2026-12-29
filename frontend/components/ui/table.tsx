@@ -40,7 +40,7 @@ function TableHeader({
     <thead
       data-slot="table-header"
       className={cn(
-        'bg-muted/40 dark:bg-muted/20 [&_tr]:border-b [&_tr]:border-border/80 [&_tr:hover]:bg-transparent',
+        'bg-transparent [&_tr]:border-b [&_tr]:border-border/75 [&_tr:hover]:bg-transparent',
         sticky && 'sticky top-0 z-10 bg-[var(--ops-ios-chrome-fill,var(--card))] backdrop-blur-sm',
         className,
       )}
@@ -90,7 +90,7 @@ function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
     <th
       data-slot="table-head"
       className={cn(
-        'text-muted-foreground/90 min-h-9 px-3.5 py-2 first:pl-4 last:pr-4 text-left align-middle text-xs font-semibold tracking-[0.02em] whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
+        'text-muted-foreground/90 min-h-9 px-3.5 py-2 first:pl-4 last:pr-4 text-left align-middle text-xs font-medium tracking-[0.015em] whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
         className,
       )}
       {...props}
