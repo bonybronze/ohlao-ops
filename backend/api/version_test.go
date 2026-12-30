@@ -464,6 +464,22 @@ func TestCalVerComparisonAndLegacyOrgAutoHeal(t *testing.T) {
 	if tag, ok := normalizeReleaseTag("26.1229.1"); !ok || tag != "v26.1229.1" {
 		t.Fatalf("normalizeReleaseTag(26.1229.1) = (%q, %v), want (v26.1229.1, true)", tag, ok)
 	}
+	// Cross-year YY.MDD.N (strict SemVer 2.0.0 without leading month zero)
+	if !isVersionNewer("v27.101.1", "26.1229.2") {
+		t.Fatalf("expected cross-year v27.101.1 to be newer than 26.1229.2")
+	}
+	if !isVersionNewer("v27.1001.1", "27.930.1") {
+		t.Fatalf("expected v27.1001.1 to be newer than 27.930.1")
+	}
+	if !isVersionNewer("v27.101.2", "27.101.1") {
+		t.Fatalf("expected v27.101.2 to be newer than 27.101.1")
+	}
+	if tag, ok := normalizeReleaseTag("27.101.1"); !ok || tag != "v27.101.1" {
+		t.Fatalf("normalizeReleaseTag(27.101.1) = (%q, %v), want (v27.101.1, true)", tag, ok)
+	}
+	if tag, ok := normalizeReleaseTag("27.0101.1"); ok {
+		t.Fatalf("normalizeReleaseTag(27.0101.1) = (%q, true), want rejected leading zero", tag)
+	}
 
 	repo, latest := versionSource(config.AppConfig{
 		RepoURL:          "https://github.com/margetrp-hub/ohlao-ops/",
