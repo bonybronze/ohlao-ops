@@ -16,6 +16,7 @@ const ChannelFormDialog = lazy(() =>
   })),
 )
 import { UiBadge } from "@ai-design-system/react/core"
+import { UiSkeleton } from "@ai-design-system/react/primitives"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { DataPagination } from "@/components/ui/data-pagination"
@@ -343,7 +344,7 @@ export function RealModelPricingPage() {
             <span>异常 / 波动上游</span>
             <AlertTriangle className={cn("size-3.5", (summary?.abnormal_channels ?? 0) > 0 ? "text-danger" : "text-muted-foreground")} />
           </div>
-          <p className="font-mono text-lg font-bold leading-tight tabular-nums">
+          <p className="font-mono text-lg font-semibold leading-tight tabular-nums">
             <span className={(summary?.abnormal_channels ?? 0) > 0 ? "text-danger" : "text-foreground"}>
               {summary?.abnormal_channels ?? 0}
             </span>
@@ -414,9 +415,7 @@ export function RealModelPricingPage() {
 
       {/* 小卡片网格 */}
       {pricingQuery.loading && !snapshot ? (
-        <Card className="ops-surface ops-panel-radius border py-0 shadow-none">
-          <CardContent className="p-8 text-center text-xs text-muted-foreground">正在按各分组最新倍率抽取近 50 次样本...</CardContent>
-        </Card>
+        <UiSkeleton variant="card" cards={6} label="正在按各分组最新倍率抽取近 50 次样本…" />
       ) : filteredChannels.length === 0 ? (
         <Card className="ops-surface ops-panel-radius border py-0 shadow-none">
           <CardContent className="flex flex-col items-center justify-center gap-2.5 p-8 text-center text-xs text-muted-foreground">
@@ -471,6 +470,31 @@ export function RealModelPricingPage() {
         onSaveChannelRate={(target) => void handleSaveChannelQuotaRate(target)}
         channelsMap={channelsMap}
         onEditChannel={setEditingChannel}
+        pager={(() => {
+          if (!detailChannel) return undefined
+          const idx = filteredChannels.findIndex((c) => c.channel_id === detailChannel.channel_id)
+          if (idx < 0) return undefined
+          return {
+            current: idx + 1,
+            total: filteredChannels.length,
+            prevLabel: "上一条",
+            nextLabel: "下一条",
+            hasPrev: idx > 0,
+            hasNext: idx < filteredChannels.length - 1,
+          }
+        })()}
+        onPrev={() => {
+          if (!detailChannel) return
+          const idx = filteredChannels.findIndex((c) => c.channel_id === detailChannel.channel_id)
+          if (idx > 0) setDetailChannelId(filteredChannels[idx - 1].channel_id)
+        }}
+        onNext={() => {
+          if (!detailChannel) return
+          const idx = filteredChannels.findIndex((c) => c.channel_id === detailChannel.channel_id)
+          if (idx >= 0 && idx < filteredChannels.length - 1) {
+            setDetailChannelId(filteredChannels[idx + 1].channel_id)
+          }
+        }}
       />
 
       {editingChannel !== null ? (

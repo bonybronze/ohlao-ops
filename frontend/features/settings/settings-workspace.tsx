@@ -140,6 +140,8 @@ export function SettingsWorkspace({ renderProxyPools, renderStrategyPanel }: Set
   const [captchaDialogMounted, setCaptchaDialogMounted] = useState(false)
   const [busyNotificationID, setBusyNotificationID] = useState<number | null>(null)
   const [busyCaptchaID, setBusyCaptchaID] = useState<number | null>(null)
+  const [pendingDeletedNotificationIDs, setPendingDeletedNotificationIDs] = useState<number[]>([])
+  const [pendingDeletedCaptchaIDs, setPendingDeletedCaptchaIDs] = useState<number[]>([])
   const [systemScope, setSystemScope] = useState<SystemSettingScope>(requestedSystemScope)
   const [notificationScope, setNotificationScope] = useState(requestedNotificationScope)
   const [notificationDialogMode, setNotificationDialogMode] = useState<"delivery" | "subscriptions">("delivery")
@@ -320,7 +322,12 @@ export function SettingsWorkspace({ renderProxyPools, renderStrategyPanel }: Set
   if (!form) return null
 
   const recentLogs = notificationLogs.data?.items ?? []
-  const visibleNotifications = (notifications.data ?? []).filter((channel) => channel.type !== "serverchan3")
+  const visibleNotifications = (notifications.data ?? []).filter(
+    (channel) => channel.type !== "serverchan3" && !pendingDeletedNotificationIDs.includes(channel.id),
+  )
+  const visibleCaptchas = (captchas.data ?? []).filter(
+    (item) => !pendingDeletedCaptchaIDs.includes(item.id),
+  )
   const lastSent = recentLogs[0]?.sent_at ?? null
   const recentFailed = recentLogs.filter((item) => !item.success).length
   const enabledNotificationCount = visibleNotifications.filter((channel) => channel.enabled).length
@@ -338,18 +345,23 @@ export function SettingsWorkspace({ renderProxyPools, renderStrategyPanel }: Set
   }
   const isCurrentScopeDirty = Boolean(dirtyScopes[systemScope])
 
-  async function handleDeleteNotification(channel: NotificationChannel) {
-    const ok = await confirm({
-      title: `删除通知渠道 ${channel.name}？`,
-      description: "删除后该渠道将不再接收系统通知。",
-      confirmLabel: "删除",
-      destructive: true,
-    })
-    if (!ok) return
+  function handleDeleteNotification(channel: NotificationChannel) {
+    setPendingDeletedNotificationIDs((prev) => (prev.includes(channel.id) ? prev : [...prev, channel.id]))
+    const restore = () => {
+      setPendingDeletedNotificationIDs((prev) => prev.filter((id) => id !== channel.id))
+    }
     deferredDelete({
       label: `已删除 ${channel.name}`,
       execute: async () => { await deleteNotificationChannel(channel.id) },
-      onDone: () => { refreshGlobal(); void notifications.refetch() },
+      onDone: () => {
+        refreshGlobal()
+        void notifications.refetch().finally(restore)
+      },
+      onUndo: restore,
+      onError: (err) => {
+        restore()
+        toast.error(err instanceof Error ? err.message : "删除失败")
+      },
     })
   }
 
@@ -371,18 +383,23 @@ export function SettingsWorkspace({ renderProxyPools, renderStrategyPanel }: Set
     }
   }
 
-  async function handleDeleteCaptcha(item: CaptchaConfig) {
-    const ok = await confirm({
-      title: `删除验证码服务 ${item.name}？`,
-      description: "删除后引用此服务的渠道需要重新指定验证码服务。",
-      confirmLabel: "删除",
-      destructive: true,
-    })
-    if (!ok) return
+  function handleDeleteCaptcha(item: CaptchaConfig) {
+    setPendingDeletedCaptchaIDs((prev) => (prev.includes(item.id) ? prev : [...prev, item.id]))
+    const restore = () => {
+      setPendingDeletedCaptchaIDs((prev) => prev.filter((id) => id !== item.id))
+    }
     deferredDelete({
       label: `已删除 ${item.name}`,
       execute: async () => { await deleteCaptchaConfig(item.id) },
-      onDone: () => { refreshGlobal(); void captchas.refetch() },
+      onDone: () => {
+        refreshGlobal()
+        void captchas.refetch().finally(restore)
+      },
+      onUndo: restore,
+      onError: (err) => {
+        restore()
+        toast.error(err instanceof Error ? err.message : "删除失败")
+      },
     })
   }
 
@@ -771,8 +788,8 @@ export function SettingsWorkspace({ renderProxyPools, renderStrategyPanel }: Set
           }}
           notificationHint={`${enabledNotificationCount} 启用 · ${recentFailed} 失败`}
           captchaHint={
-            (captchas.data?.length ?? 0) > 0
-              ? `${captchas.data?.length ?? 0} 个 · ${formatCaptchaBalanceSummary(captchas.data ?? [])}`
+            visibleCaptchas.length > 0
+              ? `${visibleCaptchas.length} 个 · ${formatCaptchaBalanceSummary(visibleCaptchas)}`
               : "暂未配置"
           }
           adaptiveStatusText={form.scheduler.adaptive.enabled ? form.scheduler.adaptive.mode : "已关闭"}
@@ -798,7 +815,7 @@ export function SettingsWorkspace({ renderProxyPools, renderStrategyPanel }: Set
                 recentFailed={recentFailed}
                 lastSent={lastSent}
                 accountingSource={accountingSource.data ?? undefined}
-                captchas={captchas.data ?? []}
+                captchas={visibleCaptchas}
                 backupInfo={backupInfo ?? undefined}
               />
 
@@ -942,13 +959,13 @@ export function SettingsWorkspace({ renderProxyPools, renderStrategyPanel }: Set
                 setEditingNotification(channel)
                 setNotificationOpen(true)
               }}
-              onDeleteNotification={(channel) => void handleDeleteNotification(channel)}
+              onDeleteNotification={(channel) => handleDeleteNotification(channel)}
             />
           ) : activeTab === "proxy-pools" ? (
             renderProxyPools?.()
           ) : (
             <SettingsCaptchaTab
-              items={captchas.data ?? []}
+              items={visibleCaptchas}
               loading={captchas.loading}
               busyCaptchaID={busyCaptchaID}
               onCreate={() => {
@@ -960,7 +977,7 @@ export function SettingsWorkspace({ renderProxyPools, renderStrategyPanel }: Set
                 setCaptchaOpen(true)
               }}
               onRefreshBalance={(item) => void handleRefreshCaptchaBalance(item)}
-              onDelete={(item) => void handleDeleteCaptcha(item)}
+              onDelete={(item) => handleDeleteCaptcha(item)}
             />
           )}
         </div>

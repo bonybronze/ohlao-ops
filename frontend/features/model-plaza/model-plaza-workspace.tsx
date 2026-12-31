@@ -98,6 +98,15 @@ const LINKAGE_LABELS: Record<string, string> = {
   none: "尚未建 Key",
 }
 
+const CHANGE_FILTER_LABELS: Record<string, string> = {
+  any: "近 72h 异动",
+  price_up: "涨价",
+  price_down: "降价",
+  added: "新增",
+  changed: "配置变更",
+  removed: "已下架",
+}
+
 function totalChangesOf(counts?: ModelPlazaDiffSummary | null): number {
   if (!counts) return 0
   return (counts.added ?? 0) + (counts.price_up ?? 0) + (counts.price_down ?? 0) + (counts.changed ?? 0) + (counts.removed ?? 0)
@@ -668,9 +677,19 @@ export function ModelPlazaPage() {
           },
         })
       }
+      if (changeFilter) {
+        chips.push({
+          id: "change",
+          label: `异动：${CHANGE_FILTER_LABELS[changeFilter] ?? changeFilter}`,
+          onClear: () => {
+            setChangeFilter("")
+            setPage(1)
+          },
+        })
+      }
     }
     return chips
-  }, [channelID, channels.data, viewMode, group, vendor, priceCheckFilter, category, billing, linkageFilter])
+  }, [channelID, channels.data, viewMode, group, vendor, priceCheckFilter, category, billing, linkageFilter, changeFilter])
 
   const syncTimeIso = autoSync?.lastRunAt || lastSyncAt
   const headerStatus = (
@@ -771,35 +790,24 @@ export function ModelPlazaPage() {
     </>
   )
 
-  const quickPills = useMemo(
-    () =>
-      viewMode === "changes"
-        ? [
-            { id: "", label: "全部异动", count: totalChangesOf(displayChangeCounts), tone: undefined },
-            { id: "price_up", label: "涨价", count: displayChangeCounts.price_up, tone: "text-danger" },
-            { id: "price_down", label: "降价", count: displayChangeCounts.price_down, tone: "text-success" },
-            { id: "added", label: "新增", count: displayChangeCounts.added, tone: "text-brand" },
-            { id: "changed", label: "配置变更", count: displayChangeCounts.changed, tone: "text-warning" },
-            { id: "removed", label: "已下架", count: displayChangeCounts.removed, tone: "text-danger" },
-          ]
-        : [
-            { id: "", label: "全部", count: viewMode === "aggregated" ? distinctModels : totalOffers, tone: undefined },
-            {
-              id: "any",
-              label: "近 72h 异动",
-              count:
-                activeChangeCounts.added +
-                activeChangeCounts.price_up +
-                activeChangeCounts.price_down +
-                activeChangeCounts.changed,
-              tone: activeChangeCounts.price_up > 0 ? "text-danger" : "text-brand",
-            },
-            { id: "price_up", label: "涨价", count: activeChangeCounts.price_up, tone: "text-danger" },
-            { id: "price_down", label: "降价", count: activeChangeCounts.price_down, tone: "text-success" },
-            { id: "added", label: "新增", count: activeChangeCounts.added, tone: "text-brand" },
-          ],
-    [viewMode, displayChangeCounts, distinctModels, totalOffers, activeChangeCounts],
+  const changeTypePills = useMemo(
+    () => [
+      { id: "", label: "全部异动", count: totalChangesOf(displayChangeCounts), tone: undefined },
+      { id: "price_up", label: "涨价", count: displayChangeCounts.price_up, tone: "text-danger" },
+      { id: "price_down", label: "降价", count: displayChangeCounts.price_down, tone: "text-success" },
+      { id: "added", label: "新增", count: displayChangeCounts.added, tone: "text-brand" },
+      { id: "changed", label: "配置变更", count: displayChangeCounts.changed, tone: "text-warning" },
+      { id: "removed", label: "已下架", count: displayChangeCounts.removed, tone: "text-danger" },
+    ],
+    [displayChangeCounts],
   )
+
+  const totalUniverseCount =
+    viewMode === "aggregated"
+      ? distinctModels
+      : viewMode === "detail"
+        ? totalOffers
+        : totalChangesOf(displayChangeCounts)
 
   const activeRowsEmpty =
     viewMode === "aggregated"
@@ -1032,75 +1040,36 @@ export function ModelPlazaPage() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {quickPills.map((pill) => {
-              const active =
-                changeFilter === pill.id &&
-                (pill.id !== "" || (priceCheckFilter === "" && linkageFilter === ""))
-              return (
-                <button
-                  key={pill.id || "all"}
-                  type="button"
-                  onClick={() => {
-                    setChangeFilter(pill.id)
-                    if (pill.id === "") {
-                      setPriceCheckFilter("")
-                      setLinkageFilter("")
-                    }
-                    setPage(1)
-                  }}
-                  className={cn(
-                    "inline-flex cursor-pointer items-center gap-1.5 ops-radius border px-2.5 py-1 text-xs transition-colors",
-                    active
-                      ? "border-brand/50 bg-brand/10 font-medium text-foreground"
-                      : "border-border/70 bg-background/60 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground",
-                  )}
-                >
-                  <span>{pill.label}</span>
-                  <span className={cn("font-semibold tabular-nums", pill.tone)}>{pill.count}</span>
-                </button>
-              )
-            })}
-            {viewMode !== "changes" ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setPriceCheckFilter((prev) => (prev === "mismatch" ? "" : "mismatch"))
-                  setPage(1)
-                }}
-                className={cn(
-                  "inline-flex cursor-pointer items-center gap-1.5 ops-radius border px-2.5 py-1 text-xs transition-colors",
-                  priceCheckFilter === "mismatch"
-                    ? "border-danger/50 bg-danger/12 font-medium text-danger"
-                    : "border-border/70 bg-background/60 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground",
-                )}
-              >
-                <AlertTriangle className="size-3 text-danger" />
-                <span>偏离官价</span>
-                <span className="font-semibold text-danger tabular-nums">
-                  {viewMode === "aggregated" ? mismatchModels : mismatchOffers}
-                </span>
-              </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {viewMode === "changes" ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {changeTypePills.map((pill) => {
+                  const active = changeFilter === pill.id
+                  return (
+                    <button
+                      key={pill.id || "all"}
+                      type="button"
+                      onClick={() => {
+                        setChangeFilter(pill.id)
+                        setPage(1)
+                      }}
+                      className={cn(
+                        "inline-flex cursor-pointer items-center gap-1.5 ops-radius border px-2.5 py-1 text-xs transition-colors",
+                        active
+                          ? "border-brand/50 bg-brand/10 font-medium text-foreground"
+                          : "border-border/70 bg-background/60 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground",
+                      )}
+                    >
+                      <span>{pill.label}</span>
+                      <span className={cn("font-semibold tabular-nums", pill.tone)}>{pill.count}</span>
+                    </button>
+                  )
+                })}
+              </div>
             ) : null}
-            {viewMode === "aggregated" ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setLinkageFilter((prev) => (prev === "opportunity" ? "" : "opportunity"))
-                  setPage(1)
-                }}
-                className={cn(
-                  "inline-flex cursor-pointer items-center gap-1.5 ops-radius border px-2.5 py-1 text-xs transition-colors",
-                  linkageFilter === "opportunity"
-                    ? "border-brand/50 bg-brand/12 font-medium text-brand"
-                    : "border-border/70 bg-background/60 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground",
-                )}
-              >
-                <Sparkles className="size-3 text-brand" />
-                <span>最优未接入</span>
-                <span className="font-semibold text-brand tabular-nums">{opportunityModels}</span>
-              </button>
-            ) : null}
+            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+              命中 {total} / {totalUniverseCount}
+            </span>
           </div>
         </CardHeader>
 

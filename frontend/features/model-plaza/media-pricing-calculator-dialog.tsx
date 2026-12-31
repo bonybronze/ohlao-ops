@@ -13,6 +13,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { apiFetch } from "@/lib/api"
 import { copyText } from "@/lib/clipboard"
 import { DEFAULT_OFFICIAL_USD_CNY_RATE } from "@/lib/format"
@@ -822,71 +830,91 @@ export function MediaPricingCalculatorDialog({
 
           {mode === "linked" ? (
             <div className="grid gap-2 md:grid-cols-3">
-              <label className="grid gap-1 text-xs font-medium text-muted-foreground">
-                渠道
-                <select
-                  className="h-9 w-full rounded-md border bg-background px-2 text-sm font-normal text-foreground"
+              <div className="grid gap-1 text-xs font-medium text-muted-foreground">
+                <Label htmlFor="media-calc-channel" className="text-xs font-medium text-muted-foreground">
+                  渠道
+                </Label>
+                <Select
                   value={selectedChannel}
                   disabled={catalogLoading && !linkedRows.length}
-                  onChange={(event) => selectChannel(event.target.value)}
+                  onValueChange={(value) => selectChannel(value)}
                 >
-                  {!selectedChannel ? <option value="">请选择渠道</option> : null}
-                  {channels.map((item) => (
-                    <option key={item.key} value={item.key}>
-                      {item.name}（{item.count}）
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="grid gap-1 text-xs font-medium text-muted-foreground">
-                分组
-                <select
-                  className="h-9 w-full rounded-md border bg-background px-2 text-sm font-normal text-foreground"
+                  <SelectTrigger id="media-calc-channel" aria-label="渠道" className="h-9 w-full bg-background text-sm font-normal text-foreground">
+                    <SelectValue placeholder="请选择渠道" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {channels.map((item) => (
+                      <SelectItem key={item.key} value={item.key}>
+                        {item.name}（{item.count}）
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-1 text-xs font-medium text-muted-foreground">
+                <Label htmlFor="media-calc-group" className="text-xs font-medium text-muted-foreground">
+                  分组
+                </Label>
+                <Select
                   value={selectedGroup}
                   disabled={!selectedChannel || (catalogLoading && !groups.length)}
-                  onChange={(event) => selectGroup(event.target.value)}
+                  onValueChange={(value) => selectGroup(value)}
                 >
-                  {!selectedGroup ? <option value="">请选择分组</option> : null}
-                  {groups.map(([name, count]) => (
-                    <option key={name} value={name}>
-                      {name}（{count}）
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="grid gap-1 text-xs font-medium text-muted-foreground">
-                模型（{MEDIA_TYPE_LABELS[activeMedia]}，共 {models.length} 个）
-                <select
-                  className="h-9 w-full rounded-md border bg-background px-2 text-sm font-normal text-foreground"
+                  <SelectTrigger id="media-calc-group" aria-label="分组" className="h-9 w-full bg-background text-sm font-normal text-foreground">
+                    <SelectValue placeholder="请选择分组" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {groups.map(([name, count]) => (
+                      <SelectItem key={name} value={name}>
+                        {name}（{count}）
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-1 text-xs font-medium text-muted-foreground">
+                <Label htmlFor="media-calc-model" className="text-xs font-medium text-muted-foreground">
+                  模型（{MEDIA_TYPE_LABELS[activeMedia]}，共 {models.length} 个）
+                </Label>
+                <Select
                   value={selectedModel}
                   disabled={!selectedGroup || (catalogLoading && !models.length)}
-                  onChange={(event) => selectModel(event.target.value)}
+                  onValueChange={(value) => selectModel(value)}
                 >
-                  {!selectedModel ? <option value="">请选择模型</option> : null}
-                  {models.map((row) => (
-                    <option key={modelKeyOf(row)} value={modelKeyOf(row)}>
-                      {row.modelName}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  <SelectTrigger id="media-calc-model" aria-label="模型" className="h-9 w-full bg-background text-sm font-normal text-foreground">
+                    <SelectValue placeholder="请选择模型" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {models.map((row) => (
+                      <SelectItem key={modelKeyOf(row)} value={modelKeyOf(row)}>
+                        {row.modelName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           ) : (
             <div className="grid gap-1.5 text-xs font-medium text-muted-foreground">
-              <label htmlFor="media-preset-select">官方 / 参考价格表模型预设</label>
-              <select
-                id="media-preset-select"
-                className="h-9 w-full rounded-md border bg-background px-2 text-sm font-normal text-foreground"
+              <Label htmlFor="media-preset-select" className="text-xs font-medium text-muted-foreground">
+                官方 / 参考价格表模型预设
+              </Label>
+              <Select
                 value={activeProfile?.id ?? ""}
-                onChange={(event) => handlePresetSelect(event.target.value)}
+                onValueChange={(value) => handlePresetSelect(value)}
               >
-                {mediaProfiles.map((profile) => (
-                  <option key={profile.id} value={profile.id}>
-                    {profile.vendorLabel} · {profile.modelLabel}（
-                    {PRICING_KIND_LABELS[profile.pricingKind]}）
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="media-preset-select" aria-label="官方 / 参考价格表模型预设" className="h-9 w-full bg-background text-sm font-normal text-foreground">
+                  <SelectValue placeholder="请选择模型预设" />
+                </SelectTrigger>
+                <SelectContent>
+                  {mediaProfiles.map((profile) => (
+                    <SelectItem key={profile.id} value={profile.id}>
+                      {profile.vendorLabel} · {profile.modelLabel}（
+                      {PRICING_KIND_LABELS[profile.pricingKind]}）
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               {activeProfile ? (
                 <span className="font-normal ops-text-2xs text-muted-foreground">
                   {activeProfile.id} · 参考价核验 {activeProfile.verifiedAt}
@@ -974,63 +1002,77 @@ export function MediaPricingCalculatorDialog({
             {correctorOpen || !activeProfile ? (
               <div className="space-y-2 rounded-md border border-dashed bg-muted/20 p-2">
                 <div className="grid gap-2 md:grid-cols-3">
-                  <label className="grid gap-1 ops-text-2xs font-medium text-muted-foreground">
-                    厂商
-                    <select
-                      className="h-8 w-full rounded-md border bg-background px-2 text-xs font-normal text-foreground"
+                  <div className="grid gap-1 ops-text-2xs font-medium text-muted-foreground">
+                    <Label htmlFor="media-picker-vendor" className="ops-text-2xs font-medium text-muted-foreground">
+                      厂商
+                    </Label>
+                    <Select
                       value={pickerVendor}
-                      onChange={(event) => {
-                        setPickerVendor(event.target.value)
+                      onValueChange={(value) => {
+                        setPickerVendor(value)
                         setPickerFamily("")
                       }}
                     >
-                      <option value="">请选择厂商</option>
-                      {pickerVendors.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="grid gap-1 ops-text-2xs font-medium text-muted-foreground">
-                    系列
-                    <select
-                      className="h-8 w-full rounded-md border bg-background px-2 text-xs font-normal text-foreground"
+                      <SelectTrigger id="media-picker-vendor" size="sm" aria-label="厂商" className="h-8 w-full bg-background text-xs font-normal text-foreground">
+                        <SelectValue placeholder="请选择厂商" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {pickerVendors.map((item) => (
+                          <SelectItem key={item.id} value={item.id}>
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-1 ops-text-2xs font-medium text-muted-foreground">
+                    <Label htmlFor="media-picker-family" className="ops-text-2xs font-medium text-muted-foreground">
+                      系列
+                    </Label>
+                    <Select
                       value={pickerFamily}
                       disabled={!pickerVendor}
-                      onChange={(event) => {
-                        const family = event.target.value
+                      onValueChange={(family) => {
                         setPickerFamily(family)
                         const options = modelOptions(pickerVendor, family, activeMedia)
                         if (options.length === 1) applyManualProfile(options[0].id)
                       }}
                     >
-                      <option value="">请选择系列</option>
-                      {pickerFamilies.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="grid gap-1 ops-text-2xs font-medium text-muted-foreground">
-                    指定模型
-                    <select
-                      className="h-8 w-full rounded-md border bg-background px-2 text-xs font-normal text-foreground"
+                      <SelectTrigger id="media-picker-family" size="sm" aria-label="系列" className="h-8 w-full bg-background text-xs font-normal text-foreground">
+                        <SelectValue placeholder="请选择系列" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {pickerFamilies.map((item) => (
+                          <SelectItem key={item.id} value={item.id}>
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-1 ops-text-2xs font-medium text-muted-foreground">
+                    <Label htmlFor="media-picker-model" className="ops-text-2xs font-medium text-muted-foreground">
+                      指定模型
+                    </Label>
+                    <Select
                       value={pickerModelValue}
                       disabled={!pickerFamily}
-                      onChange={(event) => {
-                        if (event.target.value) applyManualProfile(event.target.value)
+                      onValueChange={(value) => {
+                        if (value) applyManualProfile(value)
                       }}
                     >
-                      <option value="">请选择模型</option>
-                      {pickerModels.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.modelLabel}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      <SelectTrigger id="media-picker-model" size="sm" aria-label="指定模型" className="h-8 w-full bg-background text-xs font-normal text-foreground">
+                        <SelectValue placeholder="请选择模型" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {pickerModels.map((item) => (
+                          <SelectItem key={item.id} value={item.id}>
+                            {item.modelLabel}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 ops-text-2xs">
                   <label className="inline-flex items-center gap-1.5 text-muted-foreground">
@@ -1127,20 +1169,26 @@ export function MediaPricingCalculatorDialog({
                 activeProfile.pricingKind === "per_second") && (
                 <>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">
-                      分辨率档位
-                      <select
-                        className="h-9 w-full rounded-md border bg-background px-2 text-sm font-normal text-foreground"
+                    <div className="grid gap-1.5 text-xs font-medium text-muted-foreground">
+                      <Label htmlFor="media-calc-resolution" className="text-xs font-medium text-muted-foreground">
+                        分辨率档位
+                      </Label>
+                      <Select
                         value={form.resolution}
-                        onChange={(event) => handleResolutionChange(event.target.value)}
+                        onValueChange={(value) => handleResolutionChange(value)}
                       >
-                        {activeProfile.resolutions.map((row) => (
-                          <option key={row.key} value={row.key}>
-                            {row.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                        <SelectTrigger id="media-calc-resolution" aria-label="分辨率档位" className="h-9 w-full bg-background text-sm font-normal text-foreground">
+                          <SelectValue placeholder="请选择分辨率" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {activeProfile.resolutions.map((row) => (
+                            <SelectItem key={row.key} value={row.key}>
+                              {row.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                     <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">
                       输出时长（秒）
                       <Input
@@ -1198,22 +1246,26 @@ export function MediaPricingCalculatorDialog({
                       </div>
 
                       <div className="grid gap-3 sm:grid-cols-2">
-                        <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">
-                          宽高比
-                          <select
-                            className="h-9 w-full rounded-md border bg-background px-2 text-sm font-normal text-foreground"
+                        <div className="grid gap-1.5 text-xs font-medium text-muted-foreground">
+                          <Label htmlFor="media-calc-aspect" className="text-xs font-medium text-muted-foreground">
+                            宽高比
+                          </Label>
+                          <Select
                             value={form.aspect}
-                            onChange={(event) =>
-                              handleAspectChange(event.target.value as AspectRatioKey)
-                            }
+                            onValueChange={(value) => handleAspectChange(value as AspectRatioKey)}
                           >
-                            {ASPECT_RATIOS.map((item) => (
-                              <option key={item.key} value={item.key}>
-                                {item.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
+                            <SelectTrigger id="media-calc-aspect" aria-label="宽高比" className="h-9 w-full bg-background text-sm font-normal text-foreground">
+                              <SelectValue placeholder="请选择宽高比" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {ASPECT_RATIOS.map((item) => (
+                                <SelectItem key={item.key} value={item.key}>
+                                  {item.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
                         <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">
                           帧率（fps）
                           <Input
@@ -1310,25 +1362,31 @@ export function MediaPricingCalculatorDialog({
               {activeProfile.pricingKind === "per_image" ? (
                 <>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">
-                      档位 / 尺寸
-                      <select
-                        className="h-9 w-full rounded-md border bg-background px-2 text-sm font-normal text-foreground"
+                    <div className="grid gap-1.5 text-xs font-medium text-muted-foreground">
+                      <Label htmlFor="media-calc-tier" className="text-xs font-medium text-muted-foreground">
+                        档位 / 尺寸
+                      </Label>
+                      <Select
                         value={form.tierId}
-                        onChange={(event) =>
-                          setForm((prev) => ({ ...prev, tierId: event.target.value }))
+                        onValueChange={(value) =>
+                          setForm((prev) => ({ ...prev, tierId: value }))
                         }
                       >
-                        {activeProfile.tiers.map((tier) => (
-                          <option key={tier.id} value={tier.id}>
-                            {tier.label}（{formatMoney(tier.price, activeProfile.currency, 4)}）
-                          </option>
-                        ))}
-                      </select>
+                        <SelectTrigger id="media-calc-tier" aria-label="档位 / 尺寸" className="h-9 w-full bg-background text-sm font-normal text-foreground">
+                          <SelectValue placeholder="请选择档位" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {activeProfile.tiers.map((tier) => (
+                            <SelectItem key={tier.id} value={tier.id}>
+                              {tier.label}（{formatMoney(tier.price, activeProfile.currency, 4)}）
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       <span className="font-normal ops-text-2xs text-muted-foreground">
                         {activeProfile.tiers.find((tier) => tier.id === form.tierId)?.note ?? ""}
                       </span>
-                    </label>
+                    </div>
                     <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">
                       输出张数
                       <Input
@@ -1460,22 +1518,28 @@ export function MediaPricingCalculatorDialog({
               {activeProfile.pricingKind === "per_minute" ? (
                 <>
                   {activeProfile.modes?.length ? (
-                    <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">
-                      计费模式
-                      <select
-                        className="h-9 w-full rounded-md border bg-background px-2 text-sm font-normal text-foreground"
+                    <div className="grid gap-1.5 text-xs font-medium text-muted-foreground">
+                      <Label htmlFor="media-calc-mode" className="text-xs font-medium text-muted-foreground">
+                        计费模式
+                      </Label>
+                      <Select
                         value={form.modeId}
-                        onChange={(event) =>
-                          setForm((prev) => ({ ...prev, modeId: event.target.value }))
+                        onValueChange={(value) =>
+                          setForm((prev) => ({ ...prev, modeId: value }))
                         }
                       >
-                        {activeProfile.modes.map((mode) => (
-                          <option key={mode.id} value={mode.id}>
-                            {mode.label}（{formatMoney(mode.pricePerMinute, activeProfile.currency, 4)} / 分钟）
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                        <SelectTrigger id="media-calc-mode" aria-label="计费模式" className="h-9 w-full bg-background text-sm font-normal text-foreground">
+                          <SelectValue placeholder="请选择计费模式" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {activeProfile.modes.map((mode) => (
+                            <SelectItem key={mode.id} value={mode.id}>
+                              {mode.label}（{formatMoney(mode.pricePerMinute, activeProfile.currency, 4)} / 分钟）
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   ) : null}
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">

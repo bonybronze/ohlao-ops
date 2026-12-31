@@ -303,67 +303,108 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 @min-[1200px]:grid-cols-8">
-        <MetricCard
-          icon={Activity}
-          label={`${windowPrefixLabel} 请求`}
-          value={compact(traffic?.requests)}
-          hint={`流式 ${compact(traffic?.stream)} · 非流 ${compact(traffic?.non_stream)}`}
-        />
-        <MetricCard
-          icon={AlertTriangle}
-          label={`${windowPrefixLabel} 错误率`}
-          value={percent(traffic?.error_rate)}
-          hint={`有效 ${compact(traffic?.errors)} · 已滤 ${compact(traffic?.ignored_errors)}`}
-          tone={(traffic?.errors ?? 0) > 0 ? "danger" : "success"}
-          title={view === "overview" ? "点击前往异常与热态视图排查报错指纹" : "当前位于异常与热态诊断视图"}
-          active={view === "alerts"}
-          onClick={view === "overview" ? () => navigate("/runtime/alerts") : undefined}
-        />
-        <MetricCard
-          icon={Timer}
-          label="首 token"
-          value={ms(traffic?.ttft_p50_ms)}
-          hint={`P90 ${ms(traffic?.ttft_p90_ms)} · 样本 ${compact(ops?.samples)}`}
-        />
-        <MetricCard
-          icon={Database}
-          label="开启账号"
-          value={compact(pool?.schedulable)}
-          hint={`关 ${compact(pool?.unschedulable)} · 冷 ${compact(pool?.cooling)}`}
-          tone={(pool?.cooling ?? 0) > 0 ? "warning" : "success"}
-          title="点击前往分组运营查看号池开启与冷却状态"
-          onClick={() => navigate("/scheduler")}
-        />
-        <MetricCard
-          icon={Gauge}
-          label="平均 QPS"
-          value={decimal(ops?.avg_qps, 2)}
-          hint={`峰值 ${decimal(ops?.max_qps, 2)}`}
-        />
-        <MetricCard
-          icon={Zap}
-          label="平均 TPS"
-          value={compact(ops?.avg_tps)}
-          hint="每秒输出 Token"
-        />
-        <MetricCard
-          icon={Coins}
-          label="窗口 Token"
-          value={compact(ops?.token_consumed)}
-          hint={`近 ${windowLabel} 消耗`}
-          title="点击前往经营分析核对 Token 收入与毛利"
-          onClick={() => navigate("/analysis")}
-        />
-        <MetricCard
-          icon={ArrowLeftRight}
-          label="账号切换"
-          value={compact(ops?.account_switch_count)}
-          hint={`近 ${windowLabel} 切号`}
-          tone={(ops?.account_switch_count ?? 0) > 0 ? "warning" : "brand"}
-          title="点击前往分组运营检查切号与故障转移记录"
-          onClick={() => navigate("/scheduler")}
-        />
+      {/* Hero SLA 3 卡（错误率 / TTFT / 可用账号）+ 紧凑次级指标条 */}
+      <div className="space-y-2.5">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <MetricCard
+            icon={AlertTriangle}
+            label={`${windowPrefixLabel} 错误率`}
+            value={percent(traffic?.error_rate)}
+            hint={`有效 ${compact(traffic?.errors)} · 已滤 ${compact(traffic?.ignored_errors)}`}
+            tone={(traffic?.errors ?? 0) > 0 ? "danger" : "success"}
+            title={view === "overview" ? "点击前往异常与热态视图排查报错指纹" : "当前位于异常与热态诊断视图"}
+            active={view === "alerts"}
+            onClick={view === "overview" ? () => navigate("/runtime/alerts") : undefined}
+          />
+          <MetricCard
+            icon={Timer}
+            label="首 token (TTFT)"
+            value={ms(traffic?.ttft_p50_ms)}
+            hint={`P90 ${ms(traffic?.ttft_p90_ms)} · 样本 ${compact(ops?.samples)}`}
+          />
+          <MetricCard
+            icon={Database}
+            label="可用账号"
+            value={compact(pool?.schedulable)}
+            hint={`关 ${compact(pool?.unschedulable)} · 冷 ${compact(pool?.cooling)}`}
+            tone={(pool?.cooling ?? 0) > 0 ? "warning" : "success"}
+            title="点击前往分组运营查看号池开启与冷却状态"
+            onClick={() => navigate("/scheduler")}
+          />
+        </div>
+
+        <div className="ops-surface grid grid-cols-2 divide-x divide-y divide-border/65 overflow-hidden ops-panel-radius border sm:grid-cols-5 sm:divide-y-0">
+          <div className="px-3.5 py-2">
+            <p className="inline-flex items-center gap-1.5 ops-text-2xs text-muted-foreground">
+              <Activity className="size-3 shrink-0" />
+              <span>{windowPrefixLabel} 请求</span>
+            </p>
+            <p className="mt-1 font-mono text-sm font-semibold leading-tight text-foreground tabular-nums">
+              {compact(traffic?.requests)}
+            </p>
+            <p className="mt-0.5 truncate ops-text-2xs text-muted-foreground">
+              流式 {compact(traffic?.stream)} · 非流 {compact(traffic?.non_stream)}
+            </p>
+          </div>
+          <div className="px-3.5 py-2">
+            <p className="inline-flex items-center gap-1.5 ops-text-2xs text-muted-foreground">
+              <Gauge className="size-3 shrink-0" />
+              <span>平均 QPS</span>
+            </p>
+            <p className="mt-1 font-mono text-sm font-semibold leading-tight text-foreground tabular-nums">
+              {decimal(ops?.avg_qps, 2)}
+            </p>
+            <p className="mt-0.5 truncate ops-text-2xs text-muted-foreground">
+              峰值 {decimal(ops?.max_qps, 2)}
+            </p>
+          </div>
+          <div className="px-3.5 py-2">
+            <p className="inline-flex items-center gap-1.5 ops-text-2xs text-muted-foreground">
+              <Zap className="size-3 shrink-0" />
+              <span>平均 TPS</span>
+            </p>
+            <p className="mt-1 font-mono text-sm font-semibold leading-tight text-foreground tabular-nums">
+              {compact(ops?.avg_tps)}
+            </p>
+            <p className="mt-0.5 truncate ops-text-2xs text-muted-foreground">每秒输出 Token</p>
+          </div>
+          <button
+            type="button"
+            title="点击前往经营分析核对 Token 收入与毛利"
+            onClick={() => navigate("/analysis")}
+            className="cursor-pointer px-3.5 py-2 text-left transition-colors hover:bg-[var(--ops-state-hover)]"
+          >
+            <p className="inline-flex items-center gap-1.5 ops-text-2xs text-muted-foreground">
+              <Coins className="size-3 shrink-0" />
+              <span>窗口 Token</span>
+            </p>
+            <p className="mt-1 font-mono text-sm font-semibold leading-tight text-foreground tabular-nums">
+              {compact(ops?.token_consumed)}
+            </p>
+            <p className="mt-0.5 truncate ops-text-2xs text-muted-foreground">近 {windowLabel} 消耗</p>
+          </button>
+          <button
+            type="button"
+            title="点击前往分组运营检查切号与故障转移记录"
+            onClick={() => navigate("/scheduler")}
+            className="col-span-2 cursor-pointer px-3.5 py-2 text-left transition-colors hover:bg-[var(--ops-state-hover)] sm:col-span-1"
+          >
+            <p className="inline-flex items-center gap-1.5 ops-text-2xs text-muted-foreground">
+              <ArrowLeftRight className="size-3 shrink-0" />
+              <span>账号切换</span>
+            </p>
+            <p
+              className={
+                (ops?.account_switch_count ?? 0) > 0
+                  ? "mt-1 font-mono text-sm font-semibold leading-tight text-warning tabular-nums"
+                  : "mt-1 font-mono text-sm font-semibold leading-tight text-foreground tabular-nums"
+              }
+            >
+              {compact(ops?.account_switch_count)}
+            </p>
+            <p className="mt-0.5 truncate ops-text-2xs text-muted-foreground">近 {windowLabel} 切号</p>
+          </button>
+        </div>
       </div>
 
       {view === "overview" ? (
@@ -428,7 +469,34 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
         </>
       )}
 
-      <ErrorDetailDialog error={errorDetail} onOpenChange={(open) => !open && setErrorDetail(null)} />
+      {(() => {
+        const errorsList = data?.errors ?? EMPTY_ERRORS
+        const errIndex = errorDetail ? errorsList.findIndex((item) => item.id === errorDetail.id) : -1
+        return (
+          <ErrorDetailDialog
+            error={errorDetail}
+            onOpenChange={(open) => !open && setErrorDetail(null)}
+            pager={
+              errorDetail && errIndex >= 0
+                ? {
+                    current: errIndex + 1,
+                    total: errorsList.length,
+                    prevLabel: "上一条",
+                    nextLabel: "下一条",
+                    hasPrev: errIndex > 0,
+                    hasNext: errIndex < errorsList.length - 1,
+                  }
+                : undefined
+            }
+            onPrev={() => {
+              if (errIndex > 0) setErrorDetail(errorsList[errIndex - 1])
+            }}
+            onNext={() => {
+              if (errIndex >= 0 && errIndex < errorsList.length - 1) setErrorDetail(errorsList[errIndex + 1])
+            }}
+          />
+        )
+      })()}
     </div>
   )
 }

@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { ChevronDown, RefreshCw } from "lucide-react"
-import { UiBadge, UiCraftCard } from "@ai-design-system/react/core"
-import { UiGlowBorder } from "@ai-design-system/react/effects"
+import { ChevronDown, RefreshCw, SlidersHorizontal } from "lucide-react"
+import { UiBadge } from "@ai-design-system/react/core"
+import { UiPopover } from "@ai-design-system/react/primitives"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
 import { RefreshActionButton } from "@/components/ui/refresh-button"
+import { Segmented } from "@/components/ui/segmented"
 import {
   Table,
   TableBody,
@@ -18,7 +20,7 @@ import { apiFetch } from "@/lib/api"
 import { channelTypeLabel, money, relativeTime } from "@/lib/format"
 import { useOptionalOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useOwnedSiteAccountLedger } from "@/lib/queries"
-import { cn } from "@/lib/utils"
+import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
 import type {
   ChannelType,
   OHLaoBusinessAnalysisItem,
@@ -581,6 +583,29 @@ export function LedgerTokenStat({ label, value }: { label: string; value: number
   )
 }
 
+type TodayChannelStatusFilter = "all" | "inverted" | "unverified"
+type TodayOptionalColId = "actual" | "rate" | "admin"
+
+const TODAY_TABLE_COLS_STORAGE_KEY = "ohlao.today-channels.hidden-cols.v1"
+const TODAY_OPTIONAL_COLS: ReadonlyArray<{ id: TodayOptionalColId; label: string }> = [
+  { id: "actual", label: "渠道扣款" },
+  { id: "rate", label: "预估毛利率" },
+  { id: "admin", label: "管理员使用" },
+]
+
+function readHiddenTodayCols(): TodayOptionalColId[] {
+  const raw = safeStorageGet(TODAY_TABLE_COLS_STORAGE_KEY)
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    const valid = new Set<string>(TODAY_OPTIONAL_COLS.map((c) => c.id))
+    return parsed.filter((item): item is TodayOptionalColId => typeof item === "string" && valid.has(item))
+  } catch {
+    return []
+  }
+}
+
 export function TodayOperationsDashboard({
   businessChannels,
   billing,
@@ -596,86 +621,63 @@ export function TodayOperationsDashboard({
   collectingChannelID: number | null
   onRecollect: (item: OHLaoBusinessAnalysisItem) => void
 }) {
-  const rows = (Array.isArray(businessChannels) ? businessChannels : [])
-    .filter((item) => item.requests > 0 || item.billed_cost > 0 || item.actual_cost > 0 || (item.internal_billed_cost ?? 0) > 0)
-    .sort((a, b) => b.billed_cost - a.billed_cost || b.actual_cost - a.actual_cost)
+  const rows = useMemo(
+    () =>
+      (Array.isArray(businessChannels) ? businessChannels : [])
+        .filter((item) => item.requests > 0 || item.billed_cost > 0 || item.actual_cost > 0 || (item.internal_billed_cost ?? 0) > 0)
+        .sort((a, b) => b.billed_cost - a.billed_cost || b.actual_cost - a.actual_cost),
+    [businessChannels],
+  )
   const channelCustomerBilled = rows.reduce((sum, item) => sum + item.billed_cost, 0)
   const customerIncome = billing?.today_user_billed_cost ?? channelCustomerBilled
-  const upstreamDeduction = billing?.today_actual_cost ?? rows.reduce((sum, item) => sum + item.actual_cost, 0)
   const administratorBilled = billing?.today_internal_billed_cost
     ?? rows.reduce((sum, item) => sum + (item.internal_billed_cost ?? 0), 0)
-  const ownedPoolBilled = billing?.today_local_pool_billed_cost ?? 0
   const usageTotal = customerIncome + administratorBilled
-  const profit = billing?.today_profit ?? (customerIncome - upstreamDeduction)
-  const { costNotice, profitRate } = todayMargin(billing, businessChannels)
-  const issueCount = rows.filter((item) => isBusinessCostUnverified(item) || item.actual_cost > item.billed_cost).length
+  const { costNotice } = todayMargin(billing, businessChannels)
+  const invertedCount = rows.filter((item) => !isBusinessCostUnverified(item) && item.actual_cost > item.billed_cost + 0.000001).length
+  const unverifiedCount = rows.filter((item) => isBusinessCostUnverified(item)).length
+  const issueCount = invertedCount + unverifiedCount
   const highlightedChannel = useChartHighlight()
   const { widths: colWidths, startResize, resetWidths } = useColumnWidths("today-channels", {
     channel: 240, billed: 140, actual: 140, rate: 130, admin: 140, status: 170,
   })
-  const [metricOrder, setMetricOrder] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem("ohlao-ops:today-metric-order") ?? "[]") as string[] } catch { return [] }
-  })
-  const [dragMetric, setDragMetric] = useState<string | null>(null)
+  const [statusFilter, setStatusFilter] = useState<TodayChannelStatusFilter>("all")
+  const [hiddenCols, setHiddenCols] = useState<TodayOptionalColId[]>(readHiddenTodayCols)
 
-  const metrics = [
-    { label: "今日收入", value: money(customerIncome), hint: "外部客户按量扣费", danger: false, warn: false },
-    { label: "渠道扣款", value: money(upstreamDeduction), hint: "上游渠道实时扣减", danger: false, warn: false },
-    {
-      label: "今日预估毛利",
-      value: money(profit),
-      hint: costNotice ? `${costNotice}（未扣外购/号池）` : profitRate == null ? (customerIncome > 0 ? "未扣外购成本" : "暂无客户收入") : `毛利率 ${formatPercent(profitRate)}，未扣外购`,
-      danger: !costNotice && profit < 0,
-      warn: Boolean(costNotice),
-    },
-    { label: "管理员使用", value: money(administratorBilled), hint: "独立于客户收入", danger: false, warn: false },
-    { label: "自建号池用量", value: money(ownedPoolBilled), hint: "本地号池标记汇总", danger: false, warn: false },
-  ]
+  const toggleOptionalCol = (colId: TodayOptionalColId) => {
+    setHiddenCols((prev) => {
+      const next = prev.includes(colId) ? prev.filter((id) => id !== colId) : [...prev, colId]
+      safeStorageSet(TODAY_TABLE_COLS_STORAGE_KEY, JSON.stringify(next))
+      return next
+    })
+  }
+
+  const showActualCol = !hiddenCols.includes("actual")
+  const showRateCol = !hiddenCols.includes("rate")
+  const showAdminCol = !hiddenCols.includes("admin")
+
+  const filteredRows = useMemo(() => {
+    if (statusFilter === "all") return rows
+    if (statusFilter === "inverted") {
+      return rows.filter((item) => !isBusinessCostUnverified(item) && item.actual_cost > item.billed_cost + 0.000001)
+    }
+    return rows.filter((item) => isBusinessCostUnverified(item))
+  }, [rows, statusFilter])
+
+  const visibleCols = useMemo(() => {
+    const cols: Array<{ key: "channel" | "billed" | "actual" | "rate" | "admin" | "status"; label: string; align: string }> = [
+      { key: "channel", label: "渠道", align: "pl-4 text-left" },
+      { key: "billed", label: "客户扣费", align: "text-right" },
+    ]
+    if (showActualCol) cols.push({ key: "actual", label: "渠道扣款", align: "text-right" })
+    if (showRateCol) cols.push({ key: "rate", label: "预估毛利率", align: "text-right" })
+    if (showAdminCol) cols.push({ key: "admin", label: "管理员使用", align: "text-right" })
+    cols.push({ key: "status", label: "状态", align: "pr-4 text-right" })
+    return cols
+  }, [showActualCol, showRateCol, showAdminCol])
 
   return (
     <div className="space-y-3.5">
-      {/* 次级果冻双层经营口径摘要条：采用 OHLao Craft UI v1.28.0 UiCraftCard (gelatin) + v1.40 L2 UiGlowBorder */}
-      <UiGlowBorder intensity="standard" trigger="hover" frame="flush" className="ops-panel-radius">
-        <UiCraftCard surface="gelatin" feel="fluid">
-        <div className="grid grid-cols-2 divide-x divide-y divide-border/65 lg:grid-cols-3 xl:grid-cols-5 xl:divide-y-0">
-          {[...metrics].sort((a, b) => {
-            const ia = metricOrder.indexOf(a.label); const ib = metricOrder.indexOf(b.label)
-            return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib)
-          }).map((metric) => (
-            <div key={metric.label} draggable title="拖拽排序"
-              onDragStart={() => setDragMetric(metric.label)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => {
-                if (!dragMetric || dragMetric === metric.label) return
-                const labels = [...metrics].sort((a, b) => {
-                  const ia = metricOrder.indexOf(a.label); const ib = metricOrder.indexOf(b.label)
-                  return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib)
-                }).map((m) => m.label)
-                const from = labels.indexOf(dragMetric); const to = labels.indexOf(metric.label)
-                labels.splice(to, 0, labels.splice(from, 1)[0])
-                setMetricOrder(labels)
-                try { localStorage.setItem("ohlao-ops:today-metric-order", JSON.stringify(labels)) } catch { /* ignore */ }
-                setDragMetric(null)
-              }}
-              className={cn("cursor-grab px-4 py-2.5 active:cursor-grabbing", dragMetric === metric.label && "bg-muted/45 text-muted-foreground")}>
-              <p className="ops-text-2xs text-muted-foreground">{metric.label}</p>
-              <p
-                className={cn(
-                  "mt-1 font-mono text-[15px] font-medium leading-tight tracking-[-0.02em] tabular-nums",
-                  metric.danger ? "text-danger" : metric.warn ? "text-warning" : "text-foreground",
-                  loading && "animate-pulse",
-                )}
-              >
-                {billing ? metric.value : "—"}
-              </p>
-              <p className="mt-0.5 truncate ops-text-2xs text-muted-foreground">
-                {billing ? metric.hint : "等待采集结果"}
-              </p>
-            </div>
-          ))}
-        </div>
-        </UiCraftCard>
-      </UiGlowBorder>
 
       <div className="ops-analysis-charts grid grid-cols-1 items-stretch gap-3 lg:grid-cols-12">
         <div className="ops-channel-compare flex min-w-0 lg:col-span-7 [&>*]:h-full [&>*]:w-full">
@@ -772,30 +774,102 @@ export function TodayOperationsDashboard({
       </div>
 
       <div className="overflow-hidden ops-panel-radius border border-border/80 bg-card">
-        <Table className="min-w-[920px] table-fixed">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/65 px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[13px] font-medium text-foreground">今日渠道收支明细</span>
+            <Segmented<TodayChannelStatusFilter>
+              ariaLabel="今日渠道状态筛选"
+              value={statusFilter}
+              onValueChange={setStatusFilter}
+              options={[
+                { value: "all", label: "全部", count: rows.length },
+                { value: "inverted", label: "倒挂", count: invertedCount, alert: true },
+                { value: "unverified", label: "待核", count: unverifiedCount },
+              ]}
+            />
+            {costNotice ? (
+              <UiBadge variant="dot" tone="warning">
+                {costNotice}
+              </UiBadge>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+              命中 {filteredRows.length} / {rows.length}
+            </span>
+            <UiPopover
+              label="自定义显示列"
+              align="end"
+              trigger={
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 gap-1.5 ops-radius px-2.5 text-xs"
+                  title="显示或隐藏可选列"
+                >
+                  <SlidersHorizontal className="size-3.5" />
+                  <span>列</span>
+                  {hiddenCols.length > 0 ? (
+                    <span className="font-mono text-[11px] text-brand tabular-nums">
+                      {TODAY_OPTIONAL_COLS.length - hiddenCols.length}/{TODAY_OPTIONAL_COLS.length}
+                    </span>
+                  ) : null}
+                </Button>
+              }
+            >
+              <div className="ui-col-picker min-w-[164px] space-y-1 p-1.5">
+                <div className="flex items-center justify-between px-1.5 py-1 text-xs font-medium text-muted-foreground">
+                  <span>可选列显示</span>
+                  {hiddenCols.length > 0 ? (
+                    <button
+                      type="button"
+                      className="cursor-pointer text-[11px] text-brand hover:underline"
+                      onClick={() => {
+                        setHiddenCols([])
+                        safeStorageSet(TODAY_TABLE_COLS_STORAGE_KEY, "[]")
+                      }}
+                    >
+                      恢复全部
+                    </button>
+                  ) : null}
+                </div>
+                {TODAY_OPTIONAL_COLS.map((col) => {
+                  const checked = !hiddenCols.includes(col.id)
+                  return (
+                    <label
+                      key={col.id}
+                      className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-foreground hover:bg-muted/60"
+                    >
+                      <Checkbox checked={checked} onCheckedChange={() => toggleOptionalCol(col.id)} />
+                      <span>{col.label}</span>
+                    </label>
+                  )
+                })}
+              </div>
+            </UiPopover>
+          </div>
+        </div>
+        <Table className="min-w-[680px] table-fixed">
           <colgroup>
-            <col style={{ width: colWidths.channel }} /><col style={{ width: colWidths.billed }} />
-            <col style={{ width: colWidths.actual }} /><col style={{ width: colWidths.rate }} />
-            <col style={{ width: colWidths.admin }} /><col style={{ width: colWidths.status }} />
+            {visibleCols.map((col) => (
+              <col key={col.key} style={{ width: colWidths[col.key] }} />
+            ))}
           </colgroup>
           <TableHeader className="bg-muted/25">
             <TableRow className="border-border/65 hover:bg-transparent">
-              {([
-                ["channel", "渠道", "pl-4 text-left"], ["billed", "客户扣费", "text-right"],
-                ["actual", "渠道扣款", "text-right"], ["rate", "预估毛利率", "text-right"],
-                ["admin", "管理员使用", "text-right"], ["status", "状态", "pr-4 text-right"],
-              ] as const).map(([colKey, label, align]) => (
-                <TableHead key={colKey} className={cn("relative text-[11.5px] font-medium text-muted-foreground", align)}>
-                  {label}
-                  <span role="separator" aria-label={`拖拽调整${label}列宽，双击重置`} title="拖拽调整列宽 · 双击重置"
-                    onPointerDown={(e) => startResize(colKey, e)} onDoubleClick={resetWidths}
+              {visibleCols.map((col) => (
+                <TableHead key={col.key} className={cn("relative text-[11.5px] font-medium text-muted-foreground", col.align)}>
+                  {col.label}
+                  <span role="separator" aria-label={`拖拽调整${col.label}列宽，双击重置`} title="拖拽调整列宽 · 双击重置"
+                    onPointerDown={(e) => startResize(col.key, e)} onDoubleClick={resetWidths}
                     className="absolute inset-y-0 right-0 w-2 cursor-col-resize touch-none hover:bg-[var(--ops-state-hover)]" />
                 </TableHead>
               ))}
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((item) => {
+            {filteredRows.map((item) => {
               const rowProfit = item.billed_cost - item.actual_cost
               const issue = isBusinessCostUnverified(item)
               const inverted = !issue && rowProfit < -0.000001
@@ -820,9 +894,15 @@ export function TodayOperationsDashboard({
                     <p className="mt-0.5 ops-text-2xs text-muted-foreground">{channelTypeLabel(item.channel_type as ChannelType)}</p>
                   </TableCell>
                   <TableCell className="text-right font-mono text-xs text-foreground tabular-nums">{money(item.billed_cost)}</TableCell>
-                  <TableCell className="text-right font-mono text-xs text-muted-foreground tabular-nums">{money(item.actual_cost)}</TableCell>
-                  <TableCell className={cn("text-right font-mono text-xs font-medium tabular-nums", issue ? "text-warning" : inverted ? "text-danger" : "text-foreground")}>{issue || item.billed_cost <= 0 ? "-" : formatPercent(rowProfit / item.billed_cost)}</TableCell>
-                  <TableCell className="text-right font-mono text-xs text-muted-foreground tabular-nums">{money(item.internal_billed_cost ?? 0)}</TableCell>
+                  {showActualCol ? (
+                    <TableCell className="text-right font-mono text-xs text-muted-foreground tabular-nums">{money(item.actual_cost)}</TableCell>
+                  ) : null}
+                  {showRateCol ? (
+                    <TableCell className={cn("text-right font-mono text-xs font-medium tabular-nums", issue ? "text-warning" : inverted ? "text-danger" : "text-foreground")}>{issue || item.billed_cost <= 0 ? "-" : formatPercent(rowProfit / item.billed_cost)}</TableCell>
+                  ) : null}
+                  {showAdminCol ? (
+                    <TableCell className="text-right font-mono text-xs text-muted-foreground tabular-nums">{money(item.internal_billed_cost ?? 0)}</TableCell>
+                  ) : null}
                   <TableCell className="pr-4 text-right">
                     <div className="flex items-center justify-end gap-2">
                       <span
@@ -858,8 +938,21 @@ export function TodayOperationsDashboard({
                 </TableRow>
               )
             })}
-            {!loading && rows.length === 0 ? (
-              <TableRow><TableCell colSpan={6} className="h-28 text-center text-sm text-muted-foreground">今日暂无渠道使用记录</TableCell></TableRow>
+            {!loading && filteredRows.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={visibleCols.length} className="h-28 text-center text-sm text-muted-foreground">
+                  {rows.length === 0 ? (
+                    "今日暂无渠道使用记录"
+                  ) : (
+                    <div className="inline-flex flex-col items-center gap-2">
+                      <span>当前筛选条件下暂无渠道</span>
+                      <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => setStatusFilter("all")}>
+                        查看全部
+                      </Button>
+                    </div>
+                  )}
+                </TableCell>
+              </TableRow>
             ) : null}
           </TableBody>
         </Table>

@@ -137,7 +137,7 @@ export function PricingChannelCardsGrid({
                 <div className="flex min-w-0 items-center gap-2.5">
                   <div
                     className={cn(
-                      "flex size-10 shrink-0 items-center justify-center ops-radius border bg-gradient-to-br font-mono text-sm font-bold",
+                      "flex size-10 shrink-0 items-center justify-center ops-radius border bg-gradient-to-br font-mono text-sm font-semibold",
                       mono.cls,
                     )}
                   >
@@ -178,7 +178,7 @@ export function PricingChannelCardsGrid({
                   <div className="mt-0.5 flex items-baseline gap-1.5">
                     <span
                       className={cn(
-                        "font-mono text-lg font-bold leading-tight tabular-nums",
+                        "font-mono text-lg font-semibold leading-tight tabular-nums",
                         ch.health_status === "abnormal"
                           ? "text-danger"
                           : ch.health_status === "fluctuating"
@@ -204,7 +204,7 @@ export function PricingChannelCardsGrid({
                 <div className="flex min-w-0 flex-col justify-between pl-3">
                   <div>
                     <p className="text-xs text-muted-foreground">样本实付 · 净毛利</p>
-                    <p className="mt-0.5 truncate font-mono text-lg font-bold leading-tight text-foreground tabular-nums">
+                    <p className="mt-0.5 truncate font-mono text-lg font-semibold leading-tight text-foreground tabular-nums">
                       {cnyMoney(ch.real_cost_cny)}
                     </p>
                     <p

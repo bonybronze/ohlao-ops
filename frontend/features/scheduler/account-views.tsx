@@ -759,7 +759,7 @@ export function AccountPriorityControl({
         className={cn(
           "h-7 px-2 text-xs",
           compact ? "w-[104px]" : "w-[124px]",
-          saving && "opacity-70 text-muted-foreground",
+          saving && "bg-muted/55 text-muted-foreground",
         )}
         aria-label={`${account.name} 优先级`}
       >

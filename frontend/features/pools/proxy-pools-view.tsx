@@ -5,7 +5,6 @@ import { Pencil, Plus, RefreshCw, Router, Trash2, Wifi } from "lucide-react"
 import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { useConfirm } from "@/components/ui/confirm-dialog"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { PageHeader } from "@/components/ui/page-header"
 import { apiFetch } from "@/lib/api"
@@ -25,13 +24,23 @@ import {
 
 export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const pools = useProxyPools()
-  const { confirm, dialog: confirmDialog } = useConfirm()
   const [activePoolID, setActivePoolID] = useState<number | null>(null)
   const [poolDialog, setPoolDialog] = useState<{ open: boolean; pool: ProxyPool | null }>({ open: false, pool: null })
   const [outletDialog, setOutletDialog] = useState<{ open: boolean; outlet: ProxyOutlet | null }>({ open: false, outlet: null })
   const [checkingOutletID, setCheckingOutletID] = useState<number | null>(null)
+  const [pendingDeletedPoolIDs, setPendingDeletedPoolIDs] = useState<number[]>([])
+  const [pendingDeletedOutletIDs, setPendingDeletedOutletIDs] = useState<number[]>([])
 
-  const list = pools.data ?? []
+  const list = useMemo(
+    () =>
+      (pools.data ?? [])
+        .filter((pool) => !pendingDeletedPoolIDs.includes(pool.id))
+        .map((pool) => ({
+          ...pool,
+          outlets: (pool.outlets ?? []).filter((outlet) => !pendingDeletedOutletIDs.includes(outlet.id)),
+        })),
+    [pools.data, pendingDeletedPoolIDs, pendingDeletedOutletIDs],
+  )
   const activePool = useMemo(
     () => list.find((pool) => pool.id === activePoolID) ?? list[0] ?? null,
     [activePoolID, list],
@@ -63,33 +72,45 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
     }
   }
 
-  async function deletePool(pool: ProxyPool) {
-    const ok = await confirm({
-      title: `删除代理池「${pool.name}」？`,
-      description: "池下所有出口节点也会一起删除，且无法恢复。",
-      confirmLabel: "删除",
-      destructive: true,
-    })
-    if (!ok) return
+  function deletePool(pool: ProxyPool) {
+    setPendingDeletedPoolIDs((prev) => (prev.includes(pool.id) ? prev : [...prev, pool.id]))
+    if (activePoolID === pool.id) {
+      const next = list.find((item) => item.id !== pool.id)
+      setActivePoolID(next?.id ?? null)
+    }
+    const restore = () => {
+      setPendingDeletedPoolIDs((prev) => prev.filter((id) => id !== pool.id))
+    }
     deferredDelete({
-      label: "代理池已删除",
+      label: `已删除代理池「${pool.name}」`,
       execute: async () => { await apiFetch(`/proxy-pools/${pool.id}`, { method: "DELETE" }) },
-      onDone: () => { if (activePoolID === pool.id) setActivePoolID(null); void pools.refetch() },
+      onDone: () => {
+        void pools.refetch().finally(restore)
+      },
+      onUndo: restore,
+      onError: (err) => {
+        restore()
+        toast.error(err instanceof Error ? err.message : "删除代理池失败")
+      },
     })
   }
 
-  async function deleteOutlet(outlet: ProxyOutlet) {
-    const ok = await confirm({
-      title: `删除出口「${outlet.name}」？`,
-      description: "删除后将不再显示该出口节点及测速信息。",
-      confirmLabel: "删除",
-      destructive: true,
-    })
-    if (!ok) return
+  function deleteOutlet(outlet: ProxyOutlet) {
+    setPendingDeletedOutletIDs((prev) => (prev.includes(outlet.id) ? prev : [...prev, outlet.id]))
+    const restore = () => {
+      setPendingDeletedOutletIDs((prev) => prev.filter((id) => id !== outlet.id))
+    }
     deferredDelete({
-      label: "出口已删除",
+      label: `已删除出口「${outlet.name}」`,
       execute: async () => { await apiFetch(`/proxy-outlets/${outlet.id}`, { method: "DELETE" }) },
-      onDone: () => void pools.refetch(),
+      onDone: () => {
+        void pools.refetch().finally(restore)
+      },
+      onUndo: restore,
+      onError: (err) => {
+        restore()
+        toast.error(err instanceof Error ? err.message : "删除出口失败")
+      },
     })
   }
 
@@ -272,7 +293,6 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
         onOpenChange={(open) => setOutletDialog({ open, outlet: open ? outletDialog.outlet : null })}
         onSaved={() => void pools.refetch()}
       />
-      {confirmDialog}
     </div>
   )
 }
@@ -483,7 +503,7 @@ function MiniMetric({ label, value, tone = "default" }: { label: string; value: 
   return (
     <div className="rounded-md bg-muted/30 px-2.5 py-2">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("mt-1 text-sm font-bold tabular-nums", toneClass)}>{value}</p>
+      <p className={cn("mt-1 text-sm font-semibold tabular-nums", toneClass)}>{value}</p>
     </div>
   )
 }

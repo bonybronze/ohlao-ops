@@ -1,8 +1,37 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 import { MediaPricingCalculatorDialog } from "@/features/model-plaza/media-pricing-calculator-dialog"
 import { MODEL_ALIAS_STORAGE_KEY } from "@/features/model-plaza/media-pricing/resolver"
+
+beforeAll(() => {
+  if (!Element.prototype.hasPointerCapture) {
+    Element.prototype.hasPointerCapture = () => false
+  }
+  if (!Element.prototype.setPointerCapture) {
+    Element.prototype.setPointerCapture = () => {}
+  }
+  if (!Element.prototype.releasePointerCapture) {
+    Element.prototype.releasePointerCapture = () => {}
+  }
+  if (!Element.prototype.scrollIntoView) {
+    Element.prototype.scrollIntoView = () => {}
+  }
+  if (!globalThis.ResizeObserver) {
+    globalThis.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  }
+})
+
+async function selectRadixOption(label: string, optionName: string) {
+  const trigger = screen.getByLabelText(label)
+  fireEvent.keyDown(trigger, { key: "ArrowDown" })
+  const option = await screen.findByRole("option", { name: optionName })
+  fireEvent.click(option)
+}
 
 const apiFetchMock = vi.fn()
 
@@ -66,6 +95,7 @@ describe("MediaPricingCalculatorDialog", () => {
     )
 
     expect(screen.getByText("媒体计价换算器")).toBeInTheDocument()
+    expect(document.querySelectorAll("select").length).toBe(0)
     await waitFor(() => {
       expect(screen.getByText("Seedance 2.5")).toBeInTheDocument()
     })
@@ -85,15 +115,9 @@ describe("MediaPricingCalculatorDialog", () => {
       expect(screen.getAllByText(/未识别/).length).toBeGreaterThan(0)
     })
 
-    fireEvent.change(screen.getByLabelText("厂商"), {
-      target: { value: "volcengine" },
-    })
-    fireEvent.change(screen.getByLabelText("系列"), {
-      target: { value: "seedance" },
-    })
-    fireEvent.change(screen.getByLabelText("指定模型"), {
-      target: { value: "volcengine/seedance-2.5" },
-    })
+    await selectRadixOption("厂商", "火山引擎")
+    await selectRadixOption("系列", "Seedance")
+    await selectRadixOption("指定模型", "Seedance 2.5")
 
     await waitFor(() => {
       const stored = JSON.parse(window.localStorage.getItem(MODEL_ALIAS_STORAGE_KEY) || "{}")

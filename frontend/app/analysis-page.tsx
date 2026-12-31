@@ -574,14 +574,14 @@ export default function AnalysisPage() {
               </dl>
             ) : null}
 
-            <div className="mt-auto grid grid-cols-2 divide-x divide-border/55 ops-radius border border-border/60 bg-muted/20 py-2.5 ops-text-2xs">
-              <div className="px-3">
+            <div className="mt-auto grid grid-cols-1 divide-y divide-border/55 ops-radius border border-border/60 bg-muted/20 py-2.5 ops-text-2xs sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              <div className="px-3 py-1 sm:py-0">
                 <p className="text-muted-foreground">核算口径</p>
                 <p className="mt-0.5 font-medium text-foreground">
                   {analysisRange === "today" ? "实时调用权责估值" : "已冻结自然日结账本"}
                 </p>
               </div>
-              <div className="px-3">
+              <div className="px-3 py-1 sm:py-0">
                 <p className="text-muted-foreground">费用覆盖</p>
                 <p className="mt-0.5 font-medium text-foreground">
                   {analysisRange === "today"
@@ -589,6 +589,31 @@ export default function AnalysisPage() {
                     : `渠道 ${money(summary?.channel_cost ?? 0)} + 外购 ${money(summary?.external_cost ?? 0)}`}
                 </p>
               </div>
+              {analysisRange === "today" ? (
+                <div className="px-3 py-1 sm:py-0">
+                  <p className="text-muted-foreground">自建号池用量</p>
+                  <p className="mt-0.5 font-mono font-medium text-foreground tabular-nums">
+                    {accrualReady ? money(billing?.today_local_pool_billed_cost ?? 0) : "等待采集"}
+                  </p>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => navigate("/ledger")}
+                  title="点击前往财务核账查看已结账本"
+                  className="cursor-pointer px-3 py-1 text-left transition-colors hover:bg-[var(--ops-state-hover)] sm:py-0"
+                >
+                  <p className="text-muted-foreground">已结账天数</p>
+                  <p className="mt-0.5 flex flex-wrap items-baseline gap-1.5 font-mono font-medium text-foreground tabular-nums">
+                    <span>{historyLoading && !historySnapshot ? "加载中" : `${summary?.confirmed_days ?? 0} 天`}</span>
+                    <span className="font-sans text-muted-foreground">
+                      {(historySnapshot?.pending_dates?.length ?? 0) > 0
+                        ? `待核 ${historySnapshot?.pending_dates?.length ?? 0} 天`
+                        : "完整已结"}
+                    </span>
+                  </p>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -778,67 +803,6 @@ export default function AnalysisPage() {
               {historyError}
             </div>
           ) : null}
-
-          <div className="grid grid-cols-2 divide-x divide-y divide-border/65 overflow-hidden ops-panel-radius border border-border/75 bg-muted/25 lg:grid-cols-5 lg:divide-y-0">
-            {[
-              {
-                label: "已结账天数",
-                value: historyLoading && !historySnapshot ? "—" : `${summary?.confirmed_days ?? 0} 天`,
-                hint:
-                  (historySnapshot?.pending_dates?.length ?? 0) > 0
-                    ? `另有 ${historySnapshot?.pending_dates?.length ?? 0} 天待核对`
-                    : `${historySnapshot?.range_label ?? "历史周期"}完整已结`,
-                onClick: () => navigate("/ledger"),
-                danger: false,
-              },
-              {
-                label: "客户收入",
-                value: historyLoading && !historySnapshot ? "—" : money(summary?.customer_revenue ?? 0, { precise: true }),
-                hint: "已排除管理员用量",
-                danger: false,
-              },
-              {
-                label: "渠道采购成本",
-                value: historyLoading && !historySnapshot ? "—" : money(summary?.channel_cost ?? 0, { precise: true }),
-                hint: "日结确认上游扣款",
-                danger: false,
-              },
-              {
-                label: "外购成本",
-                value: historyLoading && !historySnapshot ? "—" : money(summary?.external_cost ?? 0, { precise: true }),
-                hint: "月租/买号登记费用",
-                danger: false,
-              },
-              {
-                label: "经营净利润",
-                value: historyLoading && !historySnapshot ? "—" : money(summary?.operating_profit ?? 0, { precise: true }),
-                hint: `综合毛利率 ${percentText(summary?.profit_rate)}`,
-                danger: (summary?.operating_profit ?? 0) < 0,
-              },
-            ].map((item) => (
-              <div
-                key={item.label}
-                onClick={item.onClick}
-                role={item.onClick ? "button" : undefined}
-                tabIndex={item.onClick ? 0 : undefined}
-                className={cn(
-                  "px-4 py-2.5",
-                  item.onClick && "cursor-pointer transition-colors hover:bg-[var(--ops-state-hover)]",
-                )}
-              >
-                <p className="ops-text-2xs text-muted-foreground">{item.label}</p>
-                <p
-                  className={cn(
-                    "mt-1 font-mono text-[15px] font-medium leading-tight tracking-[-0.02em] tabular-nums",
-                    item.danger ? "text-danger" : "text-foreground",
-                  )}
-                >
-                  {item.value}
-                </p>
-                <p className="mt-0.5 truncate ops-text-2xs text-muted-foreground">{item.hint}</p>
-              </div>
-            ))}
-          </div>
 
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
             <div className="min-w-0 lg:col-span-8">

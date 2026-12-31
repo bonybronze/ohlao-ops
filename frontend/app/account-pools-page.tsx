@@ -3,7 +3,6 @@ import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { CheckCircle2, Database, Layers3, Plus, SlidersHorizontal } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { useConfirm } from "@/components/ui/confirm-dialog"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { PageHeader } from "@/components/ui/page-header"
@@ -36,6 +35,7 @@ export default function AccountPoolsPage() {
   const [checking, setChecking] = useState<number | null>(null)
   const [kindFilter, setKindFilter] = useState<string>("all")
   const [countdownResetKey, setCountdownResetKey] = useState(0)
+  const [pendingDeletedSiteIDs, setPendingDeletedSiteIDs] = useState<number[]>([])
 
   const refreshLocalData = useCallback(async () => {
     setCountdownResetKey((k) => k + 1)
@@ -53,8 +53,8 @@ export default function AccountPoolsPage() {
   })
 
   const accountPoolSites = useMemo(
-    () => (ownedSites.data ?? []).filter(isAccountPoolSite),
-    [ownedSites.data],
+    () => (ownedSites.data ?? []).filter((s) => isAccountPoolSite(s) && !pendingDeletedSiteIDs.includes(s.id)),
+    [ownedSites.data, pendingDeletedSiteIDs],
   )
   const kindBuckets = useMemo(() => {
     const counts = new Map<string, number>()
@@ -94,10 +94,21 @@ export default function AccountPoolsPage() {
       destructive: true,
     })
     if (!ok) return
+    setPendingDeletedSiteIDs((prev) => (prev.includes(site.id) ? prev : [...prev, site.id]))
+    const restore = () => {
+      setPendingDeletedSiteIDs((prev) => prev.filter((id) => id !== site.id))
+    }
     deferredDelete({
       label: "号池入口已删除",
       execute: async () => { await deleteOwnedSiteById(site.id) },
-      onDone: () => void refreshLocalData(),
+      onDone: () => {
+        void refreshLocalData().finally(restore)
+      },
+      onUndo: restore,
+      onError: (err) => {
+        restore()
+        toast.error(err instanceof Error ? err.message : "删除失败")
+      },
     })
   }
 
@@ -118,8 +129,50 @@ export default function AccountPoolsPage() {
         refreshing={isBusy}
       />
 
-      {/* 整体态势汇总卡片 */}
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      {/* 协议筛选栏（独立于 KPI 指标条，职责清晰） */}
+      <div className="ops-surface flex flex-wrap items-center justify-between gap-2 ops-panel-radius border px-3 py-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 pr-1 text-xs text-muted-foreground">
+            <SlidersHorizontal className="size-3.5" />
+            <span>按号池协议筛选</span>
+          </span>
+          <button
+            type="button"
+            aria-pressed={kindFilter === "all"}
+            className={cn(
+              "ops-radius cursor-pointer border px-2.5 py-0.5 text-xs font-medium transition-colors",
+              kindFilter === "all"
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-muted/25 text-muted-foreground hover:text-foreground",
+            )}
+            onClick={() => setKindFilter("all")}
+          >
+            全部 ({accountPoolSites.length})
+          </button>
+          {kindBuckets.map(([label, cnt]) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={kindFilter === label}
+              className={cn(
+                "ops-radius cursor-pointer border px-2.5 py-0.5 text-xs font-medium transition-colors",
+                kindFilter === label
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-muted/25 text-muted-foreground hover:text-foreground",
+              )}
+              onClick={() => setKindFilter((prev) => (prev === label ? "all" : label))}
+            >
+              {label} {cnt}
+            </button>
+          ))}
+        </div>
+        <span className="font-mono text-xs text-muted-foreground tabular-nums">
+          显示 {filteredPoolSites.length} / {accountPoolSites.length}
+        </span>
+      </div>
+
+      {/* 整体态势汇总 3-KPI 指标条 */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         <KpiMetricCard
           className="ops-surface"
           label={queriesEnabled ? "主站 Sub2API 账号池" : "共享上游号池"}
@@ -169,45 +222,6 @@ export default function AccountPoolsPage() {
           progressPercent={accountPoolSites.length > 0 ? (healthyPools / accountPoolSites.length) * 100 : null}
           progressClassName={failedPools > 0 ? "bg-warning/80" : "bg-success/80"}
         />
-        <Card className="ops-surface ops-panel-radius border py-0 shadow-none">
-          <CardContent className="space-y-1.5 px-3 py-2.5">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>按号池协议筛选</span>
-              <SlidersHorizontal className="size-3.5 text-muted-foreground" />
-            </div>
-            <div className="flex flex-wrap gap-1 pt-0.5">
-              <button
-                type="button"
-                aria-pressed={kindFilter === "all"}
-                className={cn(
-                  "ops-radius cursor-pointer border px-2.5 py-0.5 text-xs font-medium transition-colors",
-                  kindFilter === "all"
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-muted/25 text-muted-foreground hover:text-foreground",
-                )}
-                onClick={() => setKindFilter("all")}
-              >
-                全部 ({accountPoolSites.length})
-              </button>
-              {kindBuckets.map(([label, cnt]) => (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={kindFilter === label}
-                  className={cn(
-                    "ops-radius cursor-pointer border px-2.5 py-0.5 text-xs font-medium transition-colors",
-                    kindFilter === label
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-muted/25 text-muted-foreground hover:text-foreground",
-                  )}
-                  onClick={() => setKindFilter((prev) => (prev === label ? "all" : label))}
-                >
-                  {label} {cnt}
-                </button>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
       </div>
 
       <AccountPoolPanel

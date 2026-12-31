@@ -90,6 +90,7 @@ export function deferredDelete(options: {
   label: string
   execute: () => Promise<void>
   onDone?: () => void
+  onUndo?: () => void
   onError?: (error: unknown) => void
   duration?: number
 }) {
@@ -115,6 +116,7 @@ export function deferredDelete(options: {
     undo: () => {
       cancelled = true
       clearTimeout(timer)
+      options.onUndo?.()
       toast.success("已撤销删除")
     },
   })

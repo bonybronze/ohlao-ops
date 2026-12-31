@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Lock,
   Mail,
+  PanelRightOpen,
   Play,
   RotateCcw,
   ShieldAlert,
@@ -19,6 +20,7 @@ import {
 import { toast } from "sonner"
 import { ModelSyncDialog } from "./model-sync-dialog"
 import { UiBadge } from "@ai-design-system/react/core"
+import { UiDrawer } from "@ai-design-system/react/primitives"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { DataPagination } from "@/components/ui/data-pagination"
@@ -189,6 +191,7 @@ export function AutopilotInboxPanel({
   const [busyLockGroupID, setBusyLockGroupID] = useState<number | null>(null)
   const [sendingDigest, setSendingDigest] = useState<string | null>(null)
   const [expandedActionIDs, setExpandedActionIDs] = useState<Record<number, boolean>>({})
+  const [inspectedActionID, setInspectedActionID] = useState<number | null>(null)
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>(initialTab ?? "pending")
   const [auditSource, setAuditSource] = useState<AuditSourceFilter>("all")
   const [matrixFilter, setMatrixFilter] = useState<"all" | "issues" | "single">("all")
@@ -688,6 +691,25 @@ export function AutopilotInboxPanel({
     safePendingPage * pendingPageSize,
   )
 
+  const inspectedIndex = useMemo(
+    () => (inspectedActionID == null ? -1 : filteredPending.findIndex((item) => item.id === inspectedActionID)),
+    [filteredPending, inspectedActionID],
+  )
+  const inspectedAction = inspectedIndex >= 0 ? filteredPending[inspectedIndex] : null
+
+  const advanceAfterTriage = useCallback(
+    (currentId: number) => {
+      const idx = filteredPending.findIndex((item) => item.id === currentId)
+      if (idx < 0) {
+        setInspectedActionID(null)
+        return
+      }
+      const next = filteredPending[idx + 1] ?? filteredPending[idx - 1] ?? null
+      setInspectedActionID(next ? next.id : null)
+    },
+    [filteredPending],
+  )
+
   const matrixTotalPages = Math.max(1, Math.ceil(filteredMatrix.length / matrixPageSize))
   const safeMatrixPage = Math.min(matrixPage, matrixTotalPages)
   const visibleMatrix = filteredMatrix.slice(
@@ -731,22 +753,75 @@ export function AutopilotInboxPanel({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+      {/* 紧凑 Hero 态势条：主次分明（待办/P0 Hero + 24h 自动止损 + 4 项风险快筛胶囊），抬升变动待办箱至首屏 */}
+      <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-12">
+        <div
+          className={cn(
+            "ops-surface flex flex-col justify-between gap-2 ops-panel-radius border px-4 py-3 lg:col-span-5",
+            workspaceTab === "pending" && pendingKind === "all"
+              ? "border-brand/45"
+              : "border-border/80",
+          )}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setWorkspaceTab("pending")
+                setPendingFilter("all")
+                setPendingKind("all")
+              }}
+              title="点击查看全部待办变动建议"
+              className="group min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-none"
+            >
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <ShieldAlert className={cn("size-3.5", sum.p0_pending_count > 0 ? "text-danger" : "text-warning")} />
+                <span>待办建议</span>
+                <span className="text-muted-foreground/65">· {sum.total_groups} 个盈利分组</span>
+              </div>
+              <div className="mt-1 flex flex-wrap items-baseline gap-2.5">
+                <span
+                  className={cn(
+                    "font-mono text-2xl font-semibold leading-none tracking-tight tabular-nums",
+                    sum.p0_pending_count > 0
+                      ? "text-danger"
+                      : sum.pending_action_count > 0
+                        ? "text-warning"
+                        : "text-success",
+                  )}
+                >
+                  {sum.pending_action_count}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {sum.p0_pending_count > 0 ? `含 ${sum.p0_pending_count} 条 P0 紧急` : "可一键采纳"}
+                </span>
+              </div>
+            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {sum.p0_pending_count > 0 ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={workspaceTab === "pending" && pendingFilter === "p0" ? "default" : "outline"}
+                  className={cn(
+                    "h-7 gap-1 ops-radius px-2.5 text-xs",
+                    !(workspaceTab === "pending" && pendingFilter === "p0") && "border-danger/40 text-danger hover:bg-danger/10",
+                  )}
+                  onClick={() => {
+                    setWorkspaceTab("pending")
+                    setPendingFilter((prev) => (prev === "p0" ? "all" : "p0"))
+                    setPendingKind("all")
+                  }}
+                >
+                  P0 紧急 {sum.p0_pending_count}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+
         <KpiMetricCard
-          label="待办建议"
-          value={sum.pending_action_count}
-          tone={sum.p0_pending_count > 0 ? "danger" : sum.pending_action_count > 0 ? "warning" : "success"}
-          hint={sum.p0_pending_count > 0 ? `含 ${sum.p0_pending_count} 条 P0 紧急` : "可一键采纳"}
-          icon={<ShieldAlert className="size-3.5 text-warning" />}
-          title="点击查看全部待办变动建议"
-          active={workspaceTab === "pending" && pendingFilter === "all" && pendingKind === "all"}
-          onClick={() => {
-            setWorkspaceTab("pending")
-            setPendingFilter("all")
-            setPendingKind("all")
-          }}
-        />
-        <KpiMetricCard
+          className="ops-surface lg:col-span-3"
           label="24h 自动止损"
           value={sum.auto_applied_24h}
           tone="brand"
@@ -756,56 +831,84 @@ export function AutopilotInboxPanel({
           active={workspaceTab === "audit"}
           onClick={() => setWorkspaceTab("audit")}
         />
-        <KpiMetricCard
-          label="单点上游组"
-          value={sum.single_provider_count}
-          tone={sum.single_provider_count > 0 ? "danger" : "success"}
-          hint={`共 ${sum.total_groups} 个盈利分组`}
-          icon={<AlertTriangle className="size-3.5 text-danger" />}
-          title="点击查看分组体检矩阵中的单点上游组"
-          active={workspaceTab === "matrix" && matrixFilter === "single"}
-          onClick={() => {
-            setWorkspaceTab("matrix")
-            setMatrixFilter("single")
-          }}
-        />
-        <KpiMetricCard
-          label="优先级倒挂组"
-          value={sum.priority_invert_count}
-          tone={sum.priority_invert_count > 0 ? "warning" : "default"}
-          hint="便宜号排在贵号后"
-          title="点击筛选优先级倒挂待办建议"
-          active={workspaceTab === "pending" && pendingKind === "priority"}
-          onClick={() => {
-            setWorkspaceTab("pending")
-            setPendingKind((prev) => (prev === "priority" ? "all" : "priority"))
-          }}
-        />
-        <KpiMetricCard
-          label="贵杂号拖累组"
-          value={sum.cost_drag_count}
-          tone={sum.cost_drag_count > 0 ? "warning" : "default"}
-          hint="移出可大幅提毛利"
-          title="点击筛选贵杂号拖累待办建议"
-          active={workspaceTab === "pending" && pendingKind === "cost_drag"}
-          onClick={() => {
-            setWorkspaceTab("pending")
-            setPendingKind((prev) => (prev === "cost_drag" ? "all" : "cost_drag"))
-          }}
-        />
-        <KpiMetricCard
-          label="空白模型映射"
-          value={sum.empty_model_map_count}
-          tone={sum.empty_model_map_count > 0 ? "warning" : "default"}
-          hint="404→503 高危口子"
-          icon={<ShieldCheck className="size-3.5 text-success" />}
-          title="点击查看分组体检矩阵中的异常分组"
-          active={workspaceTab === "matrix" && matrixFilter === "issues"}
-          onClick={() => {
-            setWorkspaceTab("matrix")
-            setMatrixFilter("issues")
-          }}
-        />
+
+        <div className="ops-surface flex flex-col justify-between gap-1.5 ops-panel-radius border px-3 py-2.5 lg:col-span-4">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>分组健康风险快筛</span>
+            <ShieldCheck className="size-3.5 text-success" />
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {(
+              [
+                {
+                  key: "single",
+                  label: "单点上游",
+                  count: sum.single_provider_count,
+                  tone: sum.single_provider_count > 0 ? "text-danger" : "text-success",
+                  active: workspaceTab === "matrix" && matrixFilter === "single",
+                  title: "点击查看分组体检矩阵中的单点上游组",
+                  onClick: () => {
+                    setWorkspaceTab("matrix")
+                    setMatrixFilter("single")
+                  },
+                },
+                {
+                  key: "priority",
+                  label: "优先级倒挂",
+                  count: sum.priority_invert_count,
+                  tone: sum.priority_invert_count > 0 ? "text-warning" : "text-muted-foreground",
+                  active: workspaceTab === "pending" && pendingKind === "priority",
+                  title: "点击筛选优先级倒挂待办建议",
+                  onClick: () => {
+                    setWorkspaceTab("pending")
+                    setPendingKind((prev) => (prev === "priority" ? "all" : "priority"))
+                  },
+                },
+                {
+                  key: "cost_drag",
+                  label: "贵杂号拖累",
+                  count: sum.cost_drag_count,
+                  tone: sum.cost_drag_count > 0 ? "text-warning" : "text-muted-foreground",
+                  active: workspaceTab === "pending" && pendingKind === "cost_drag",
+                  title: "点击筛选贵杂号拖累待办建议",
+                  onClick: () => {
+                    setWorkspaceTab("pending")
+                    setPendingKind((prev) => (prev === "cost_drag" ? "all" : "cost_drag"))
+                  },
+                },
+                {
+                  key: "empty_map",
+                  label: "空白映射",
+                  count: sum.empty_model_map_count,
+                  tone: sum.empty_model_map_count > 0 ? "text-warning" : "text-muted-foreground",
+                  active: workspaceTab === "matrix" && matrixFilter === "issues",
+                  title: "点击查看分组体检矩阵中的异常分组",
+                  onClick: () => {
+                    setWorkspaceTab("matrix")
+                    setMatrixFilter("issues")
+                  },
+                },
+              ] as const
+            ).map((pill) => (
+              <button
+                key={pill.key}
+                type="button"
+                title={pill.title}
+                aria-pressed={pill.active}
+                onClick={pill.onClick}
+                className={cn(
+                  "flex cursor-pointer items-center justify-between gap-1.5 ops-radius border px-2 py-1 text-xs transition-colors",
+                  pill.active
+                    ? "border-brand/50 bg-brand/10 font-medium text-foreground"
+                    : "border-border/70 bg-background/60 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground",
+                )}
+              >
+                <span className="truncate">{pill.label}</span>
+                <span className={cn("font-mono font-semibold tabular-nums", pill.tone)}>{pill.count}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* 统一自动化规则总控：3 档场景预设 + 4 块平级独立护栏卡片 */}
@@ -1048,6 +1151,18 @@ export function AutopilotInboxPanel({
                           ) : null}
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 gap-1 ops-radius px-2 text-xs text-muted-foreground hover:text-foreground"
+                            onClick={() => setInspectedActionID(act.id)}
+                            aria-label={`抽屉巡检 ${act.title}`}
+                            title="打开右侧抽屉逐条巡检（支持 [ / ] 切换）"
+                          >
+                            <PanelRightOpen className="size-3.5" />
+                            <span>巡检</span>
+                          </Button>
                           {act.kind === "model_drift" || parseActionOp(act) === "sync_group_models" ? (
                             <Button size="sm" variant="outline" disabled={!(act.group_id > 0)} onClick={() => setModelGroup(act)}>
                               检查上游模型
@@ -1486,6 +1601,184 @@ export function AutopilotInboxPanel({
           </CardContent>
         )}
       </Card>
+      <UiDrawer
+        side="right"
+        open={inspectedAction !== null}
+        onOpenChange={(open) => {
+          if (!open) setInspectedActionID(null)
+        }}
+        title={
+          inspectedAction
+            ? inspectedAction.kind === "real_cost_surge"
+              ? `旧口径成本记录 · ${inspectedAction.account_name || inspectedAction.group_name}`
+              : inspectedAction.title
+            : "待办巡检"
+        }
+        className="w-[min(36rem,95vw)]"
+        pager={
+          inspectedAction
+            ? {
+                current: inspectedIndex + 1,
+                total: filteredPending.length,
+                prevLabel: "上一条",
+                nextLabel: "下一条",
+                hasPrev: inspectedIndex > 0,
+                hasNext: inspectedIndex >= 0 && inspectedIndex < filteredPending.length - 1,
+              }
+            : undefined
+        }
+        onPrev={() => {
+          if (inspectedIndex > 0) setInspectedActionID(filteredPending[inspectedIndex - 1].id)
+        }}
+        onNext={() => {
+          if (inspectedIndex >= 0 && inspectedIndex < filteredPending.length - 1) {
+            setInspectedActionID(filteredPending[inspectedIndex + 1].id)
+          }
+        }}
+        footer={
+          inspectedAction ? (
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-8 gap-1.5 ops-radius text-xs text-muted-foreground hover:text-foreground"
+                disabled={busyActionID === inspectedAction.id}
+                onClick={() => {
+                  const target = inspectedAction
+                  advanceAfterTriage(target.id)
+                  void handleAction(target, "dismiss")
+                }}
+              >
+                <X className="size-3.5" />
+                关闭待办
+              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {inspectedAction.kind === "model_drift" || parseActionOp(inspectedAction) === "sync_group_models" ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!(inspectedAction.group_id > 0)}
+                    onClick={() => {
+                      setModelGroup(inspectedAction)
+                      setInspectedActionID(null)
+                    }}
+                  >
+                    检查上游模型
+                  </Button>
+                ) : isExecutableAutopilotAction(inspectedAction) ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-8 gap-1.5 ops-radius px-3 text-xs"
+                    disabled={busyActionID === inspectedAction.id || overview?.write_disabled}
+                    onClick={() => {
+                      const target = inspectedAction
+                      advanceAfterTriage(target.id)
+                      void handleAction(target, "apply")
+                    }}
+                  >
+                    <Check className="size-3.5" />
+                    一键采纳
+                  </Button>
+                ) : (() => {
+                  const dest = advisoryActionDestination(inspectedAction)
+                  if (!dest) return null
+                  if (dest.openSupply && inspectedAction.group_id > 0) {
+                    return (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 gap-1.5 ops-radius px-3 text-xs"
+                        onClick={() => {
+                          setSupplyInitialQuery(parseActionUpstreamGroup(inspectedAction))
+                          setSupplyAutoOpenGroupID(inspectedAction.group_id)
+                          setInspectedActionID(null)
+                          switchWorkspaceTab("matrix")
+                        }}
+                      >
+                        <ExternalLink className="size-3.5" />
+                        {dest.label}
+                      </Button>
+                    )
+                  }
+                  return (
+                    <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 ops-radius px-3 text-xs">
+                      <RouterSafeLink to={dest.to} onClick={() => setInspectedActionID(null)}>
+                        <ExternalLink className="size-3.5" />
+                        {dest.label}
+                      </RouterSafeLink>
+                    </Button>
+                  )
+                })()}
+              </div>
+            </div>
+          ) : undefined
+        }
+      >
+        {inspectedAction ? (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <UiBadge
+                variant="dot"
+                tone={SEVERITY_TONE[inspectedAction.severity] ?? "neutral"}
+                className="uppercase"
+              >
+                {inspectedAction.severity}
+              </UiBadge>
+              <UiBadge variant="quiet">
+                {ACTION_KIND_LABELS[inspectedAction.kind] ?? inspectedAction.kind}
+              </UiBadge>
+              <span className="font-mono text-xs text-muted-foreground">
+                {costHintSampleTime(inspectedAction)
+                  ? `最新样本 ${relativeTime(costHintSampleTime(inspectedAction)!)}`
+                  : `更新于 ${relativeTime(inspectedAction.updated_at)}`}
+              </span>
+            </div>
+
+            <div className="ops-radius border border-border/70 bg-muted/20 p-3 text-xs leading-5 text-foreground/90">
+              {inspectedAction.kind === "real_cost_surge"
+                ? "该记录由旧版成本偏移规则生成，不能代表当前亏损或上游涨价。新巡检取得对应客户样本后会重新分类并结案。"
+                : inspectedAction.summary}
+            </div>
+
+            <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="ops-radius border border-border/60 bg-background/60 px-3 py-2">
+                <dt className="text-xs text-muted-foreground">目标分组</dt>
+                <dd className="mt-0.5 text-sm font-medium text-foreground">
+                  {inspectedAction.group_name ? `${inspectedAction.group_name}${inspectedAction.group_id ? ` (#${inspectedAction.group_id})` : ""}` : "—"}
+                </dd>
+              </div>
+              <div className="ops-radius border border-border/60 bg-background/60 px-3 py-2">
+                <dt className="text-xs text-muted-foreground">上游渠道</dt>
+                <dd className="mt-0.5 text-sm font-medium text-foreground">
+                  {inspectedAction.channel_name || "—"}
+                </dd>
+              </div>
+              <div className="ops-radius border border-border/60 bg-background/60 px-3 py-2">
+                <dt className="text-xs text-muted-foreground">关联账号</dt>
+                <dd className="mt-0.5 font-mono text-sm font-medium text-foreground">
+                  {inspectedAction.account_name || (inspectedAction.account_id ? `#${inspectedAction.account_id}` : "—")}
+                </dd>
+              </div>
+              <div className="ops-radius border border-border/60 bg-background/60 px-3 py-2">
+                <dt className="text-xs text-muted-foreground">规则分类</dt>
+                <dd className="mt-0.5 text-sm font-medium text-foreground">
+                  {ACTION_KIND_LABELS[inspectedAction.kind] ?? inspectedAction.kind}
+                </dd>
+              </div>
+            </dl>
+
+            <p className="text-xs text-muted-foreground">
+              快捷键：<kbd className="rounded border border-border px-1 py-0.5 font-mono text-[11px]">[</kbd> 上一条 ·{" "}
+              <kbd className="rounded border border-border px-1 py-0.5 font-mono text-[11px]">]</kbd> 下一条 · 筛选条件保持不变
+            </p>
+          </div>
+        ) : null}
+      </UiDrawer>
+
       {modelGroup && <ModelSyncDialog groupId={modelGroup.group_id} groupName={modelGroup.group_name}
         onClose={() => setModelGroup(null)} />}
     </div>

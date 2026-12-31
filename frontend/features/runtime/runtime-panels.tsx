@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from "react"
 import { UiBadge, UiBulletBar } from "@ai-design-system/react/core"
+import { UiDrawer, type DrawerPager } from "@ai-design-system/react/primitives"
 import {
   Activity,
   Bot,
@@ -20,13 +21,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Segmented } from "@/components/ui/segmented"
 import {
   Table,
@@ -576,7 +570,7 @@ export const GroupTable = memo(function GroupTable({
                           </p>
                         </div>
                         <div className="flex shrink-0 flex-col items-end font-mono tabular-nums">
-                          <span className="text-sm font-bold leading-tight text-foreground">
+                          <span className="text-sm font-semibold leading-tight text-foreground">
                             {noSample ? "—" : compact(reqs)}
                           </span>
                           <span
@@ -902,35 +896,59 @@ function HotAccountError({ account }: { account: OHLaoHotAccount }) {
   )
 }
 
-export function ErrorDetailDialog({ error, onOpenChange }: { error: OHLaoErrorLog | null; onOpenChange: (open: boolean) => void }) {
+export function ErrorDetailDialog({
+  error,
+  onOpenChange,
+  pager,
+  onPrev,
+  onNext,
+}: {
+  error: OHLaoErrorLog | null
+  onOpenChange: (open: boolean) => void
+  pager?: DrawerPager
+  onPrev?: () => void
+  onNext?: () => void
+}) {
   return (
-    <Dialog open={Boolean(error)} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-hidden sm:max-w-2xl">
-        {error ? (
-          <>
-            <DialogHeader>
-              <DialogTitle>错误详情</DialogTitle>
-              <DialogDescription className="sr-only">展示该异常请求的账号、模型、状态码及完整错误摘要。</DialogDescription>
-            </DialogHeader>
-            <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-              <Detail label="状态码" value={error.status_code ?? "-"} danger={Boolean(error.status_code && error.status_code >= 400)} />
-              <Detail label="类型" value={error.error_type || "-"} />
-              <Detail label="来源" value={error.error_owner || "-"} />
-              <Detail label="时间" value={dateTime(error.created_at)} />
-              <Detail label="账号" value={error.account_name || `#${error.account_id ?? "-"}`} wide />
-              <Detail label="分组" value={error.group_name || "未分组"} wide />
-              <Detail label="模型" value={error.model || "-"} wide />
-              <Detail label="平台" value={error.platform || "-"} wide />
-            </div>
-            <div className="max-h-[42vh] overflow-y-auto rounded-lg border border-border bg-muted/30 p-3">
-              <p className="whitespace-pre-wrap break-words font-mono text-xs leading-5 text-foreground">
-                {error.message || "无错误摘要"}
-              </p>
-            </div>
-          </>
-        ) : null}
-      </DialogContent>
-    </Dialog>
+    <UiDrawer
+      side="right"
+      open={Boolean(error)}
+      onOpenChange={onOpenChange}
+      title={error ? `错误详情 · ${error.account_name || `#${error.account_id ?? "-"}`}` : "错误详情"}
+      description={error ? `${error.group_name || error.model || "未分组"} · ${dateTime(error.created_at)}` : undefined}
+      pager={pager}
+      onPrev={onPrev}
+      onNext={onNext}
+      className="w-[min(38rem,95vw)]"
+      footer={
+        pager ? (
+          <p className="text-xs text-muted-foreground">
+            快捷键：<kbd className="rounded border border-border px-1 py-0.5 font-mono text-[11px]">[</kbd> 上一条 ·{" "}
+            <kbd className="rounded border border-border px-1 py-0.5 font-mono text-[11px]">]</kbd> 下一条
+          </p>
+        ) : undefined
+      }
+    >
+      {error ? (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+            <Detail label="状态码" value={error.status_code ?? "-"} danger={Boolean(error.status_code && error.status_code >= 400)} />
+            <Detail label="类型" value={error.error_type || "-"} />
+            <Detail label="来源" value={error.error_owner || "-"} />
+            <Detail label="时间" value={dateTime(error.created_at)} />
+            <Detail label="账号" value={error.account_name || `#${error.account_id ?? "-"}`} wide />
+            <Detail label="分组" value={error.group_name || "未分组"} wide />
+            <Detail label="模型" value={error.model || "-"} wide />
+            <Detail label="平台" value={error.platform || "-"} wide />
+          </div>
+          <div className="max-h-[48vh] overflow-y-auto rounded-lg border border-border bg-muted/30 p-3">
+            <p className="whitespace-pre-wrap break-words font-mono text-xs leading-5 text-foreground">
+              {error.message || "无错误摘要"}
+            </p>
+          </div>
+        </div>
+      ) : null}
+    </UiDrawer>
   )
 }
 
