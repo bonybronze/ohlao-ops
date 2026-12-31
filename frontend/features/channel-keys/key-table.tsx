@@ -6,14 +6,18 @@ import {
   Layers,
   Link2,
   Loader2,
+  PanelRightOpen,
   Pencil,
   Power,
   PowerOff,
+  RotateCcw,
   Send,
+  SlidersHorizontal,
   Trash2,
   X,
 } from "lucide-react"
 import { UiBadge } from "@ai-design-system/react/core"
+import { UiDrawer, UiPopover } from "@ai-design-system/react/primitives"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -59,7 +63,7 @@ import type {
   ChannelKeyWorkspaceResponse,
 } from "@/lib/api-types"
 import { channelTypeLabel, formatRatio, money } from "@/lib/format"
-import { cn } from "@/lib/utils"
+import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
 import { AccountGroupsPopover } from "@/features/channel-keys/account-groups-popover"
 import { InlineLocalGroupCreator } from "@/features/channel-keys/inline-local-group-creator"
 import {
@@ -77,6 +81,28 @@ const SYNC_FILTER_OPTIONS: ReadonlyArray<{ value: SyncFilter; label: string }> =
   { value: "active", label: "启用" },
   { value: "disabled", label: "停用" },
 ]
+
+const KEY_TABLE_COLS_STORAGE_KEY = "ohlao.keyTable.hiddenCols.v1"
+
+type OptionalKeyCol = "secret" | "ratio" | "groups"
+
+const OPTIONAL_KEY_COLS: ReadonlyArray<{ id: OptionalKeyCol; label: string; newApiLabel?: string }> = [
+  { id: "secret", label: "密钥" },
+  { id: "ratio", label: "上游倍率" },
+  { id: "groups", label: "我方分组", newApiLabel: "销售组" },
+]
+
+function readHiddenKeyCols(): OptionalKeyCol[] {
+  const raw = safeStorageGet(KEY_TABLE_COLS_STORAGE_KEY)
+  if (!raw) return []
+  try {
+    const arr = JSON.parse(raw)
+    if (!Array.isArray(arr)) return []
+    return arr.filter((x): x is OptionalKeyCol => x === "secret" || x === "ratio" || x === "groups")
+  } catch {
+    return []
+  }
+}
 
 export interface ChannelKeysTableCardProps {
   newAPI?: boolean
@@ -374,6 +400,30 @@ export function ChannelKeysTableCard({
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [onClearSelection, selectedVisibleItems.length])
 
+  const [hiddenCols, setHiddenCols] = useState<OptionalKeyCol[]>(readHiddenKeyCols)
+  const [inspectedKeyID, setInspectedKeyID] = useState<number | null>(null)
+
+  const toggleOptionalCol = (col: OptionalKeyCol) => {
+    setHiddenCols((prev) => {
+      const next = prev.includes(col) ? prev.filter((c) => c !== col) : [...prev, col]
+      safeStorageSet(KEY_TABLE_COLS_STORAGE_KEY, JSON.stringify(next))
+      return next
+    })
+  }
+
+  const showSecretCol = !hiddenCols.includes("secret")
+  const showRatioCol = !hiddenCols.includes("ratio")
+  const showGroupsCol = !hiddenCols.includes("groups")
+
+  const isFiltered = search.trim() !== "" || syncFilter !== "all"
+  const totalCount = workspace?.items.length ?? filteredItems.length
+
+  const inspectedIndex = useMemo(
+    () => (inspectedKeyID == null ? -1 : filteredItems.findIndex((x) => x.id === inspectedKeyID)),
+    [filteredItems, inspectedKeyID],
+  )
+  const inspectedItem = inspectedIndex >= 0 ? filteredItems[inspectedIndex] : null
+
   return (
     <Card className="overflow-hidden ops-panel-radius border-border/70 py-0 shadow-none">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-4 py-2.5">
@@ -385,7 +435,28 @@ export function ChannelKeysTableCard({
             className="w-56 sm:w-64"
           />
           {workspace ? (
-            <span className="text-xs text-muted-foreground tabular-nums">共 {filteredItems.length} 条</span>
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+              {isFiltered ? (
+                <>
+                  <span>
+                    命中 <strong className="font-semibold text-foreground">{filteredItems.length}</strong> / 共 {totalCount} 条
+                  </span>
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] font-medium text-brand hover:bg-brand/10"
+                    onClick={() => {
+                      onSearchChange("")
+                      onSyncFilterChange("all")
+                    }}
+                  >
+                    <RotateCcw className="size-3" />
+                    重置
+                  </button>
+                </>
+              ) : (
+                <span>共 {filteredItems.length} 条</span>
+              )}
+            </span>
           ) : null}
           {channel ? (
             <span className="text-xs text-muted-foreground tabular-nums">
@@ -403,12 +474,66 @@ export function ChannelKeysTableCard({
             </span>
           ) : null}
         </div>
-        <Segmented
-          value={syncFilter}
-          onValueChange={onSyncFilterChange}
-          options={SYNC_FILTER_OPTIONS}
-          ariaLabel="筛选密钥状态"
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented
+            value={syncFilter}
+            onValueChange={onSyncFilterChange}
+            options={SYNC_FILTER_OPTIONS}
+            ariaLabel="筛选密钥状态"
+          />
+          <UiPopover
+            label="自定义显示列"
+            align="end"
+            trigger={
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-8 gap-1.5 ops-radius px-2.5 text-xs"
+                title="显示或隐藏可选列"
+              >
+                <SlidersHorizontal className="size-3.5" />
+                <span>列</span>
+                {hiddenCols.length > 0 ? (
+                  <span className="font-mono text-[11px] text-brand tabular-nums">
+                    {OPTIONAL_KEY_COLS.length - hiddenCols.length}/{OPTIONAL_KEY_COLS.length}
+                  </span>
+                ) : null}
+              </Button>
+            }
+          >
+            <div className="ui-col-picker min-w-[172px] space-y-1 p-1.5">
+              <div className="flex items-center justify-between px-1.5 py-1 text-xs font-medium text-muted-foreground">
+                <span>可选列显示</span>
+                {hiddenCols.length > 0 ? (
+                  <button
+                    type="button"
+                    className="text-[11px] text-brand hover:underline"
+                    onClick={() => {
+                      setHiddenCols([])
+                      safeStorageSet(KEY_TABLE_COLS_STORAGE_KEY, "[]")
+                    }}
+                  >
+                    恢复全部
+                  </button>
+                ) : null}
+              </div>
+              {OPTIONAL_KEY_COLS.map((col) => {
+                const checked = !hiddenCols.includes(col.id)
+                const colLabel = newAPI && col.newApiLabel ? col.newApiLabel : col.label
+                return (
+                  <label
+                    key={col.id}
+                    className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-foreground hover:bg-muted/60"
+                  >
+                    <Checkbox checked={checked} onCheckedChange={() => toggleOptionalCol(col.id)} />
+                    <span>{colLabel}</span>
+                  </label>
+                )
+              })}
+            </div>
+          </UiPopover>
+        </div>
       </div>
 
       {!newAPI && channel && workspace ? (
@@ -640,16 +765,16 @@ export function ChannelKeysTableCard({
           />
         ) : (
           <div>
-            <Table className="w-full min-w-[920px] table-fixed" ariaLabel="渠道上游密钥与本站绑定列表">
+            <Table className="w-full min-w-[780px] table-fixed" ariaLabel="渠道上游密钥与本站绑定列表">
               <colgroup>
                 <col className="w-[4%]" />
-                <col className="w-[15%]" />
-                <col className="w-[14%]" />
+                <col className="w-[16%]" />
+                {showSecretCol ? <col className="w-[14%]" /> : null}
                 <col className="w-[17%]" />
-                <col className="w-[9%]" />
+                {showRatioCol ? <col className="w-[9%]" /> : null}
                 <col className="w-[13%]" />
-                <col className="w-[11%]" />
-                <col className="w-[17%]" />
+                {showGroupsCol ? <col className="w-[11%]" /> : null}
+                <col className="w-[16%]" />
               </colgroup>
               <TableHeader sticky className="bg-muted/35">
                 <TableRow>
@@ -661,11 +786,11 @@ export function ChannelKeysTableCard({
                     />
                   </TableHead>
                   <TableHead>密钥名称</TableHead>
-                  <TableHead>密钥</TableHead>
+                  {showSecretCol ? <TableHead>密钥</TableHead> : null}
                   <TableHead>上游分组</TableHead>
-                  <TableHead className="text-right">上游倍率</TableHead>
+                  {showRatioCol ? <TableHead className="text-right">上游倍率</TableHead> : null}
                   <TableHead>{newAPI ? "NewAPI 渠道" : "我方 Sub2API 账号"}</TableHead>
-                  <TableHead>{newAPI ? "销售组" : "我方分组"}</TableHead>
+                  {showGroupsCol ? <TableHead>{newAPI ? "销售组" : "我方分组"}</TableHead> : null}
                   <TableHead className="text-right">操作</TableHead>
                 </TableRow>
               </TableHeader>
@@ -676,8 +801,13 @@ export function ChannelKeysTableCard({
                   const revealed = revealedKeys[item.id]
                   const isRevealing = revealingID === item.id
                   const isSelected = selectedIDSet.has(item.id)
+                  const isInspected = inspectedKeyID === item.id
                   return (
-                    <TableRow key={item.id} data-state={isSelected ? "selected" : undefined}>
+                    <TableRow
+                      key={item.id}
+                      data-state={isSelected ? "selected" : undefined}
+                      className={cn(isInspected && "bg-brand/[0.045]")}
+                    >
                       <TableCell className="align-middle">
                         <Checkbox
                           checked={isSelected}
@@ -712,24 +842,26 @@ export function ChannelKeysTableCard({
                         </div>
                       </TableCell>
 
-                      <TableCell className="align-middle">
-                        <div className="flex min-w-0 items-center gap-1">
-                          <span className="truncate font-mono text-[0.8125rem] text-foreground/90 select-all" title={revealed || maskDisplayKey(item)}>
-                            {revealed || maskDisplayKey(item)}
-                          </span>
-                          <Button
-                            type="button"
-                            size="icon"
-                            variant="ghost"
-                            className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
-                            title={revealed ? "隐藏完整密钥" : "查看完整密钥"}
-                            disabled={isRevealing}
-                            onClick={() => onToggleReveal(item)}
-                          >
-                            {isRevealing ? <Loader2 className="size-3.5 animate-spin" /> : revealed ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                          </Button>
-                        </div>
-                      </TableCell>
+                      {showSecretCol ? (
+                        <TableCell className="align-middle">
+                          <div className="flex min-w-0 items-center gap-1">
+                            <span className="truncate font-mono text-[0.8125rem] text-foreground/90 select-all" title={revealed || maskDisplayKey(item)}>
+                              {revealed || maskDisplayKey(item)}
+                            </span>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+                              title={revealed ? "隐藏完整密钥" : "查看完整密钥"}
+                              disabled={isRevealing}
+                              onClick={() => onToggleReveal(item)}
+                            >
+                              {isRevealing ? <Loader2 className="size-3.5 animate-spin" /> : revealed ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                            </Button>
+                          </div>
+                        </TableCell>
+                      ) : null}
 
                       <TableCell className="align-middle">
                         <div className="min-w-0 space-y-0.5">
@@ -749,15 +881,17 @@ export function ChannelKeysTableCard({
                         </div>
                       </TableCell>
 
-                      <TableCell className="text-right align-middle">
-                        {item.group_ratio > 0 ? (
-                          <span className="font-mono text-sm font-semibold text-brand tabular-nums">
-                            {formatRatio(item.group_ratio)}×
-                          </span>
-                        ) : (
-                          <span className="text-sm text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
+                      {showRatioCol ? (
+                        <TableCell className="text-right align-middle">
+                          {item.group_ratio > 0 ? (
+                            <span className="font-mono text-sm font-semibold text-brand tabular-nums">
+                              {formatRatio(item.group_ratio)}×
+                            </span>
+                          ) : (
+                            <span className="text-sm text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                      ) : null}
 
                       <TableCell className="align-middle">
                         {newAPI ? (
@@ -853,57 +987,70 @@ export function ChannelKeysTableCard({
                         )}
                       </TableCell>
 
-                      <TableCell className="whitespace-normal align-middle">
-                        {newAPI ? (
-                          (item.sales_groups ?? []).length > 0 ? (
-                            <div className="flex flex-wrap items-center gap-1">
-                              {(item.sales_groups ?? []).map((g) => (
-                                <span
-                                  key={g}
-                                  className="inline-flex items-center rounded bg-muted/65 px-2 py-0.5 text-xs text-foreground"
-                                >
-                                  {g}
-                                </span>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="text-sm text-muted-foreground">—</span>
-                          )
-                        ) : (item.linked_accounts ?? []).length === 0 ? (
-                          <span className="text-sm text-muted-foreground">—</span>
-                        ) : (
-                          <div className="space-y-1">
-                            {(item.linked_accounts ?? []).map((acc) => (
-                              <div key={acc.id} className="flex flex-wrap items-center gap-1.5">
-                                {(acc.groups ?? []).map((g) => (
+                      {showGroupsCol ? (
+                        <TableCell className="whitespace-normal align-middle">
+                          {newAPI ? (
+                            (item.sales_groups ?? []).length > 0 ? (
+                              <div className="flex flex-wrap items-center gap-1">
+                                {(item.sales_groups ?? []).map((g) => (
                                   <span
-                                    key={g.id}
-                                    className="inline-flex items-center gap-1 rounded bg-muted/65 px-2 py-0.5 text-xs text-foreground"
+                                    key={g}
+                                    className="inline-flex items-center rounded bg-muted/65 px-2 py-0.5 text-xs text-foreground"
                                   >
-                                    <span>{g.name}</span>
-                                    <span className="font-mono text-muted-foreground tabular-nums">
-                                      ×{formatRatio(g.rate_multiplier)}
-                                    </span>
+                                    {g}
                                   </span>
                                 ))}
-                                {selectedChannelID != null ? (
-                                  <AccountGroupsPopover
-                                    channelId={selectedChannelID}
-                                    account={acc}
-                                    allGroups={sub2Groups}
-                                    canWrite={Boolean(workspace?.can_write)}
-                                    writeDisabledReason={workspace?.write_disabled_reason}
-                                    onUpdated={onReloadWorkspace}
-                                  />
-                                ) : null}
                               </div>
-                            ))}
-                          </div>
-                        )}
-                      </TableCell>
+                            ) : (
+                              <span className="text-sm text-muted-foreground">—</span>
+                            )
+                          ) : (item.linked_accounts ?? []).length === 0 ? (
+                            <span className="text-sm text-muted-foreground">—</span>
+                          ) : (
+                            <div className="space-y-1">
+                              {(item.linked_accounts ?? []).map((acc) => (
+                                <div key={acc.id} className="flex flex-wrap items-center gap-1.5">
+                                  {(acc.groups ?? []).map((g) => (
+                                    <span
+                                      key={g.id}
+                                      className="inline-flex items-center gap-1 rounded bg-muted/65 px-2 py-0.5 text-xs text-foreground"
+                                    >
+                                      <span>{g.name}</span>
+                                      <span className="font-mono text-muted-foreground tabular-nums">
+                                        ×{formatRatio(g.rate_multiplier)}
+                                      </span>
+                                    </span>
+                                  ))}
+                                  {selectedChannelID != null ? (
+                                    <AccountGroupsPopover
+                                      channelId={selectedChannelID}
+                                      account={acc}
+                                      allGroups={sub2Groups}
+                                      canWrite={Boolean(workspace?.can_write)}
+                                      writeDisabledReason={workspace?.write_disabled_reason}
+                                      onUpdated={onReloadWorkspace}
+                                    />
+                                  ) : null}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </TableCell>
+                      ) : null}
 
                       <TableCell className="text-right align-middle">
                         <div className="inline-flex items-center justify-end gap-0.5">
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="size-7 text-muted-foreground hover:text-foreground"
+                            title="侧栏速览（支持 [ / ] 连续翻阅）"
+                            aria-label={`查看密钥 ${item.name} 详情`}
+                            onClick={() => setInspectedKeyID(item.id)}
+                          >
+                            <PanelRightOpen className="size-3.5" />
+                          </Button>
                           {newAPI && onOpenNewAPILink ? (
                             <Button
                               type="button"
@@ -976,6 +1123,212 @@ export function ChannelKeysTableCard({
         )}
       </CardContent>
       {confirmDialog}
+
+      <UiDrawer
+        open={inspectedItem !== null}
+        onOpenChange={(open) => {
+          if (!open) setInspectedKeyID(null)
+        }}
+        title={inspectedItem ? inspectedItem.name : "密钥详情"}
+        pager={
+          inspectedItem
+            ? {
+                current: inspectedIndex + 1,
+                total: filteredItems.length,
+                prevLabel: "上一条",
+                nextLabel: "下一条",
+                hasPrev: inspectedIndex > 0,
+                hasNext: inspectedIndex < filteredItems.length - 1,
+              }
+            : undefined
+        }
+        onPrev={() => {
+          if (inspectedIndex > 0) setInspectedKeyID(filteredItems[inspectedIndex - 1].id)
+        }}
+        onNext={() => {
+          if (inspectedIndex >= 0 && inspectedIndex < filteredItems.length - 1) {
+            setInspectedKeyID(filteredItems[inspectedIndex + 1].id)
+          }
+        }}
+        footer={
+          inspectedItem ? (
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="border-danger/35 text-danger hover:bg-danger/10"
+                onClick={() => {
+                  const target = inspectedItem
+                  setInspectedKeyID(null)
+                  onOpenDelete(target)
+                }}
+              >
+                <Trash2 className="mr-1.5 size-3.5" />
+                删除密钥
+              </Button>
+              <div className="flex items-center gap-2">
+                {!newAPI && !inspectedItem.synced_to_sub2api ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!workspace?.can_write}
+                    onClick={() => {
+                      const target = inspectedItem
+                      setInspectedKeyID(null)
+                      onOpenSyncExisting(target)
+                    }}
+                  >
+                    <Send className="mr-1.5 size-3.5" />
+                    发往 Sub2API
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    const target = inspectedItem
+                    setInspectedKeyID(null)
+                    onOpenEdit(target)
+                  }}
+                >
+                  <Pencil className="mr-1.5 size-3.5" />
+                  编辑密钥
+                </Button>
+              </div>
+            </div>
+          ) : undefined
+        }
+      >
+        {inspectedItem ? (() => {
+          const dMeta = statusDotMeta(inspectedItem.status)
+          const dGroup =
+            inspectedItem.group_name ||
+            inspectedItem.group ||
+            (inspectedItem.group_id != null ? `#${inspectedItem.group_id}` : "—")
+          const dSecret = revealedKeys[inspectedItem.id]
+          const dRevealing = revealingID === inspectedItem.id
+          return (
+            <div className="space-y-4 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <UiBadge
+                  variant="dot"
+                  tone={
+                    inspectedItem.status === "active"
+                      ? "success"
+                      : dMeta.dotCls.includes("warning")
+                        ? "warning"
+                        : "neutral"
+                  }
+                >
+                  {dMeta.label}
+                </UiBadge>
+                {inspectedItem.group_ratio > 0 ? (
+                  <UiBadge variant="quiet" mono>
+                    倍率 {formatRatio(inspectedItem.group_ratio)}×
+                  </UiBadge>
+                ) : null}
+                {inspectedItem.dual_gateway_shared ? (
+                  <UiBadge variant="dot" tone="warning">
+                    双主站共用
+                  </UiBadge>
+                ) : null}
+              </div>
+
+              <div className="space-y-1.5 rounded-lg border border-border/75 bg-muted/20 p-3">
+                <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                  <span>密钥值</span>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2 text-xs"
+                      disabled={dRevealing}
+                      onClick={() => onToggleReveal(inspectedItem)}
+                    >
+                      {dRevealing ? <Loader2 className="mr-1 size-3 animate-spin" /> : dSecret ? <EyeOff className="mr-1 size-3" /> : <Eye className="mr-1 size-3" />}
+                      {dSecret ? "隐藏" : "显示"}
+                    </Button>
+                    <CopyButton
+                      size="icon"
+                      variant="ghost"
+                      className="size-6"
+                      title="复制完整密钥"
+                      copiedTitle="已复制完整密钥"
+                      ariaLabel="复制完整密钥"
+                      onCopy={() => onCopyKey(inspectedItem)}
+                    />
+                  </div>
+                </div>
+                <p className="break-all font-mono text-[13px] text-foreground select-all">
+                  {dSecret || maskDisplayKey(inspectedItem)}
+                </p>
+              </div>
+
+              <dl className="grid grid-cols-2 gap-3 rounded-lg border border-border/75 p-3">
+                <div>
+                  <dt className="text-muted-foreground">上游分组</dt>
+                  <dd className="mt-1 font-medium text-foreground">{dGroup}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">额度与到期</dt>
+                  <dd className="mt-1 font-medium text-foreground tabular-nums">{formatQuotaAndExpiry(inspectedItem)}</dd>
+                </div>
+                {inspectedItem.group_description ? (
+                  <div className="col-span-2">
+                    <dt className="text-muted-foreground">分组说明</dt>
+                    <dd className="mt-1 text-foreground">{inspectedItem.group_description}</dd>
+                  </div>
+                ) : null}
+              </dl>
+
+              <div className="space-y-2 rounded-lg border border-border/75 p-3">
+                <h4 className="font-medium text-foreground">
+                  {newAPI ? "关联 NewAPI 渠道" : "关联 Sub2API 账号"}
+                </h4>
+                {newAPI ? (
+                  (inspectedItem.linked_newapi_channels ?? []).length > 0 ? (
+                    <div className="space-y-1.5">
+                      {(inspectedItem.linked_newapi_channels ?? []).map((lc) => (
+                        <div key={lc.id} className="flex items-center justify-between gap-2 rounded bg-muted/40 px-2.5 py-1.5">
+                          <span className="font-mono text-foreground">#{lc.id} {lc.name}</span>
+                          {lc.match_source ? <span className="text-muted-foreground">{lc.match_source}</span> : null}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-muted-foreground">尚未关联 NewAPI 渠道</p>
+                  )
+                ) : (inspectedItem.linked_accounts ?? []).length > 0 ? (
+                  <div className="space-y-2">
+                    {(inspectedItem.linked_accounts ?? []).map((acc) => (
+                      <div key={acc.id} className="space-y-1 rounded bg-muted/40 px-2.5 py-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-medium text-foreground">#{acc.id} {acc.name}</span>
+                          <span className="text-muted-foreground">{acc.platform}</span>
+                        </div>
+                        {(acc.groups ?? []).length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {(acc.groups ?? []).map((g) => (
+                              <span key={g.id} className="rounded bg-background/80 px-1.5 py-0.5 text-[11px] text-foreground">
+                                {g.name} ×{formatRatio(g.rate_multiplier)}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground">尚未接入 Sub2API</p>
+                )}
+              </div>
+            </div>
+          )
+        })() : null}
+      </UiDrawer>
 
       <Dialog open={fillDialogOpen} onOpenChange={(next) => !fillSubmitting && setFillDialogOpen(next)}>
         <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-lg">
