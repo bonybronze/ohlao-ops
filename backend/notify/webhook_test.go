@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/outbound"
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/outbound"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 )
 
 func TestWebhookOpsBotFormatAndHeaders(t *testing.T) {

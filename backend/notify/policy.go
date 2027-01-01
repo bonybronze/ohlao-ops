@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 )
 
 // Policy 通知去抖策略。所有字段都是面向"少烦用户"取向：

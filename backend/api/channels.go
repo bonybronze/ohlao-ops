@@ -15,11 +15,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/channel"
-	"github.com/bejix/upstream-ops/backend/connector"
-	"github.com/bejix/upstream-ops/backend/controlplane"
-	"github.com/bejix/upstream-ops/backend/progress"
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/channel"
+	"github.com/ohlao/ohlao-ops/backend/connector"
+	"github.com/ohlao/ohlao-ops/backend/controlplane"
+	"github.com/ohlao/ohlao-ops/backend/progress"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 )
 

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/monitor"
-	"github.com/bejix/upstream-ops/backend/progress"
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/monitor"
+	"github.com/ohlao/ohlao-ops/backend/progress"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 )
 

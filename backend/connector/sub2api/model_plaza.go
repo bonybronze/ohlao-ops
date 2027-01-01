@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/bejix/upstream-ops/backend/connector"
+	"github.com/ohlao/ohlao-ops/backend/connector"
 )
 
 type plazaPage struct {
@@ -75,22 +75,22 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 		Groups      []struct {
 			plazaPage
 			ID                        int64   `json:"id"`
-			Name           string  `json:"name"`
-			Description    string  `json:"description"`
-			Platform       string  `json:"platform"`
-			RateMultiplier float64 `json:"rate_multiplier"`
-			SubscriptionType string `json:"subscription_type"`
-			PeakRateEnabled  bool   `json:"peak_rate_enabled"`
-			PeakStart        string `json:"peak_start"`
-			PeakEnd          string `json:"peak_end"`
-			PeakRateMultiplier float64 `json:"peak_rate_multiplier"`
-			IsExclusive      bool    `json:"is_exclusive"`
-			ImageRateIndependent bool `json:"image_rate_independent"`
-			ImageRateMultiplier  float64 `json:"image_rate_multiplier"`
-			VideoRateIndependent bool `json:"video_rate_independent"`
-			VideoRateMultiplier  float64 `json:"video_rate_multiplier"`
-			LongContextPricingEnabled bool `json:"long_context_pricing_enabled"`
-			Models         []struct {
+			Name                      string  `json:"name"`
+			Description               string  `json:"description"`
+			Platform                  string  `json:"platform"`
+			RateMultiplier            float64 `json:"rate_multiplier"`
+			SubscriptionType          string  `json:"subscription_type"`
+			PeakRateEnabled           bool    `json:"peak_rate_enabled"`
+			PeakStart                 string  `json:"peak_start"`
+			PeakEnd                   string  `json:"peak_end"`
+			PeakRateMultiplier        float64 `json:"peak_rate_multiplier"`
+			IsExclusive               bool    `json:"is_exclusive"`
+			ImageRateIndependent      bool    `json:"image_rate_independent"`
+			ImageRateMultiplier       float64 `json:"image_rate_multiplier"`
+			VideoRateIndependent      bool    `json:"video_rate_independent"`
+			VideoRateMultiplier       float64 `json:"video_rate_multiplier"`
+			LongContextPricingEnabled bool    `json:"long_context_pricing_enabled"`
+			Models                    []struct {
 				Name            string          `json:"name"`
 				Platform        string          `json:"platform"`
 				Pricing         json.RawMessage `json:"pricing"`
@@ -143,24 +143,24 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 				entry.Pricing["peak_rate_multiplier"] = g.PeakRateMultiplier
 			}
 			entry.Raw = map[string]any{
-				"pricing": entry.Pricing,
+				"pricing":          entry.Pricing,
 				"official_pricing": entry.Official,
 				"group": map[string]any{
-					"id":                          g.ID,
-					"name":                        g.Name,
-					"description":                 g.Description,
-					"platform":                    g.Platform,
-					"rate_multiplier":             g.RateMultiplier,
-					"subscription_type":           g.SubscriptionType,
-					"peak_rate_enabled":           g.PeakRateEnabled,
-					"peak_start":                  g.PeakStart,
-					"peak_end":                    g.PeakEnd,
-					"peak_rate_multiplier":        g.PeakRateMultiplier,
-					"is_exclusive":                g.IsExclusive,
-					"image_rate_independent":      g.ImageRateIndependent,
-					"image_rate_multiplier":       g.ImageRateMultiplier,
-					"video_rate_independent":      g.VideoRateIndependent,
-					"video_rate_multiplier":       g.VideoRateMultiplier,
+					"id":                           g.ID,
+					"name":                         g.Name,
+					"description":                  g.Description,
+					"platform":                     g.Platform,
+					"rate_multiplier":              g.RateMultiplier,
+					"subscription_type":            g.SubscriptionType,
+					"peak_rate_enabled":            g.PeakRateEnabled,
+					"peak_start":                   g.PeakStart,
+					"peak_end":                     g.PeakEnd,
+					"peak_rate_multiplier":         g.PeakRateMultiplier,
+					"is_exclusive":                 g.IsExclusive,
+					"image_rate_independent":       g.ImageRateIndependent,
+					"image_rate_multiplier":        g.ImageRateMultiplier,
+					"video_rate_independent":       g.VideoRateIndependent,
+					"video_rate_multiplier":        g.VideoRateMultiplier,
 					"long_context_pricing_enabled": g.LongContextPricingEnabled,
 				},
 			}

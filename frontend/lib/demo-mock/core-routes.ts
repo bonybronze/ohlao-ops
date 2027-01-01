@@ -9,6 +9,7 @@ import type {
 import {
   DEMO_BUSINESS_CHANNELS,
   DEMO_CHANNELS,
+  DEMO_OPERATION_AUDIT_LOGS,
   DEMO_OWNED_SITES,
   DEMO_SYSTEM_CONFIG_RESPONSE,
   DEMO_UNHANDLED,
@@ -68,6 +69,36 @@ export function handleDemoCoreGet<T>(pathname: string, params: URLSearchParams):
       database_dsn_configured: true,
       database_dsn_from_env: false,
       write_disabled: false,
+    } as T
+  }
+  if (pathname === "/security/audit-logs") {
+    const page = Math.max(1, Number(params.get("page") || 1))
+    const pageSize = Math.max(1, Math.min(100, Number(params.get("page_size") || 20)))
+    const action = (params.get("action") || "").trim().toLowerCase()
+    const status = (params.get("status") || "").trim().toLowerCase()
+    const q = (params.get("q") || "").trim().toLowerCase()
+    const filtered = DEMO_OPERATION_AUDIT_LOGS.filter((item) => {
+      if (action) {
+        if (action.endsWith("*")) {
+          if (!item.action.toLowerCase().startsWith(action.slice(0, -1))) return false
+        } else if (item.action.toLowerCase() !== action) {
+          return false
+        }
+      }
+      if (status === "success" && !item.success) return false
+      if (status === "failed" && item.success) return false
+      if (q) {
+        const hay = `${item.actor} ${item.action} ${item.path} ${item.summary} ${item.client_ip}`.toLowerCase()
+        if (!hay.includes(q)) return false
+      }
+      return true
+    })
+    const start = (page - 1) * pageSize
+    return {
+      items: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+      page,
+      page_size: pageSize,
     } as T
   }
   if (pathname === "/settings/config") {

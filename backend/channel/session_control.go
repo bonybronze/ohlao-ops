@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/connector"
-	"github.com/bejix/upstream-ops/backend/progress"
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/connector"
+	"github.com/ohlao/ohlao-ops/backend/progress"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 )
 
 // SessionCheckTTL bounds how frequently a valid in-memory/stored session

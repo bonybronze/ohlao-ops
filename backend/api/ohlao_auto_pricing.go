@@ -14,9 +14,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/notify"
-	"github.com/bejix/upstream-ops/backend/storage"
-	"github.com/bejix/upstream-ops/backend/sub2api"
+	"github.com/ohlao/ohlao-ops/backend/notify"
+	"github.com/ohlao/ohlao-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/sub2api"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"

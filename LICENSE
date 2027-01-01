@@ -1,6 +1,9 @@
 MIT License
 
-Copyright (c) 2026 ohlao (OHLao Ops Contributors)
+Copyright (c) 2026-2027 ohlao (OHLao Ops Contributors)
+Portions derived from bejix/upstream-ops (Copyright (c) 2026 bejix, MIT License)
+and worryzyy/upstream-hub (Copyright (c) 2026 worryzyy, MIT License).
+See NOTICE for the complete upstream provenance and license notice.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/config"
-	"github.com/bejix/upstream-ops/backend/outbound"
+	"github.com/ohlao/ohlao-ops/backend/config"
+	"github.com/ohlao/ohlao-ops/backend/outbound"
 	"github.com/gin-gonic/gin"
 )
 
@@ -131,8 +131,10 @@ func getSettingsConfig(c *gin.Context, d *Deps) {
 	}
 	authEnvironment := config.AuthEnvironmentOverrides()
 	cfg.Auth.PasswordConfigured = cfg.Auth.Password != "" || authEnvironment["password"] != ""
+	cfg.Auth.ViewerPasswordConfigured = cfg.Auth.ViewerPassword != "" || authEnvironment["viewerPassword"] != ""
 	cfg.Auth.TokenSecretConfigured = cfg.Auth.TokenSecret != "" || authEnvironment["tokenSecret"] != ""
 	cfg.Auth.Password = ""
+	cfg.Auth.ViewerPassword = ""
 	cfg.Auth.TokenSecret = ""
 	cfg.Proxy.PasswordConfigured = cfg.Proxy.Password != ""
 	cfg.Proxy.Password = ""
@@ -202,6 +204,12 @@ func saveSettingsConfig(c *gin.Context, d *Deps) {
 	if authEnvironment["password"] != "" || in.Auth.Password == "" {
 		in.Auth.Password = cfg.Auth.Password
 	}
+	if authEnvironment["viewerUsername"] != "" {
+		in.Auth.ViewerUsername = cfg.Auth.ViewerUsername
+	}
+	if authEnvironment["viewerPassword"] != "" || in.Auth.ViewerPassword == "" {
+		in.Auth.ViewerPassword = cfg.Auth.ViewerPassword
+	}
 	if authEnvironment["tokenSecret"] != "" || in.Auth.TokenSecret == "" {
 		in.Auth.TokenSecret = cfg.Auth.TokenSecret
 	}
@@ -209,6 +217,7 @@ func saveSettingsConfig(c *gin.Context, d *Deps) {
 		in.Auth.SessionTTLHours = cfg.Auth.SessionTTLHours
 	}
 	in.Auth.PasswordConfigured = false
+	in.Auth.ViewerPasswordConfigured = false
 	in.Auth.TokenSecretConfigured = false
 	cfg.Auth = in.Auth
 	existingCPUGuard := cfg.Scheduler.CPUGuard.WithDefaults()

@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/captcha"
-	"github.com/bejix/upstream-ops/backend/connector"
-	"github.com/bejix/upstream-ops/backend/progress"
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/captcha"
+	"github.com/ohlao/ohlao-ops/backend/connector"
+	"github.com/ohlao/ohlao-ops/backend/progress"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 )
 
 func (s *Service) Resolve(ctx context.Context, c *storage.Channel) (*connector.Channel, error) {

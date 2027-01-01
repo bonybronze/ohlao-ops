@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bejix/upstream-ops/backend/connector"
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/connector"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 )
 
 var ErrUnassignedKey = errors.New("当前渠道未分配此 Key")

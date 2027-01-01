@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api"
-import type { SecurityOverviewResponse, SecurityPolicy } from "@/lib/api-types"
+import type { OperationAuditLogPage, SecurityOverviewResponse, SecurityPolicy } from "@/lib/api-types"
 
 export function scanSecurityOverview(
   windowKey: string,
@@ -28,4 +28,23 @@ export function updateSecurityPolicy(
     method: "PUT",
     body: JSON.stringify(policy),
   })
+}
+
+export function fetchOperationAuditLogs(params: {
+  page?: number
+  pageSize?: number
+  action?: string
+  status?: string
+  actor?: string
+  q?: string
+}): Promise<OperationAuditLogPage> {
+  const qs = new URLSearchParams()
+  if (params.page) qs.set("page", String(params.page))
+  if (params.pageSize) qs.set("page_size", String(params.pageSize))
+  if (params.action) qs.set("action", params.action)
+  if (params.status) qs.set("status", params.status)
+  if (params.actor) qs.set("actor", params.actor)
+  if (params.q) qs.set("q", params.q)
+  const suffix = qs.toString() ? `?${qs.toString()}` : ""
+  return apiFetch<OperationAuditLogPage>(`/security/audit-logs${suffix}`)
 }

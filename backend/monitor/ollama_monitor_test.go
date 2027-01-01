@@ -10,11 +10,11 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/bejix/upstream-ops/backend/channel"
-	_ "github.com/bejix/upstream-ops/backend/connector/ollama"
-	"github.com/bejix/upstream-ops/backend/crypto"
-	"github.com/bejix/upstream-ops/backend/notify"
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/channel"
+	_ "github.com/ohlao/ohlao-ops/backend/connector/ollama"
+	"github.com/ohlao/ohlao-ops/backend/crypto"
+	"github.com/ohlao/ohlao-ops/backend/notify"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 )
 
 func TestRefreshBalanceOllamaPersistsDetailAndSkipsUnsupportedCosts(t *testing.T) {

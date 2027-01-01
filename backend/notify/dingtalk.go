@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/outbound"
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/outbound"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 	"github.com/go-resty/resty/v2"
 )
 

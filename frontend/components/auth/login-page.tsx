@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react"
-import { Activity, AlertCircle, ArrowRight, Check, Eye, EyeOff, Loader2, ReceiptText, ShieldCheck } from "lucide-react"
+import { Activity, AlertCircle, ArrowLeft, ArrowRight, Check, Eye, EyeOff, KeyRound, Loader2, ReceiptText, ShieldCheck } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -23,6 +23,10 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
   const [succeeded, setSucceeded] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  const [totpRequired, setTotpRequired] = useState(false)
+  const [totpCode, setTotpCode] = useState("")
+  const [recoveryCode, setRecoveryCode] = useState("")
+  const [useRecoveryMode, setUseRecoveryMode] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const appTitle = appVersion.data?.title?.trim() || "OPS"
 
@@ -44,12 +48,22 @@ export function LoginPage() {
     setError(null)
     setSubmitting(true)
     try {
-      await login(username.trim(), password, rememberMe)
+      const secondFactor = totpRequired
+        ? useRecoveryMode
+          ? { recoveryCode: recoveryCode.trim() }
+          : { totpCode: totpCode.trim() }
+        : undefined
+      const result = await login(username.trim(), password, rememberMe, secondFactor)
+      if (result?.requiresTotp) {
+        setTotpRequired(true)
+        setError(null)
+        return
+      }
       setSucceeded(true)
     } catch (err) {
       const e = err as ApiError
       if (e.status === 401) {
-        setError("账号或密码错误")
+        setError(totpRequired ? (useRecoveryMode ? "恢复码无效或已使用" : "动态验证码错误或已过期") : "账号或密码错误")
       } else {
         setError(e.message || "登录失败")
       }
@@ -141,64 +155,139 @@ export function LoginPage() {
               </div>
             ) : null}
             <form onSubmit={handleSubmit} className={`space-y-4 ${error ? "ops-login-shake" : ""}`}>
-              <div className="space-y-2">
-                <Label htmlFor="username">账号</Label>
-                <Input
-                  id="username"
-                  name="username"
-                  autoComplete="username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  aria-invalid={Boolean(error)}
-                  required
-                  disabled={submitting}
-                  placeholder="输入账号"
-                  className="ops-login-input h-11"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">密码</Label>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="ops-login-input h-11 pr-10" placeholder="输入密码"
-                    aria-invalid={Boolean(error)}
-                    required
-                    disabled={submitting}
-                  />
-                  <button
-                    type="button"
-                    aria-label={showPassword ? "隐藏密码" : "显示密码"}
-                    aria-pressed={showPassword}
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 flex w-10 cursor-pointer items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                  </button>
+              {totpRequired ? (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-2 ops-radius border border-brand/25 bg-brand/[0.06] px-3 py-2.5 text-xs">
+                    <div className="flex items-center gap-2 text-foreground">
+                      <KeyRound className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
+                      <span>已开启双因素认证（{username.trim()}）</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTotpRequired(false)
+                        setTotpCode("")
+                        setRecoveryCode("")
+                        setUseRecoveryMode(false)
+                        setError(null)
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      <ArrowLeft className="size-3" aria-hidden="true" />
+                      返回
+                    </button>
+                  </div>
+
+                  {useRecoveryMode ? (
+                    <div className="space-y-2">
+                      <Label htmlFor="recovery-code">一次性恢复码</Label>
+                      <Input
+                        id="recovery-code"
+                        name="recovery_code"
+                        autoComplete="one-time-code"
+                        value={recoveryCode}
+                        onChange={(e) => setRecoveryCode(e.target.value)}
+                        aria-invalid={Boolean(error)}
+                        required
+                        disabled={submitting}
+                        placeholder="XXXX-XXXX-XX"
+                        className="ops-login-input h-11 font-mono"
+                      />
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <Label htmlFor="totp-code">6 位动态验证码</Label>
+                      <Input
+                        id="totp-code"
+                        name="totp_code"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        value={totpCode}
+                        onChange={(e) => setTotpCode(e.target.value)}
+                        aria-invalid={Boolean(error)}
+                        required
+                        disabled={submitting}
+                        placeholder="输入验证器 6 位数字"
+                        className="ops-login-input h-11 font-mono tracking-widest"
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUseRecoveryMode((prev) => !prev)
+                        setError(null)
+                      }}
+                      className="cursor-pointer text-xs text-brand hover:underline"
+                    >
+                      {useRecoveryMode ? "改用 6 位动态验证码" : "无法使用验证器？改用恢复码"}
+                    </button>
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <Checkbox
-                  id="remember-me"
-                  name="remember_me"
-                  checked={rememberMe}
-                  onCheckedChange={(checked) => setRememberMe(checked === true)}
-                  disabled={submitting}
-                  aria-describedby="remember-me-description"
-                  className="mt-0.5"
-                />
-                <div className="space-y-1">
-                  <Label htmlFor="remember-me" className="cursor-pointer">记住密码</Label>
-                  <p id="remember-me-description" className="text-xs text-muted-foreground">
-                    在此设备上保持登录 30 天
-                  </p>
-                </div>
-              </div>
+              ) : (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="username">账号</Label>
+                    <Input
+                      id="username"
+                      name="username"
+                      autoComplete="username"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      aria-invalid={Boolean(error)}
+                      required
+                      disabled={submitting}
+                      placeholder="输入账号"
+                      className="ops-login-input h-11"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="password">密码</Label>
+                    <div className="relative">
+                      <Input
+                        id="password"
+                        name="password"
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="current-password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="ops-login-input h-11 pr-10" placeholder="输入密码"
+                        aria-invalid={Boolean(error)}
+                        required
+                        disabled={submitting}
+                      />
+                      <button
+                        type="button"
+                        aria-label={showPassword ? "隐藏密码" : "显示密码"}
+                        aria-pressed={showPassword}
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        className="absolute inset-y-0 right-0 flex w-10 cursor-pointer items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2.5">
+                    <Checkbox
+                      id="remember-me"
+                      name="remember_me"
+                      checked={rememberMe}
+                      onCheckedChange={(checked) => setRememberMe(checked === true)}
+                      disabled={submitting}
+                      aria-describedby="remember-me-description"
+                      className="mt-0.5"
+                    />
+                    <div className="space-y-1">
+                      <Label htmlFor="remember-me" className="cursor-pointer">记住密码</Label>
+                      <p id="remember-me-description" className="text-xs text-muted-foreground">
+                        在此设备上保持登录 30 天
+                      </p>
+                    </div>
+                  </div>
+                </>
+              )}
               {error ? (
                 <div
                   role="alert"
@@ -217,11 +306,11 @@ export function LoginPage() {
                 ) : submitting ? (
                   <>
                     <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                    <span>登录中…</span>
+                    <span>{totpRequired ? "校验中…" : "登录中…"}</span>
                   </>
                 ) : (
                   <>
-                    <span>登录</span>
+                    <span>{totpRequired ? "验证并登录" : "登录"}</span>
                     <ArrowRight className="size-4 ops-login-arrow" aria-hidden="true" />
                   </>
                 )}

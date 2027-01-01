@@ -6,8 +6,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/bejix/upstream-ops/backend/auth"
-	"github.com/bejix/upstream-ops/backend/global"
+	"github.com/ohlao/ohlao-ops/backend/auth"
+	"github.com/ohlao/ohlao-ops/backend/global"
 	"github.com/gin-gonic/gin"
 )
 

@@ -16,6 +16,10 @@ import {
   readDemoSessionToken,
 } from "./fixtures"
 
+let demoTotpEnabled = false
+let demoTotpEnabledAt = ""
+let demoTotpRecoveryRemaining = 0
+
 export function handleDemoMutation<T>(pathname: string, method: string, options: RequestInit): T | typeof DEMO_UNHANDLED {
   // Auth endpoints (enforces interactive demo login from LoginPage)
   if (pathname === "/auth/login" && method === "POST") {
@@ -35,6 +39,8 @@ export function handleDemoMutation<T>(pathname: string, method: string, options:
     return {
       token: DEMO_AUTH_TOKEN,
       username: DEMO_AUTH_USERNAME,
+      role: "admin",
+      totp_enabled: demoTotpEnabled,
       auth_disabled: false,
       expires_at: Math.floor(Date.now() / 1000) + 86400 * 30,
     } as T
@@ -47,7 +53,75 @@ export function handleDemoMutation<T>(pathname: string, method: string, options:
     if (token !== DEMO_AUTH_TOKEN) {
       throw demoUnauthorizedError("未登录演示账号")
     }
-    return { username: DEMO_AUTH_USERNAME, auth_disabled: false } as T
+    return {
+      username: DEMO_AUTH_USERNAME,
+      role: "admin",
+      totp_enabled: demoTotpEnabled,
+      viewer_configured: true,
+      viewer_username: "viewer",
+      auth_disabled: false,
+    } as T
+  }
+  if (pathname === "/auth/totp/status" && method === "GET") {
+    return {
+      enabled: demoTotpEnabled,
+      pending_setup: false,
+      issuer: "OPS",
+      account: DEMO_AUTH_USERNAME,
+      enabled_at: demoTotpEnabledAt || undefined,
+      recovery_remaining: demoTotpRecoveryRemaining,
+      viewer_configured: true,
+      viewer_username: "viewer",
+    } as T
+  }
+  if (pathname === "/auth/totp/setup" && method === "POST") {
+    return {
+      secret: "JBSWY3DPEHPK3PXP",
+      otpauth_uri: "otpauth://totp/OPS:demo?secret=JBSWY3DPEHPK3PXP&issuer=OPS&digits=6&period=30",
+      issuer: "OPS",
+      account: DEMO_AUTH_USERNAME,
+    } as T
+  }
+  if (pathname === "/auth/totp/enable" && method === "POST") {
+    demoTotpEnabled = true
+    demoTotpEnabledAt = new Date().toISOString()
+    demoTotpRecoveryRemaining = 8
+    return {
+      enabled: true,
+      recovery_codes: [
+        "DEMO-1A2B-3C",
+        "DEMO-4D5E-6F",
+        "DEMO-7G8H-9J",
+        "DEMO-2K3M-4N",
+        "DEMO-5P6Q-7R",
+        "DEMO-8S9T-2V",
+        "DEMO-3W4X-5Y",
+        "DEMO-6Z7A-8B",
+      ],
+      recovery_remaining: 8,
+    } as T
+  }
+  if (pathname === "/auth/totp/disable" && method === "POST") {
+    demoTotpEnabled = false
+    demoTotpEnabledAt = ""
+    demoTotpRecoveryRemaining = 0
+    return { enabled: false } as T
+  }
+  if (pathname === "/auth/totp/regenerate-recovery" && method === "POST") {
+    demoTotpRecoveryRemaining = 8
+    return {
+      recovery_codes: [
+        "NEW1-1A2B-3C",
+        "NEW2-4D5E-6F",
+        "NEW3-7G8H-9J",
+        "NEW4-2K3M-4N",
+        "NEW5-5P6Q-7R",
+        "NEW6-8S9T-2V",
+        "NEW7-3W4X-5Y",
+        "NEW8-6Z7A-8B",
+      ],
+      recovery_remaining: 8,
+    } as T
   }
 
   const keyModels = pathname.match(/^\/ohlao\/key-hub\/keys\/(\d+\/\d+)\/models$/)

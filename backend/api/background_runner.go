@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/notify"
-	"github.com/bejix/upstream-ops/backend/sub2api"
+	"github.com/ohlao/ohlao-ops/backend/notify"
+	"github.com/ohlao/ohlao-ops/backend/sub2api"
 )
 
 // BackgroundRunner exposes a cohesive lifecycle facade for appserver,

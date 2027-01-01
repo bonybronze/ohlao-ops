@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/auth"
-	"github.com/bejix/upstream-ops/backend/crypto"
-	"github.com/bejix/upstream-ops/backend/notify"
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/auth"
+	"github.com/ohlao/ohlao-ops/backend/crypto"
+	"github.com/ohlao/ohlao-ops/backend/notify"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 )
 
 func openTestSecurityDB(t *testing.T) (*storage.SecurityStore, *storage.Channels, *notify.Dispatcher) {

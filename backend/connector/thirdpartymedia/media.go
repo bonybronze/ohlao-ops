@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/connector"
+	"github.com/ohlao/ohlao-ops/backend/connector"
 	"github.com/go-resty/resty/v2"
 )
 

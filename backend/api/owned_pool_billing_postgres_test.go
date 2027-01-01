@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 )
 
 func TestOwnedPoolBillingPostgres(t *testing.T) {

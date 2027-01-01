@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/auth"
-	"github.com/bejix/upstream-ops/backend/config"
-	"github.com/bejix/upstream-ops/backend/runtimeconfig"
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/auth"
+	"github.com/ohlao/ohlao-ops/backend/config"
+	"github.com/ohlao/ohlao-ops/backend/runtimeconfig"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 )
 

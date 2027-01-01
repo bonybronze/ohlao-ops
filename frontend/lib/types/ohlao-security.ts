@@ -229,3 +229,29 @@ export interface SecurityOverviewResponse {
   posture_checks: SecurityPostureCheck[]
   glossary: SecurityGlossaryEntry[]
 }
+
+export interface OperationAuditLogItem {
+  id: number
+  created_at: string
+  actor: string
+  actor_role: string
+  action: string
+  method: string
+  path: string
+  resource_type: string
+  resource_id: string
+  status_code: number
+  success: boolean
+  client_ip: string
+  user_agent: string
+  duration_ms: number
+  summary: string
+}
+
+export interface OperationAuditLogPage {
+  items: OperationAuditLogItem[]
+  total: number
+  page: number
+  page_size: number
+  pages: number
+}

@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/bejix/upstream-ops/backend/connector"
+	"github.com/ohlao/ohlao-ops/backend/connector"
 )
 
 // mediaModel 是 GET /api/v1/openapi/models 里的一个型号。

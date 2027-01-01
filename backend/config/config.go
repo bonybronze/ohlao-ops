@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
 )
@@ -157,13 +157,16 @@ type SecurityConfig struct {
 // Enabled=true 时 Username/Password 是写死的管理员凭据，TokenSecret 用于签发 HMAC token。
 // 如果 TokenSecret 为空，会回退使用 Security.AppSecret，保证有合理默认。
 type AuthConfig struct {
-	Enabled               bool   `mapstructure:"enabled" yaml:"enabled" json:"enabled"`
-	Username              string `mapstructure:"username" yaml:"username" json:"username"`
-	Password              string `mapstructure:"password" yaml:"password" json:"password"`
-	PasswordConfigured    bool   `mapstructure:"-" yaml:"-" json:"passwordConfigured,omitempty"`
-	TokenSecret           string `mapstructure:"tokenSecret" yaml:"tokenSecret" json:"tokenSecret"`
-	TokenSecretConfigured bool   `mapstructure:"-" yaml:"-" json:"tokenSecretConfigured,omitempty"`
-	SessionTTLHours       int    `mapstructure:"sessionTTLHours" yaml:"sessionTTLHours" json:"sessionTTLHours"`
+	Enabled                  bool   `mapstructure:"enabled" yaml:"enabled" json:"enabled"`
+	Username                 string `mapstructure:"username" yaml:"username" json:"username"`
+	Password                 string `mapstructure:"password" yaml:"password" json:"password"`
+	PasswordConfigured       bool   `mapstructure:"-" yaml:"-" json:"passwordConfigured,omitempty"`
+	ViewerUsername           string `mapstructure:"viewerUsername" yaml:"viewerUsername" json:"viewerUsername"`
+	ViewerPassword           string `mapstructure:"viewerPassword" yaml:"viewerPassword" json:"viewerPassword"`
+	ViewerPasswordConfigured bool   `mapstructure:"-" yaml:"-" json:"viewerPasswordConfigured,omitempty"`
+	TokenSecret              string `mapstructure:"tokenSecret" yaml:"tokenSecret" json:"tokenSecret"`
+	TokenSecretConfigured    bool   `mapstructure:"-" yaml:"-" json:"tokenSecretConfigured,omitempty"`
+	SessionTTLHours          int    `mapstructure:"sessionTTLHours" yaml:"sessionTTLHours" json:"sessionTTLHours"`
 }
 
 type SchedulerConfig struct {
@@ -651,6 +654,8 @@ func AuthEnvironmentOverrides() map[string]string {
 		"enabled":         {"AUTH_ENABLED"},
 		"username":        {"AUTH_USERNAME", "ADMIN_USERNAME"},
 		"password":        {"AUTH_PASSWORD", "ADMIN_PASSWORD"},
+		"viewerUsername":  {"AUTH_VIEWER_USERNAME", "VIEWER_USERNAME"},
+		"viewerPassword":  {"AUTH_VIEWER_PASSWORD", "VIEWER_PASSWORD"},
 		"tokenSecret":     {"AUTH_TOKENSECRET", "AUTH_TOKEN_SECRET"},
 		"sessionTTLHours": {"AUTH_SESSIONTTLHOURS"},
 	}

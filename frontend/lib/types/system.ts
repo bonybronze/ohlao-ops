@@ -10,9 +10,36 @@ export interface SystemAuthConfig {
   username: string
   password: string
   passwordConfigured?: boolean
+  viewerUsername?: string
+  viewerPassword?: string
+  viewerPasswordConfigured?: boolean
   tokenSecret: string
   tokenSecretConfigured?: boolean
   sessionTTLHours: number
+}
+
+export interface TOTPStatusResponse {
+  auth_enabled: boolean
+  enabled: boolean
+  pending: boolean
+  enabled_at?: string | null
+  recovery_remaining: number
+  viewer_configured: boolean
+  viewer_username?: string
+}
+
+export interface TOTPSetupResponse {
+  secret: string
+  otpauth_uri: string
+  issuer: string
+  account: string
+}
+
+export interface TOTPEnableResponse {
+  enabled: boolean
+  enabled_at?: string
+  recovery_codes: string[]
+  recovery_remaining: number
 }
 
 export interface AppConfig {

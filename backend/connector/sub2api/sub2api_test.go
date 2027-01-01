@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/connector"
+	"github.com/ohlao/ohlao-ops/backend/connector"
 )
 
 func TestSetHTTPConfigAppliesUserAgentAndTimeout(t *testing.T) {

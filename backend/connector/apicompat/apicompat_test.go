@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bejix/upstream-ops/backend/connector"
+	"github.com/ohlao/ohlao-ops/backend/connector"
 )
 
 func TestOpenAIModelsAndDeduplication(t *testing.T) {

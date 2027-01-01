@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/config"
-	"github.com/bejix/upstream-ops/backend/outbound"
+	"github.com/ohlao/ohlao-ops/backend/config"
+	"github.com/ohlao/ohlao-ops/backend/outbound"
 )
 
 var s3UploadClient = &http.Client{

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/config"
+	"github.com/ohlao/ohlao-ops/backend/config"
 	"github.com/gin-gonic/gin"
 )
 

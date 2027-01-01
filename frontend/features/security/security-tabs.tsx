@@ -3,6 +3,7 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  ClipboardList,
   Flame,
   ShieldAlert,
   ShieldCheck,
@@ -26,6 +27,7 @@ import type {
   SecurityThreatAlert,
 } from "@/lib/api-types"
 import { severityLabel, severityTone } from "@/features/security/shared"
+import { OperationAuditPanel } from "@/features/security/operation-audit-panel"
 
 export function SecurityDetailTabs({
   activeTab,
@@ -109,6 +111,10 @@ export function SecurityDetailTabs({
           <TabsTrigger value="beginner" className="gap-1.5 px-3 py-1.5 text-xs">
             <BookOpen className="size-3.5" />
             新手体检与 Sub2API 白话百科
+          </TabsTrigger>
+          <TabsTrigger value="ops-audit" className="gap-1.5 px-3 py-1.5 text-xs">
+            <ClipboardList className="size-3.5" />
+            OPS 操作审计
           </TabsTrigger>
         </TabsList>
 
@@ -670,6 +676,10 @@ export function SecurityDetailTabs({
             ) : null}
           </CardContent>
         </Card>
+      </TabsContent>
+      {/* 6. OPS 管理端操作审计 */}
+      <TabsContent value="ops-audit">
+        <OperationAuditPanel />
       </TabsContent>
     </Tabs>
   )

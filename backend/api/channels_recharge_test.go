@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/channel"
-	"github.com/bejix/upstream-ops/backend/connector"
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/channel"
+	"github.com/ohlao/ohlao-ops/backend/connector"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 )
 

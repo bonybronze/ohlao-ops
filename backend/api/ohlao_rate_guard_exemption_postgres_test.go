@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 	"github.com/lib/pq"
 	"gorm.io/gorm"
 )

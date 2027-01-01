@@ -7,7 +7,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 )
 
 func billingInstances(sites []storage.OwnedSite) map[string]*storage.OwnedSite {

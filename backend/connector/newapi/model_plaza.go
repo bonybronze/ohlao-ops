@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bejix/upstream-ops/backend/connector"
+	"github.com/ohlao/ohlao-ops/backend/connector"
 )
 
 type newapiPlazaVendor struct {
@@ -19,23 +19,23 @@ type newapiPlazaVendor struct {
 }
 
 type newapiPlazaItem struct {
-	ModelName              string           `json:"model_name"`
-	Description            string           `json:"description"`
-	Tags                   string           `json:"tags"`
-	DisplayCategory        string           `json:"display_category"`
-	VendorID               int              `json:"vendor_id"`
-	QuotaType              json.RawMessage  `json:"quota_type"`
+	ModelName                string           `json:"model_name"`
+	Description              string           `json:"description"`
+	Tags                     string           `json:"tags"`
+	DisplayCategory          string           `json:"display_category"`
+	VendorID                 int              `json:"vendor_id"`
+	QuotaType                json.RawMessage  `json:"quota_type"`
 	ModelRatio               float64          `json:"model_ratio"`
 	ModelPrice               float64          `json:"model_price"`
 	CompletionRatio          float64          `json:"completion_ratio"`
 	CacheRatio               float64          `json:"cache_ratio"`
-	RequestPriceUnits      float64          `json:"request_price_units"`
-	RequestPriceDisplayUnit string          `json:"request_price_display_unit"`
-	EnableGroups           []string         `json:"enable_groups"`
-	SupportedEndpointTypes []string         `json:"supported_endpoint_types"`
-	BillingMode            string           `json:"billing_mode"`
-	BillingExpr            string           `json:"billing_expr"`
-	BillingUsageSchema     map[string]any   `json:"billing_usage_schema"`
+	RequestPriceUnits        float64          `json:"request_price_units"`
+	RequestPriceDisplayUnit  string           `json:"request_price_display_unit"`
+	EnableGroups             []string         `json:"enable_groups"`
+	SupportedEndpointTypes   []string         `json:"supported_endpoint_types"`
+	BillingMode              string           `json:"billing_mode"`
+	BillingExpr              string           `json:"billing_expr"`
+	BillingUsageSchema       map[string]any   `json:"billing_usage_schema"`
 	DoubaoVideoOutputPricing []map[string]any `json:"doubao_video_output_pricing"`
 }
 
@@ -156,21 +156,21 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 				ModelPrice:      item.ModelPrice,
 				QuotaType:       plazaQuotaType(item.QuotaType),
 				Raw: map[string]any{
-					"model_name":               name,
-					"model_ratio":              item.ModelRatio,
-					"completion_ratio":         item.CompletionRatio,
-					"cache_ratio":              item.CacheRatio,
-					"model_price":              item.ModelPrice,
-					"billing_mode":             item.BillingMode,
-					"billing_expr":             item.BillingExpr,
-					"billing_usage_schema":     item.BillingUsageSchema,
+					"model_name":                  name,
+					"model_ratio":                 item.ModelRatio,
+					"completion_ratio":            item.CompletionRatio,
+					"cache_ratio":                 item.CacheRatio,
+					"model_price":                 item.ModelPrice,
+					"billing_mode":                item.BillingMode,
+					"billing_expr":                item.BillingExpr,
+					"billing_usage_schema":        item.BillingUsageSchema,
 					"doubao_video_output_pricing": item.DoubaoVideoOutputPricing,
-					"request_price_units":      item.RequestPriceUnits,
-					"request_price_display_unit": item.RequestPriceDisplayUnit,
-					"tags":                     item.Tags,
-					"display_category":         item.DisplayCategory,
-					"enable_groups":            item.EnableGroups,
-					"supported_endpoint_types": item.SupportedEndpointTypes,
+					"request_price_units":         item.RequestPriceUnits,
+					"request_price_display_unit":  item.RequestPriceDisplayUnit,
+					"tags":                        item.Tags,
+					"display_category":            item.DisplayCategory,
+					"enable_groups":               item.EnableGroups,
+					"supported_endpoint_types":    item.SupportedEndpointTypes,
 				},
 			}
 			if group != "" {

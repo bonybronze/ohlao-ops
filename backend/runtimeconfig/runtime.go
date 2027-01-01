@@ -7,12 +7,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/auth"
-	"github.com/bejix/upstream-ops/backend/channel"
-	"github.com/bejix/upstream-ops/backend/config"
-	"github.com/bejix/upstream-ops/backend/cpuguard"
-	"github.com/bejix/upstream-ops/backend/notify"
-	"github.com/bejix/upstream-ops/backend/scheduler"
+	"github.com/ohlao/ohlao-ops/backend/auth"
+	"github.com/ohlao/ohlao-ops/backend/channel"
+	"github.com/ohlao/ohlao-ops/backend/config"
+	"github.com/ohlao/ohlao-ops/backend/cpuguard"
+	"github.com/ohlao/ohlao-ops/backend/notify"
+	"github.com/ohlao/ohlao-ops/backend/scheduler"
 	"github.com/gin-gonic/gin"
 )
 
@@ -262,9 +262,11 @@ func buildAuth(cfg config.AuthConfig, securitySecret string) (*auth.Service, err
 	if tokenSecret == "" {
 		tokenSecret = securitySecret
 	}
-	svc, err := auth.New(
+	svc, err := auth.NewWithViewer(
 		cfg.Username,
 		cfg.Password,
+		cfg.ViewerUsername,
+		cfg.ViewerPassword,
 		tokenSecret,
 		time.Duration(cfg.SessionTTLHours)*time.Hour,
 	)

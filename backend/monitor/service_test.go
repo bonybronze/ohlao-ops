@@ -13,14 +13,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/channel"
-	"github.com/bejix/upstream-ops/backend/connector"
-	_ "github.com/bejix/upstream-ops/backend/connector/newapi"
-	_ "github.com/bejix/upstream-ops/backend/connector/sub2api"
-	"github.com/bejix/upstream-ops/backend/crypto"
-	"github.com/bejix/upstream-ops/backend/notify"
-	"github.com/bejix/upstream-ops/backend/outbound"
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/channel"
+	"github.com/ohlao/ohlao-ops/backend/connector"
+	_ "github.com/ohlao/ohlao-ops/backend/connector/newapi"
+	_ "github.com/ohlao/ohlao-ops/backend/connector/sub2api"
+	"github.com/ohlao/ohlao-ops/backend/crypto"
+	"github.com/ohlao/ohlao-ops/backend/notify"
+	"github.com/ohlao/ohlao-ops/backend/outbound"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 	"gorm.io/gorm"
 )
 

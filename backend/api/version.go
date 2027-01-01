@@ -16,10 +16,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/auth"
-	"github.com/bejix/upstream-ops/backend/config"
-	"github.com/bejix/upstream-ops/backend/global"
-	"github.com/bejix/upstream-ops/backend/outbound"
+	"github.com/ohlao/ohlao-ops/backend/auth"
+	"github.com/ohlao/ohlao-ops/backend/config"
+	"github.com/ohlao/ohlao-ops/backend/global"
+	"github.com/ohlao/ohlao-ops/backend/outbound"
 	"github.com/gin-gonic/gin"
 )
 

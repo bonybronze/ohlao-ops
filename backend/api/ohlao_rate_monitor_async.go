@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/sub2api"
+	"github.com/ohlao/ohlao-ops/backend/sub2api"
 	"github.com/gin-gonic/gin"
 )
 

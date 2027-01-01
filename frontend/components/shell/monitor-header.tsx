@@ -86,7 +86,9 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
   const isDarkTheme = resolvedTheme === "dark"
   const location = useLocation()
   const navigate = useNavigate()
-  const { username, authDisabled, logout } = useAuth()
+  const auth = useAuth()
+  const { username, authDisabled, logout } = auth
+  const isViewer = Boolean(auth.isViewer)
   const { openAddSite, openAddPool, openEditSite } = useAddOwnedSite()
   const { selectedInstanceID, selectInstance: setSelectedInstanceID } = useOpsWorkspace()
   const topbarPageSlot = useTopbarPageSlot()
@@ -286,6 +288,16 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
             {crumb.sub || crumb.page}
           </h1>
         </nav>
+        {isViewer ? (
+          <UiBadge
+            variant="dot"
+            tone="warning"
+            className="hidden shrink-0 sm:inline-flex"
+            title="当前以只读观察员登录，禁止修改配置或查看明文密钥"
+          >
+            只读观察员
+          </UiBadge>
+        ) : null}
         {import.meta.env.VITE_DEMO_MODE === "true" ? (
           <UiBadge
             variant="dot"

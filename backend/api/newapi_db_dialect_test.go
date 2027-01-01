@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bejix/upstream-ops/backend/newapiadmin"
+	"github.com/ohlao/ohlao-ops/backend/newapiadmin"
 )
 
 func TestParseNewAPIDatabaseDSNPostgresAndMySQL(t *testing.T) {

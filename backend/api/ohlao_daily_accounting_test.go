@@ -16,11 +16,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/channel"
-	"github.com/bejix/upstream-ops/backend/connector"
-	_ "github.com/bejix/upstream-ops/backend/connector/newapi"
-	_ "github.com/bejix/upstream-ops/backend/connector/sub2api"
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/channel"
+	"github.com/ohlao/ohlao-ops/backend/connector"
+	_ "github.com/ohlao/ohlao-ops/backend/connector/newapi"
+	_ "github.com/ohlao/ohlao-ops/backend/connector/sub2api"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 )
 

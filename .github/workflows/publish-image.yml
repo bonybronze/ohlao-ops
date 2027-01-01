@@ -2,12 +2,15 @@ name: Publish Multi-Arch Container Image
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-*'
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag (SemVer-valid vYY.MDD.N without leading zeros, e.g. v27.101.1)
+        description: Release tag (SemVer-valid vYY.MDD.N or vYY.MDD.N-rc.1, or 'edge' for main preview)
         required: true
         type: string
 
@@ -15,11 +18,15 @@ permissions:
   contents: write
   packages: write
 
+concurrency:
+  group: publish-image-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   verify:
     uses: ./.github/workflows/ci.yml
     with:
-      ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+      ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag != 'edge' && inputs.tag || github.ref }}
 
   publish:
     needs: verify
@@ -29,18 +36,40 @@ jobs:
         with:
           ref: ${{ needs.verify.outputs.source_sha }}
 
-      - name: Verify release tag matches backend/global/version.go and frontend/package.json
+      - name: Classify release channel (stable / prerelease / edge) and validate version
+        id: channel
         env:
-          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || '' }}
+          SOURCE_SHA: ${{ needs.verify.outputs.source_sha }}
         run: |
           set -euo pipefail
-          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::error::Invalid SemVer 2.0.0 release tag: ${RELEASE_TAG} (leading zeros forbidden; use vYY.MDD.N such as v27.101.1 instead of v27.0101.1)" >&2
+          SHORT_SHA="${SOURCE_SHA:0:7}"
+
+          if [[ "$EVENT_NAME" == "push" && "$REF_TYPE" == "branch" && "$REF_NAME" == "main" ]] || [[ "$INPUT_TAG" == "edge" ]]; then
+            echo "kind=edge" >> "$GITHUB_OUTPUT"
+            echo "release_tag=edge" >> "$GITHUB_OUTPUT"
+            echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          RELEASE_TAG="${INPUT_TAG:-$REF_NAME}"
+          if [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            KIND="stable"
+          elif [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-(rc|beta|alpha)\.[1-9][0-9]*$ ]]; then
+            KIND="prerelease"
+          else
+            echo "::error::Invalid SemVer 2.0.0 release tag: ${RELEASE_TAG} (leading zeros forbidden; use vYY.MDD.N or vYY.MDD.N-rc.1)" >&2
             exit 1
           fi
+
+          BASE_VER="${RELEASE_TAG#v}"
+          BASE_VER="${BASE_VER%%-*}"
           APP_VER="$(sed -n 's/^[[:space:]]*VERSION[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' backend/global/version.go | head -n 1)"
-          if [[ "$RELEASE_TAG" != "v${APP_VER}" ]]; then
-            echo "::error::Release tag ${RELEASE_TAG} does not match backend/global/version.go (${APP_VER})" >&2
+          if [[ "$BASE_VER" != "$APP_VER" ]]; then
+            echo "::error::Release tag ${RELEASE_TAG} base (${BASE_VER}) does not match backend/global/version.go (${APP_VER})" >&2
             exit 1
           fi
           if [ -f frontend/package.json ]; then
@@ -50,6 +79,10 @@ jobs:
               exit 1
             fi
           fi
+
+          echo "kind=${KIND}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
@@ -64,15 +97,45 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract metadata
-        id: meta
+      - name: Extract metadata (stable)
+        id: meta_stable
+        if: steps.channel.outputs.kind == 'stable'
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=semver,pattern={{version}},value=${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-            type=semver,pattern=v{{version}},value=${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+            type=semver,pattern={{version}},value=${{ steps.channel.outputs.release_tag }}
+            type=semver,pattern=v{{version}},value=${{ steps.channel.outputs.release_tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.channel.outputs.release_tag }}
+            type=raw,value=stable
+            type=raw,value=latest
+          labels: |
+            org.opencontainers.image.authors=ohlao
+            org.opencontainers.image.vendor=ohlao
+            org.opencontainers.image.revision=${{ needs.verify.outputs.source_sha }}
+
+      - name: Extract metadata (prerelease)
+        id: meta_pre
+        if: steps.channel.outputs.kind == 'prerelease'
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=${{ steps.channel.outputs.release_tag }}
+          labels: |
+            org.opencontainers.image.authors=ohlao
+            org.opencontainers.image.vendor=ohlao
+            org.opencontainers.image.revision=${{ needs.verify.outputs.source_sha }}
+
+      - name: Extract metadata (edge)
+        id: meta_edge
+        if: steps.channel.outputs.kind == 'edge'
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=edge
+            type=raw,value=edge-${{ steps.channel.outputs.short_sha }}
           labels: |
             org.opencontainers.image.authors=ohlao
             org.opencontainers.image.vendor=ohlao
@@ -84,19 +147,26 @@ jobs:
           context: .
           push: true
           platforms: linux/amd64,linux/arm64
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: ${{ steps.meta_stable.outputs.tags || steps.meta_pre.outputs.tags || steps.meta_edge.outputs.tags }}
+          labels: ${{ steps.meta_stable.outputs.labels || steps.meta_pre.outputs.labels || steps.meta_edge.outputs.labels }}
           cache-from: type=gha,scope=ohlao-ops-ghcr
           cache-to: type=gha,mode=max,scope=ohlao-ops-ghcr
 
-      - name: Create or update GitHub Release
+      - name: Create or update GitHub Release (stable / prerelease only)
+        if: steps.channel.outputs.kind != 'edge'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          RELEASE_TAG: ${{ steps.channel.outputs.release_tag }}
+          RELEASE_KIND: ${{ steps.channel.outputs.kind }}
         run: |
           set -euo pipefail
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             echo "GitHub Release ${RELEASE_TAG} already exists."
+          elif [[ "$RELEASE_KIND" == "prerelease" ]]; then
+            gh release create "$RELEASE_TAG" \
+              --title "$RELEASE_TAG" \
+              --generate-notes \
+              --prerelease
           else
             gh release create "$RELEASE_TAG" \
               --title "$RELEASE_TAG" \

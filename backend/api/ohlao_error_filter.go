@@ -1,6 +1,6 @@
 package api
 
-import "github.com/bejix/upstream-ops/backend/sub2api"
+import "github.com/ohlao/ohlao-ops/backend/sub2api"
 
 const (
 	IgnoreErrorClient4xx    = sub2api.IgnoreErrorClient4xx

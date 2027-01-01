@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/outbound"
+	"github.com/ohlao/ohlao-ops/backend/outbound"
 	"github.com/gin-gonic/gin"
 )
 

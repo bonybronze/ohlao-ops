@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/channel"
-	"github.com/bejix/upstream-ops/backend/crypto"
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/channel"
+	"github.com/ohlao/ohlao-ops/backend/crypto"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 )
 
 func TestDailyCollectionRetainsPagesRetriesAndDetectsDeletedHistory(t *testing.T) {

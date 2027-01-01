@@ -15,30 +15,30 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/api"
-	"github.com/bejix/upstream-ops/backend/auth"
-	"github.com/bejix/upstream-ops/backend/channel"
-	"github.com/bejix/upstream-ops/backend/config"
-	"github.com/bejix/upstream-ops/backend/cpuguard"
-	"github.com/bejix/upstream-ops/backend/crypto"
-	"github.com/bejix/upstream-ops/backend/global"
-	"github.com/bejix/upstream-ops/backend/jobs"
-	"github.com/bejix/upstream-ops/backend/logger"
-	"github.com/bejix/upstream-ops/backend/monitor"
-	"github.com/bejix/upstream-ops/backend/notify"
-	"github.com/bejix/upstream-ops/backend/runtimeconfig"
-	"github.com/bejix/upstream-ops/backend/scheduler"
-	"github.com/bejix/upstream-ops/backend/storage"
-	"github.com/bejix/upstream-ops/web"
+	"github.com/ohlao/ohlao-ops/backend/api"
+	"github.com/ohlao/ohlao-ops/backend/auth"
+	"github.com/ohlao/ohlao-ops/backend/channel"
+	"github.com/ohlao/ohlao-ops/backend/config"
+	"github.com/ohlao/ohlao-ops/backend/cpuguard"
+	"github.com/ohlao/ohlao-ops/backend/crypto"
+	"github.com/ohlao/ohlao-ops/backend/global"
+	"github.com/ohlao/ohlao-ops/backend/jobs"
+	"github.com/ohlao/ohlao-ops/backend/logger"
+	"github.com/ohlao/ohlao-ops/backend/monitor"
+	"github.com/ohlao/ohlao-ops/backend/notify"
+	"github.com/ohlao/ohlao-ops/backend/runtimeconfig"
+	"github.com/ohlao/ohlao-ops/backend/scheduler"
+	"github.com/ohlao/ohlao-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/web"
 	"github.com/gin-gonic/gin"
 
 	// Register connector implementations.
-	_ "github.com/bejix/upstream-ops/backend/connector/apicompat"
-	_ "github.com/bejix/upstream-ops/backend/connector/newapi"
-	_ "github.com/bejix/upstream-ops/backend/connector/ollama"
-	_ "github.com/bejix/upstream-ops/backend/connector/sub2api"
-	_ "github.com/bejix/upstream-ops/backend/connector/thirdpartymedia"
-	_ "github.com/bejix/upstream-ops/backend/connector/thirdpartyrelay"
+	_ "github.com/ohlao/ohlao-ops/backend/connector/apicompat"
+	_ "github.com/ohlao/ohlao-ops/backend/connector/newapi"
+	_ "github.com/ohlao/ohlao-ops/backend/connector/ollama"
+	_ "github.com/ohlao/ohlao-ops/backend/connector/sub2api"
+	_ "github.com/ohlao/ohlao-ops/backend/connector/thirdpartymedia"
+	_ "github.com/ohlao/ohlao-ops/backend/connector/thirdpartyrelay"
 )
 
 type Options struct {
@@ -90,16 +90,18 @@ func Run(ctx context.Context, opts Options) error {
 		if tokenSecret == "" {
 			tokenSecret = cfg.Security.AppSecret
 		}
-		authSvc, err = auth.New(
+		authSvc, err = auth.NewWithViewer(
 			cfg.Auth.Username,
 			cfg.Auth.Password,
+			cfg.Auth.ViewerUsername,
+			cfg.Auth.ViewerPassword,
 			tokenSecret,
 			time.Duration(cfg.Auth.SessionTTLHours)*time.Hour,
 		)
 		if err != nil {
 			return fmt.Errorf("init auth failed (set ADMIN_USERNAME / ADMIN_PASSWORD or AUTH_ENABLED=false): %w", err)
 		}
-		log.Info("auth enabled", "username", cfg.Auth.Username)
+		log.Info("auth enabled", "username", cfg.Auth.Username, "viewer_enabled", authSvc.ViewerConfigured())
 	} else {
 		log.Warn(
 			"built-in auth disabled; keep the app behind loopback/reverse-proxy auth or set AUTH_ENABLED=true before direct exposure",
@@ -129,6 +131,7 @@ func Run(ctx context.Context, opts Options) error {
 	rates := storage.NewRates(db)
 	monLogs := storage.NewMonitorLogs(db)
 	upstreamModels := storage.NewUpstreamModels(db)
+	adminSec := storage.NewAdminSecurityStore(db)
 	// 历史数据补齐分类 / 计费口径，新增字段后首次启动时执行一次。
 	if backfilled, backfillErr := upstreamModels.BackfillClassification(); backfillErr != nil {
 		log.Warn("upstream model classification backfill failed", "err", backfillErr)
@@ -180,6 +183,7 @@ func Run(ctx context.Context, opts Options) error {
 		Rates:          rates,
 		MonLogs:        monLogs,
 		UpstreamModels: upstreamModels,
+		AdminSec:       adminSec,
 		ChannelSvc:     channelSvc,
 		Monitor:        monitorSvc,
 		Dispatcher:     dispatcher,

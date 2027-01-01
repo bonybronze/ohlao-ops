@@ -63,6 +63,7 @@ RUN apk add --no-cache ca-certificates postgresql18-client tzdata wget && \
     chown -R ops:ops /app
 WORKDIR /app
 COPY --from=go-builder /out/upstream-ops /usr/local/bin/upstream-ops
+RUN ln -s /usr/local/bin/upstream-ops /usr/local/bin/ohlao-ops
 USER 10001:10001
 EXPOSE 8418
 ENTRYPOINT ["upstream-ops"]

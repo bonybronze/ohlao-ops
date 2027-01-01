@@ -3,7 +3,7 @@ package api
 import (
 	"testing"
 
-	"github.com/bejix/upstream-ops/backend/config"
+	"github.com/ohlao/ohlao-ops/backend/config"
 )
 
 func TestApplyAdaptiveDispatchPatch(t *testing.T) {

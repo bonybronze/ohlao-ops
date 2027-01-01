@@ -7,8 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	_ "github.com/bejix/upstream-ops/backend/connector/sub2api"
-	"github.com/bejix/upstream-ops/backend/storage"
+	_ "github.com/ohlao/ohlao-ops/backend/connector/sub2api"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 )
 
 func TestRedeemCodeRefreshesRejectedSessionOnly(t *testing.T) {

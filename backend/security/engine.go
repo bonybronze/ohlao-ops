@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/auth"
-	"github.com/bejix/upstream-ops/backend/notify"
-	"github.com/bejix/upstream-ops/backend/storage"
-	"github.com/bejix/upstream-ops/backend/sub2api"
+	"github.com/ohlao/ohlao-ops/backend/auth"
+	"github.com/ohlao/ohlao-ops/backend/notify"
+	"github.com/ohlao/ohlao-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/sub2api"
 	"gorm.io/gorm"
 )
 

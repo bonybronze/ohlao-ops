@@ -31,6 +31,7 @@ import type {
 } from "@/lib/api-types"
 import { formatCaptchaBalanceSummary, num, type SystemSettingScope } from "@/features/settings/shared"
 import { CompactNumberField, Field, InlineSwitch, NoteBox, SectionCard } from "@/features/settings/primitives"
+import { TotpSecurityPanel } from "@/features/settings/totp-security-card"
 
 export function SettingsBasicOverviewSections({
   form,
@@ -619,7 +620,61 @@ export function SettingsAuthSection({
             }
           />
         </Field>
+        <Field
+          label="只读观察员账号"
+          description={authEnvironment.viewerUsername ? `由环境 ${authEnvironment.viewerUsername} 控制` : "可选；只读查看看板与账目，禁止写操作与查看明文密钥。"}
+        >
+          <Input
+            value={form.auth.viewerUsername ?? ""}
+            disabled={Boolean(authEnvironment.viewerUsername)}
+            placeholder="留空不启用（如 viewer）"
+            onChange={(e) =>
+              setForm((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      auth: {
+                        ...prev.auth,
+                        viewerUsername: e.target.value,
+                      },
+                    }
+                  : prev,
+              )
+            }
+          />
+        </Field>
+        <Field
+          label="只读观察员密码"
+          description={authEnvironment.viewerPassword ? `由环境 ${authEnvironment.viewerPassword} 控制` : "与观察员账号同时配置后生效。"}
+        >
+          <Input
+            type="password"
+            value={form.auth.viewerPassword ?? ""}
+            disabled={Boolean(authEnvironment.viewerPassword)}
+            placeholder={
+              authEnvironment.viewerPassword
+                ? "已由环境配置"
+                : form.auth.viewerPasswordConfigured
+                  ? "已配置（留空不改）"
+                  : "至少 8 位密码"
+            }
+            onChange={(e) =>
+              setForm((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      auth: {
+                        ...prev.auth,
+                        viewerPassword: e.target.value,
+                      },
+                    }
+                  : prev,
+              )
+            }
+          />
+        </Field>
       </div>
+      <TotpSecurityPanel />
     </SectionCard>
   )
 }

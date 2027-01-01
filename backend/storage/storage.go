@@ -211,6 +211,8 @@ func AutoMigrate(db *gorm.DB) error {
 		&OHLaoUpstreamGroupSnapshot{},
 		&OHLaoAutopilotAction{},
 		&OHLaoChannelGroupSyncPolicy{},
+		&AdminTOTPState{},
+		&OperationAuditLog{},
 	); err != nil {
 		return err
 	}

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/modelcatalog"
+	"github.com/ohlao/ohlao-ops/backend/modelcatalog"
 	"gorm.io/gorm"
 )
 

@@ -21,14 +21,27 @@ import { resetQuerySnapshotCache } from "@/lib/queries"
 import { safeStorageRemove, safeStorageSet } from "@/lib/utils"
 
 export type AuthStatus = "loading" | "anonymous" | "authenticated" | "error"
+export type AuthRole = "admin" | "viewer"
+
+export interface LoginResult {
+  requiresTotp?: boolean
+}
 
 interface AuthContextValue {
   status: AuthStatus
   username: string | null
+  role: AuthRole
+  isViewer: boolean
+  totpEnabled: boolean
   /** 后端关闭了鉴权（AUTH_ENABLED=false），整套 UI 当作"已登录"渲染。 */
   authDisabled: boolean
   connectionError: string | null
-  login: (username: string, password: string, rememberMe: boolean) => Promise<void>
+  login: (
+    username: string,
+    password: string,
+    rememberMe: boolean,
+    secondFactor?: { totpCode?: string; recoveryCode?: string },
+  ) => Promise<LoginResult>
   logout: () => void
   retryAuth: () => void
 }
@@ -39,11 +52,16 @@ interface LoginResponse {
   token?: string
   expires_at?: number
   username: string
+  role?: AuthRole
+  totp_enabled?: boolean
+  requires_totp?: boolean
   auth_disabled?: boolean
 }
 
 interface MeResponse {
   username: string
+  role?: AuthRole
+  totp_enabled?: boolean
   auth_disabled?: boolean
 }
 
@@ -51,6 +69,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // 启动时无论有没有 token 都先 /auth/me 探测一次，因为后端可能开了"无鉴权模式"。
   const [status, setStatus] = useState<AuthStatus>("loading")
   const [username, setUsername] = useState<string | null>(null)
+  const [role, setRole] = useState<AuthRole>("admin")
+  const [totpEnabled, setTotpEnabled] = useState(false)
   const [authDisabled, setAuthDisabled] = useState(false)
   const [connectionError, setConnectionError] = useState<string | null>(null)
   const sessionEpochRef = useRef(0)
@@ -77,6 +97,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         authDisabledRef.current = true
         setAuthDisabled(true)
         setUsername(me.username)
+        setRole("admin")
+        setTotpEnabled(false)
         setConnectionError(null)
         setStatus("authenticated")
         return
@@ -85,6 +107,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authDisabledRef.current = false
       setAuthDisabled(false)
       setUsername(me.username)
+      setRole(me.role === "viewer" ? "viewer" : "admin")
+      setTotpEnabled(Boolean(me.totp_enabled))
       setConnectionError(null)
       setStatus("authenticated")
     } catch (error) {
@@ -152,34 +176,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
   }, [verifySession])
 
-  const login = useCallback(async (u: string, p: string, rememberMe: boolean) => {
-    const res = await apiFetch<LoginResponse>("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ username: u, password: p, remember_me: rememberMe }),
-      skipAuthErrorHandler: true,
-    })
-    sessionEpochRef.current += 1
-    abortControllerRef.current?.abort()
-    if (res.token) {
-      lastTokenRef.current = res.token
-      setToken(res.token, rememberMe)
-    }
-    if (rememberMe && res.token) {
-      safeStorageSet(REMEMBERED_USERNAME_KEY, res.username)
-    } else {
-      safeStorageRemove(REMEMBERED_USERNAME_KEY)
-    }
-    if (res.auth_disabled) {
-      authDisabledRef.current = true
-      setAuthDisabled(true)
-    } else {
-      authDisabledRef.current = false
-      setAuthDisabled(false)
-    }
-    setUsername(res.username)
-    setConnectionError(null)
-    setStatus("authenticated")
-  }, [])
+  const login = useCallback(
+    async (
+      u: string,
+      p: string,
+      rememberMe: boolean,
+      secondFactor?: { totpCode?: string; recoveryCode?: string },
+    ): Promise<LoginResult> => {
+      const res = await apiFetch<LoginResponse>("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          username: u,
+          password: p,
+          remember_me: rememberMe,
+          totp_code: secondFactor?.totpCode || undefined,
+          recovery_code: secondFactor?.recoveryCode || undefined,
+        }),
+        skipAuthErrorHandler: true,
+      })
+      if (res.requires_totp && !res.token) {
+        return { requiresTotp: true }
+      }
+      sessionEpochRef.current += 1
+      abortControllerRef.current?.abort()
+      if (res.token) {
+        lastTokenRef.current = res.token
+        setToken(res.token, rememberMe)
+      }
+      if (rememberMe && res.token) {
+        safeStorageSet(REMEMBERED_USERNAME_KEY, res.username)
+      } else {
+        safeStorageRemove(REMEMBERED_USERNAME_KEY)
+      }
+      if (res.auth_disabled) {
+        authDisabledRef.current = true
+        setAuthDisabled(true)
+        setRole("admin")
+        setTotpEnabled(false)
+      } else {
+        authDisabledRef.current = false
+        setAuthDisabled(false)
+        setRole(res.role === "viewer" ? "viewer" : "admin")
+        setTotpEnabled(Boolean(res.totp_enabled))
+      }
+      setUsername(res.username)
+      setConnectionError(null)
+      setStatus("authenticated")
+      return { requiresTotp: false }
+    },
+    [],
+  )
 
   const logout = useCallback(() => {
     // 鉴权关闭时 logout 按钮在 UI 上不会展示，这里仍保留兜底逻辑
@@ -201,8 +247,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [verifySession])
 
   const value = useMemo(
-    () => ({ status, username, authDisabled, connectionError, login, logout, retryAuth }),
-    [status, username, authDisabled, connectionError, login, logout, retryAuth],
+    () => ({
+      status,
+      username,
+      role,
+      isViewer: role === "viewer" && !authDisabled,
+      totpEnabled,
+      authDisabled,
+      connectionError,
+      login,
+      logout,
+      retryAuth,
+    }),
+    [status, username, role, totpEnabled, authDisabled, connectionError, login, logout, retryAuth],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

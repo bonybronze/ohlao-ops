@@ -18,16 +18,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/auth"
-	"github.com/bejix/upstream-ops/backend/channel"
-	"github.com/bejix/upstream-ops/backend/config"
-	"github.com/bejix/upstream-ops/backend/connector"
-	"github.com/bejix/upstream-ops/backend/cpuguard"
-	"github.com/bejix/upstream-ops/backend/crypto"
-	"github.com/bejix/upstream-ops/backend/jobs"
-	"github.com/bejix/upstream-ops/backend/notify"
-	"github.com/bejix/upstream-ops/backend/runtimeconfig"
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/auth"
+	"github.com/ohlao/ohlao-ops/backend/channel"
+	"github.com/ohlao/ohlao-ops/backend/config"
+	"github.com/ohlao/ohlao-ops/backend/connector"
+	"github.com/ohlao/ohlao-ops/backend/cpuguard"
+	"github.com/ohlao/ohlao-ops/backend/crypto"
+	"github.com/ohlao/ohlao-ops/backend/jobs"
+	"github.com/ohlao/ohlao-ops/backend/notify"
+	"github.com/ohlao/ohlao-ops/backend/runtimeconfig"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -98,6 +98,8 @@ type Deps struct {
 	Rates                    *storage.Rates
 	MonLogs                  *storage.MonitorLogs
 	UpstreamModels           *storage.UpstreamModels
+	AdminSec                 *storage.AdminSecurityStore
+	adminSecOnce             sync.Once
 	ChannelSvc               channelService
 	Monitor                  monitorService
 	Dispatcher               *notify.Dispatcher
@@ -114,6 +116,24 @@ func (d *Deps) BindRuntime(r *runtimeconfig.Manager) {
 	if d != nil {
 		d.Runtime = r
 	}
+}
+
+func (d *Deps) adminSec() *storage.AdminSecurityStore {
+	if d == nil {
+		return nil
+	}
+	if d.AdminSec != nil {
+		return d.AdminSec
+	}
+	if d.DB == nil {
+		return nil
+	}
+	d.adminSecOnce.Do(func() {
+		if d.AdminSec == nil {
+			d.AdminSec = storage.NewAdminSecurityStore(d.DB)
+		}
+	})
+	return d.AdminSec
 }
 
 // Register 把所有路由挂到给定 gin engine。
@@ -150,10 +170,11 @@ func Register(r *gin.Engine, d *Deps) {
 	r.GET("/monitor/healthz", healthzHandler)
 
 	registerAPIGroup := func(api *gin.RouterGroup) {
-		api.Use(guardChannelInstance(d), guardInstanceWrites(d))
+		api.Use(operationAuditMiddleware(d), guardChannelInstance(d), guardInstanceWrites(d))
 		registerVersion(api, d)
 		registerCapabilities(api, d)
 		registerAuth(api, d)
+		registerAuditLogs(api, d)
 		registerOwnedSites(api, d)
 		registerInstanceConfig(api, d)
 		registerProxyPools(api, d)

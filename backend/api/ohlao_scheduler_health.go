@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/progress"
+	"github.com/ohlao/ohlao-ops/backend/progress"
 	"github.com/gin-gonic/gin"
 )
 

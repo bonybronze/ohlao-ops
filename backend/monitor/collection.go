@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/storage"
 )
 
 // ConfigureConcurrency is called at startup and by the existing config-apply path.

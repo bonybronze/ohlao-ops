@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const modulePrefix = "github.com/bejix/upstream-ops/"
+const modulePrefix = "github.com/ohlao/ohlao-ops/"
 
 // TestBackendArchitectureBoundaries enforces layered package boundaries and
 // ratcheted coupling ceilings across the Go backend. Ceilings may only be

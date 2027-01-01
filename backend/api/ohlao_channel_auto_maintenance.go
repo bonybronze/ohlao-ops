@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/bejix/upstream-ops/backend/connector"
-	"github.com/bejix/upstream-ops/backend/storage"
-	"github.com/bejix/upstream-ops/backend/sub2api"
+	"github.com/ohlao/ohlao-ops/backend/connector"
+	"github.com/ohlao/ohlao-ops/backend/storage"
+	"github.com/ohlao/ohlao-ops/backend/sub2api"
 )
 
 // runChannelAutoMaintenance executes the optional unattended maintenance steps
