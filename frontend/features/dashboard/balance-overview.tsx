@@ -141,7 +141,6 @@ export const BalanceOverview = memo(function BalanceOverview() {
   return (
     <UiLiveSpreadChart
       title="资金与成本趋势"
-      subtitle="划过曲线追焦当日余额与日成本"
       headerExtra={rangeSwitcher}
       points={points}
       mode="dual-axis"

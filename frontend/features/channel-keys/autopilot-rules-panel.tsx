@@ -455,11 +455,11 @@ export function AutopilotRulesPanel({
               size="sm"
               variant={policyDirty ? "default" : "outline"}
               className="h-8 gap-1.5 ops-radius text-xs"
-              disabled={savingPolicy}
+              disabled={savingPolicy || !policyDirty}
               onClick={() => onSavePolicy()}
             >
               <Save className="size-3.5" />
-              {policyDirty ? "保存策略 *" : "保存策略"}
+              {policyDirty ? "保存策略 *" : "已同步"}
             </Button>
           </div>
         </CardHeader>

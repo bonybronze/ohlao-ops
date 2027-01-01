@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -79,14 +80,15 @@ export function ChannelKeyFormDialog({
 }: ChannelKeyFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
+      <DialogContent stickyLayout className="max-h-[90vh] sm:max-w-2xl">
+        <DialogHeader className="shrink-0 border-b border-border/70 px-4 py-3.5 sm:px-6">
           <DialogTitle>{mode === "create" ? "新增上游密钥（可联动发送 Sub2API）" : "编辑上游密钥"}</DialogTitle>
           <DialogDescription>
             {channel ? formatChannelDisplayName(channel.name, channel.type) : ""}
           </DialogDescription>
         </DialogHeader>
-        <form className="space-y-4" onSubmit={(e) => onSubmit(e)}>
+        <form className="flex min-h-0 flex-1 flex-col overflow-hidden" onSubmit={(e) => onSubmit(e)}>
+          <DialogBody className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="ck-name">密钥名称</Label>
@@ -398,12 +400,13 @@ export function ChannelKeyFormDialog({
               ) : null}
             </div>
           ) : null}
+          </DialogBody>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <DialogFooter className="shrink-0 border-t border-border/70 px-4 py-3 sm:px-6">
+            <Button type="button" size="sm" variant="outline" onClick={() => onOpenChange(false)}>
               取消
             </Button>
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" size="sm" disabled={submitting} aria-busy={submitting}>
               {submitting ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
               {mode === "create"
                 ? form.sync_to_sub2api

@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react"
-import { LogIn, Wifi } from "lucide-react"
+import { Loader2, LogIn, Wifi } from "lucide-react"
 import { toast } from "sonner"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -573,17 +574,18 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-3xl">
-        <DialogHeader>
+      <DialogContent placement="top" stickyLayout className="max-h-[90vh] w-[calc(100vw-2rem)] sm:max-w-3xl">
+        <DialogHeader className="shrink-0 border-b border-border/70 px-4 py-3.5 sm:px-6">
           <DialogTitle>{isEdit ? "编辑渠道" : "新增渠道"}</DialogTitle>
           <DialogDescription>
             {isEdit
-              ? "平台类型可以持久切换；历史记录保留，切换时会清空旧登录会话。"
-              : "支持账号密码自动登录，或使用 API Key / 系统访问令牌免登录直连（推荐，0 会话更稳定）。"}
+              ? "支持切换平台类型，切换后将清空旧登录会话。"
+              : "支持账号密码登录或 API Key / 系统令牌免登录直连。"}
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <DialogBody className="space-y-4">
           {/* 区块一：基础信息与连接地址（高频核心字段） */}
           <div className="space-y-3">
             <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
@@ -1622,42 +1624,53 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
           ) : null}
 
           {error ? (
-            <p className="text-sm text-destructive" role="alert">
+            <p className="text-sm text-danger" role="alert">
               {error}
             </p>
           ) : null}
+          </DialogBody>
 
-          <DialogFooter className="sticky -bottom-4 z-10 -mx-4 mt-2 gap-2 border-t border-border/75 bg-popover px-4 py-3 sm:-bottom-6 sm:-mx-6 sm:justify-between sm:px-6">
+          <DialogFooter className="shrink-0 gap-2 border-t border-border/75 px-4 py-3 sm:justify-between sm:px-6">
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="gap-1.5"
+                className="min-w-[5.5rem] gap-1.5"
                 onClick={handleTestConnection}
                 disabled={submitting || testingConnection || testingLogin}
+                aria-busy={testingConnection}
               >
-                <Wifi className={cn("size-3.5", testingConnection && "animate-pulse")} />
+                {testingConnection ? <Loader2 className="size-3.5 animate-spin" /> : <Wifi className="size-3.5" />}
                 {testingConnection ? "连接中..." : "测试连接"}
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="gap-1.5"
+                className="min-w-[5.5rem] gap-1.5"
                 onClick={handleTestLogin}
                 disabled={submitting || testingConnection || testingLogin}
+                aria-busy={testingLogin}
                 title="使用当前表单信息测试登录；密码或 token 留空时仅复用已保存的凭据"
               >
-                <LogIn className={cn("size-3.5", testingLogin && "animate-pulse")} />
+                {testingLogin ? <Loader2 className="size-3.5 animate-spin" /> : <LogIn className="size-3.5" />}
                 {testingLogin ? "校验中..." : "测试凭据"}
               </Button>
             </div>
             <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting || testingConnection || testingLogin}>
+              <Button type="button" size="sm" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting || testingConnection || testingLogin}>
                 取消
               </Button>
-              <Button type="submit" disabled={submitting || testingConnection || testingLogin}>
+              <Button
+                type="submit"
+                size="sm"
+                variant={dupWarnings.some((w) => w.monitor_enabled) ? "outline" : "default"}
+                className="min-w-[5.25rem] gap-1.5"
+                disabled={submitting || testingConnection || testingLogin}
+                aria-busy={submitting}
+              >
+                {submitting ? <Loader2 className="size-3.5 animate-spin" /> : null}
                 {submitting ? "保存中…" : "保存"}
               </Button>
             </div>

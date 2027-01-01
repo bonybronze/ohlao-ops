@@ -1,16 +1,10 @@
 import { deferredDelete } from "@/lib/undo-stack"
 import { useState, type FormEvent } from "react"
-import { Plus, ReceiptText, Trash2 } from "lucide-react"
+import { Loader2, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { UiBadge } from "@ai-design-system/react/core"
+import { UiDrawer } from "@ai-design-system/react/primitives"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import {
   Table,
@@ -21,7 +15,6 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { SingleDatePickerPopover } from "@/components/ui/date-picker"
-import { useConfirm } from "@/components/ui/confirm-dialog"
 import { apiFetch } from "@/lib/api"
 import { todayShanghaiDate } from "@/lib/date"
 import { money } from "@/lib/format"
@@ -46,15 +39,15 @@ export function ExternalCostsDrawer({
   onChanged?: () => void
 }) {
   const query = useOHLaoBusinessExternalCosts(range, start, end, open)
-  const { confirm, dialog: confirmDialog } = useConfirm()
   const [costDate, setCostDate] = useState(() => todayShanghaiDate())
   const [label, setLabel] = useState("")
   const [amount, setAmount] = useState("")
   const [note, setNote] = useState("")
   const [submitting, setSubmitting] = useState(false)
+  const [pendingDeletedIDs, setPendingDeletedIDs] = useState<number[]>([])
 
-  const items = query.data?.items ?? []
-  const total = query.data?.total ?? 0
+  const items = (query.data?.items ?? []).filter((item) => !pendingDeletedIDs.includes(item.id))
+  const total = items.reduce((sum, item) => sum + item.amount, 0)
 
   async function handleCreate(event: FormEvent) {
     event.preventDefault()
@@ -92,36 +85,50 @@ export function ExternalCostsDrawer({
     }
   }
 
-  async function handleDelete(item: OHLaoBusinessExternalCostItem) {
-    const ok = await confirm({
-      title: `删除 ${item.cost_date} 外购成本？`,
-      description: `${item.label || "手工成本"}（${money(item.amount, { precise: true })}）删除后将影响对应日期核对参考。`,
-      confirmLabel: "确认删除",
-      destructive: true,
-    })
-    if (!ok) return
+  function handleDelete(item: OHLaoBusinessExternalCostItem) {
+    setPendingDeletedIDs((prev) => (prev.includes(item.id) ? prev : [...prev, item.id]))
+    const restore = () => {
+      setPendingDeletedIDs((prev) => prev.filter((id) => id !== item.id))
+    }
     deferredDelete({
-      label: "已删除该笔外购成本",
+      label: `已删除外购成本「${item.label || item.cost_date}」`,
       execute: async () => { await apiFetch(`/ohlao/business-external-costs/${item.id}`, { method: "DELETE" }) },
-      onDone: () => { query.refetch(); onChanged?.() },
+      onDone: () => {
+        restore()
+        query.refetch()
+        onChanged?.()
+      },
+      onUndo: restore,
+      onError: (err) => {
+        restore()
+        toast.error(err instanceof Error ? err.message : "删除外购成本失败")
+      },
     })
   }
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[85vh] w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <ReceiptText className="size-4 text-brand" />
-              <span>外购成本流水</span>
-              <UiBadge variant="quiet" className="ml-1">{rangeLabel || range}</UiBadge>
-            </DialogTitle>
-            <DialogDescription>
-              买号/代理/服务器等外购成本，日结自动带入。
-            </DialogDescription>
-          </DialogHeader>
-
+      <UiDrawer
+        side="right"
+        open={open}
+        onOpenChange={onOpenChange}
+        title="外购成本流水"
+        description="买号/代理/服务器等外购成本，日结自动带入。"
+        headerActions={<UiBadge variant="quiet">{rangeLabel || range}</UiBadge>}
+        className="w-[min(46rem,95vw)]"
+        footer={
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span>
+              当前范围共 {items.length} 笔 · 合计{" "}
+              <strong className="font-mono text-sm text-foreground">{money(total, { precise: true })}</strong>
+            </span>
+            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+              关闭
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
           <form onSubmit={handleCreate} className="grid gap-2.5 ops-radius border border-border/70 bg-muted/20 p-3 sm:grid-cols-2 lg:grid-cols-[auto_1fr_130px_1fr_auto]">
             <SingleDatePickerPopover
               ariaLabel="成本日期"
@@ -157,18 +164,13 @@ export function ExternalCostsDrawer({
               disabled={submitting}
               className="h-9 text-xs"
             />
-            <Button type="submit" size="sm" className="h-9 gap-1.5" disabled={submitting}>
-              <Plus className="size-3.5" />
+            <Button type="submit" size="sm" className="h-9 min-w-[4.75rem] gap-1.5" disabled={submitting} aria-busy={submitting}>
+              {submitting ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
               {submitting ? "录入中" : "录入"}
             </Button>
           </form>
 
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>当前范围共 {items.length} 笔外购成本</span>
-            <span>合计：<strong className="font-mono text-sm text-foreground">{money(total, { precise: true })}</strong></span>
-          </div>
-
-          <div className="max-h-[48vh] overflow-auto ops-radius border border-border/70">
+          <div className="overflow-auto ops-radius border border-border/70">
             <Table>
               <TableHeader className="bg-muted/35">
                 <TableRow>
@@ -214,9 +216,8 @@ export function ExternalCostsDrawer({
               </TableBody>
             </Table>
           </div>
-        </DialogContent>
-      </Dialog>
-      {confirmDialog}
+        </div>
+      </UiDrawer>
     </>
   )
 }

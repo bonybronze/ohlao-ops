@@ -1,15 +1,8 @@
 import { memo, useEffect, useMemo, useState } from "react"
 import { ArrowDownRight, ArrowUpRight } from "lucide-react"
-import { UiSkeleton } from "@ai-design-system/react/primitives"
+import { UiDrawer, UiSkeleton } from "@ai-design-system/react/primitives"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { apiFetch } from "@/lib/api"
 import type { RateChangeLog, RateChangeLogPage } from "@/lib/api-types"
@@ -125,14 +118,33 @@ export const MultiplierChanges = memo(function MultiplierChanges() {
         </CardContent>
       </Card>
 
-      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-h-[85vh] overflow-hidden sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>{"最近倍率变动"}</DialogTitle>
-            <DialogDescription className="sr-only">按时间倒序查看全部渠道与模型的倍率变动历史。</DialogDescription>
-          </DialogHeader>
+      <UiDrawer
+        side="right"
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+        title="最近倍率变动"
+        description={feedMeta.total > 0 ? `共 ${feedMeta.total} 条历史变动记录` : "按时间倒序查看渠道倍率变动"}
+        className="w-[min(44rem,95vw)]"
+        footer={
+          <div className="flex w-full items-center justify-between gap-2">
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {feedMeta.total > 0 ? `已加载 ${feed.length} / ${feedMeta.total} 条` : ""}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={feedLoading || page >= feedMeta.pages}
+              onClick={loadNextPage}
+            >
+              {feedLoading && page > 1 ? "加载中…" : "查看更多"}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          {feedError ? <p className="text-sm text-danger">{feedError}</p> : null}
           <div
-            className="max-h-[60vh] overflow-y-auto rounded-md border border-border"
+            className="overflow-y-auto rounded-md border border-border"
             onScroll={(e) => {
               const target = e.currentTarget
               if (target.scrollTop + target.clientHeight >= target.scrollHeight - 32) {
@@ -155,22 +167,8 @@ export const MultiplierChanges = memo(function MultiplierChanges() {
               ) : null}
             </ul>
           </div>
-          {feedError ? <p className="text-sm text-danger">{feedError}</p> : null}
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-muted-foreground">
-              {feedMeta.total > 0 ? `已加载 ${feed.length} / ${feedMeta.total} 条` : ""}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={feedLoading || page >= feedMeta.pages}
-              onClick={loadNextPage}
-            >
-              {feedLoading && page > 1 ? "加载中…" : "查看更多"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+        </div>
+      </UiDrawer>
     </>
   )
 })

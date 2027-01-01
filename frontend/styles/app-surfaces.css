@@ -110,19 +110,6 @@ html[data-ui-density="compact"] {
   --ui-inset: 12px;
 }
 
-[data-ui-density="compact"] [data-slot="card"] {
-  gap: 0.625rem;
-  padding-top: 0.75rem;
-  padding-bottom: 0.75rem;
-}
-
-[data-ui-density="compact"] [data-slot="card-header"],
-[data-ui-density="compact"] [data-slot="card-content"],
-[data-ui-density="compact"] [data-slot="card-footer"] {
-  padding-left: 0.75rem;
-  padding-right: 0.75rem;
-}
-
 [data-ui-density="compact"] .ops-navigation-link:not([data-collapsible="icon"] *) {
   min-height: 2.125rem;
   height: auto;
@@ -510,8 +497,7 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   box-shadow: inset 0 1px 0 var(--ops-surface-highlight);
 }
 .ui-theme:is([data-ui-design='ios'],[data-ui-design='glass']) [data-slot='dropdown-menu-content'],
-.ui-theme:is([data-ui-design='ios'],[data-ui-design='glass']) [data-slot='popover-content']:not(.ops-appearance-popover),
-.ui-theme:is([data-ui-design='ios'],[data-ui-design='glass']) [data-slot='dialog-content'] {
+.ui-theme:is([data-ui-design='ios'],[data-ui-design='glass']) [data-slot='popover-content']:not(.ops-appearance-popover) {
   border-radius: 1rem;
   background: color-mix(in srgb, var(--popover) 88%, transparent);
   -webkit-backdrop-filter: blur(var(--ui-blur-lg)) saturate(1.35);
@@ -547,120 +533,15 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   color: var(--ui-accent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 22%, transparent), inset 0 1px 0 var(--ops-surface-highlight);
 }
-/* 部件级语义动画（2026-12-24 用户标准：像 Muse 资源库翻面、
-   任务打钩描出——部件翻转/描边/位移组合，有立体感与时序，
-   不是整体跳动）。每图标按语义设计，400-600ms，克制幅度。 */
-.ops-navigation-link > span:first-child,
-.ops-navigation-sublink > span:first-child { perspective: 240px; }
-.ops-navigation-link svg, .ops-navigation-sublink svg {
-  transform-origin: 50% 50%;
-  transform-style: preserve-3d;
+/* 导航图标克制悬停反馈（<=180ms 轻色/轻推，去除 3D 翻转与 ~900ms 过载编排） */
+.ops-navigation-link svg,
+.ops-navigation-sublink svg {
+  transition: opacity .16s ease, transform .18s cubic-bezier(.22, 1, .36, 1);
 }
-.ops-navigation-link svg :is(path, circle, rect, line, polyline, polygon),
-.ops-navigation-sublink svg :is(path, circle, rect, line, polyline, polygon) {
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
-}
-@keyframes ops-part-draw { from { stroke-dashoffset: var(--ops-draw-len, 40); } to { stroke-dashoffset: 0; } }
-@keyframes ops-part-pop { 0% { transform: scale(.4) rotate(-14deg); opacity: .25; } 55% { transform: scale(1.22) rotate(6deg); opacity: 1; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
-@keyframes ops-part-flip-y { 0% { transform: rotateY(0); } 45% { transform: rotateY(88deg) scale(.94); } 100% { transform: rotateY(360deg); } }
-@keyframes ops-part-flip-x { 0% { transform: rotateX(0); } 45% { transform: rotateX(-72deg) scale(.96); } 100% { transform: rotateX(0); } }
-@keyframes ops-needle-sweep { 0% { transform: rotate(0); } 38% { transform: rotate(-52deg); } 72% { transform: rotate(26deg); } 100% { transform: rotate(0); } }
-@keyframes ops-bar-rise { 0% { transform: scaleY(.25); } 60% { transform: scaleY(1.12); } 100% { transform: scaleY(1); } }
-@keyframes ops-eye-blink { 0%, 100% { transform: scaleY(1); } 45% { transform: scaleY(.12); } }
-@keyframes ops-dot-blink { 0%, 100% { opacity: 1; } 40% { opacity: .15; } }
-@keyframes ops-slide-x { 0% { transform: translateX(0); } 45% { transform: translateX(1.6px); } 100% { transform: translateX(0); } }
-@keyframes ops-slide-x-rev { 0% { transform: translateX(0); } 45% { transform: translateX(-1.6px); } 100% { transform: translateX(0); } }
-@keyframes ops-fan-up { 0% { transform: translateY(0); } 50% { transform: translateY(-2px); } 100% { transform: translateY(0); } }
-@keyframes ops-fan-down { 0% { transform: translateY(0); } 50% { transform: translateY(1.4px); } 100% { transform: translateY(0); } }
-@keyframes ops-gear-turn { from { transform: rotate(0); } to { transform: rotate(72deg); } }
-@keyframes ops-bell-swing { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(13deg); } 62% { transform: rotate(-10deg); } 84% { transform: rotate(4deg); } }
-@keyframes ops-key-turn { 0% { transform: rotate(0); } 55% { transform: rotate(-30deg); } 100% { transform: rotate(0); } }
-@keyframes ops-shield-guard { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-1.2px) scale(1.07); } 100% { transform: translateY(0) scale(1); } }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  /* 统一语言：全部 .9s 同一柔缓动（用户反馈调慢）；主项/子项同规则，无一遗漏 */
-  /* 工作台 gauge：指针扫过表盘后回稳 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-gauge > path:first-child {
-    transform-origin: 8% 92%;
-    animation: ops-needle-sweep var(--ui-motion-premium) var(--ui-ease-premium) both;
+  :is(.ops-navigation-link, .ops-navigation-sublink):hover > span:first-child svg {
+    transform: translateX(1px);
   }
-  /* 综合总览/经营分析 chart：柱条依次升起，轴线描出 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-chart-no-axes-combined > :is(path, line) { transform-origin: 50% 100%; animation: ops-bar-rise var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-chart-no-axes-combined > :nth-child(2) { animation-delay: .10s; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-chart-no-axes-combined > :nth-child(3) { animation-delay: .20s; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-chart-no-axes-combined > :nth-child(4) { animation-delay: .30s; }
-  /* 智能调控 sparkles：主星翻面，星点依次闪 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > path:first-child { animation: ops-part-flip-y var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > path:not(:first-child) { animation: ops-part-pop var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > path:nth-child(2) { animation-delay: .14s; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > path:nth-child(3) { animation-delay: .26s; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > :nth-child(4) { animation-delay: .38s; }
-  /* 实时监控 activity：波形描出 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-activity > path {
-    --ops-draw-len: 52; stroke-dasharray: 52;
-    animation: ops-part-draw var(--ui-motion-premium) var(--ui-ease-premium) both;
-  }
-  /* 分组运营 bot：天线弹、眼睛眨、机身微倾 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot { animation: ops-shield-guard var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot > path:nth-child(5), :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot > path:nth-child(6) { animation: ops-eye-blink var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot > path:first-child { transform-origin: 50% 100%; animation: ops-bell-swing var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  /* 安全防护 shield-alert：盾面描出后护持上浮，感叹号落点闪 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-shield-alert > path:first-child {
-    --ops-draw-len: 64; stroke-dasharray: 64;
-    animation: ops-part-draw var(--ui-motion-premium) var(--ui-ease-premium) both;
-  }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-shield-alert > :is(line, path):not(:first-child) { animation: ops-part-pop var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-shield-check > path:first-child {
-    --ops-draw-len: 64; stroke-dasharray: 64;
-    animation: ops-part-draw var(--ui-motion-premium) var(--ui-ease-premium) both;
-  }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-shield-check > path:last-child {
-    --ops-draw-len: 14; stroke-dasharray: 14;
-    animation: ops-part-draw var(--ui-motion-premium) var(--ui-ease-premium) both;
-  }
-  /* 渠道管理 server：两层机柜交错滑移，指示灯闪 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-server > rect:first-of-type { animation: ops-slide-x var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-server > rect:last-of-type { animation: ops-slide-x-rev var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-server > line { animation: ops-dot-blink var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  /* 财务核账 receipt：纸面翻起，账行依次描出 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-receipt-text { animation: ops-part-flip-x var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-receipt-text > path:not(:last-child) {
-    --ops-draw-len: 12; stroke-dasharray: 12;
-    animation: ops-part-draw var(--ui-motion-premium) var(--ui-ease-premium) both;
-  }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-receipt-text > path:nth-child(2) { animation-delay: .22s; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-receipt-text > path:nth-child(3) { animation-delay: .38s; }
-  /* 密钥管理 key-round：绕钥匙环转动开锁，环脉冲 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-key-round { transform-origin: 32% 68%; animation: ops-key-turn var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  /* 实扣核验 coins：金币 3D 翻面 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-coins { animation: ops-part-flip-y var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  /* 自有号池 layers：三层扇开合拢 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-layers > path:first-child { animation: ops-fan-up var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-layers > path:last-child { animation: ops-fan-down var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  /* 上游模型广场 boxes：箱体翻面，部件错落弹入 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-boxes { animation: ops-part-flip-y var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  /* 渠道毛利 trending-up：折线描出，箭头落点 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-trending-up > path:last-child {
-    --ops-draw-len: 34; stroke-dasharray: 34;
-    animation: ops-part-draw var(--ui-motion-premium) var(--ui-ease-premium) both;
-  }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-trending-up > :first-child { animation: ops-part-pop var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  /* 套餐账 package-check：箱体微沉，勾描出 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-package-check > path:first-child {
-    --ops-draw-len: 12; stroke-dasharray: 12;
-    animation: ops-part-draw var(--ui-motion-premium) var(--ui-ease-premium) both;
-  }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-package-check > :not(:first-child) { animation: ops-fan-down var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  /* 充值台账 wallet-cards：卡片扇开 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-wallet-cards > rect:first-child { transform-origin: 12% 88%; animation: ops-bell-swing var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  /* 通用语义件：任务打钩描出 / 齿轮转 / 铃铛摆 */
-  :is(.ops-navigation-link, .ops-navigation-sublink, .ops-sidebar-dock button):hover svg.lucide-list-checks > path {
-    --ops-draw-len: 12; stroke-dasharray: 12;
-    animation: ops-part-draw var(--ui-motion-premium) var(--ui-ease-premium) both;
-  }
-  :is(.ops-navigation-link, .ops-sidebar-dock button):hover svg.lucide-settings { animation: ops-gear-turn var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  :is(.ops-navigation-link, .ops-sidebar-dock button):hover svg.lucide-bell { transform-origin: 50% 8%; animation: ops-bell-swing var(--ui-motion-premium) var(--ui-ease-premium) both; }
-  .ops-sidebar-dock button:hover svg.lucide-panel-left-close > path { animation: ops-slide-x-rev var(--ui-motion-premium) var(--ui-ease-premium) both; }
 }
 /* tooltip 标签（折叠侧栏悬停）：玻璃底衬，与质感层一致 */
 .ui-theme:is([data-ui-design='ios'],[data-ui-design='glass']) [data-slot='tooltip-content'] {
@@ -739,7 +620,6 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 .ui-theme:is([data-ui-design='ios'],[data-ui-design='glass']) :is(
   [data-slot='dropdown-menu-content'],
   [data-slot='popover-content']:not(.ops-appearance-popover),
-  [data-slot='dialog-content'],
   [data-slot='tooltip-content'],
   [data-slot='select-content']
 ) {
@@ -889,11 +769,6 @@ html,body,#root{background:var(--background)}
 .ops-navigation-sublink[data-active="true"]{font-weight:600;color:var(--foreground)}
 /* 5 间距组内紧组间松（Tailwind v4 space-y-* 已由 margin-block-end 驱动，禁止叠加 margin-top 造成双倍留白） */
 .ops-shell main .gap-3{gap:.85rem}
-/* 7 移动端：KPI 两列、表格横滚转卡片感、底部导航留白 */
-@media (max-width:640px){
- .ops-shell main{padding-bottom:4.5rem}
- .ops-shell table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
-}
 
 /* tooltip 无箭头/菱形（2026-12-24 用户标准）：全站隐藏 radix arrow */
 
@@ -923,8 +798,8 @@ html,body,#root{background:var(--background)}
   background:linear-gradient(150deg,color-mix(in srgb,var(--card) 66%,transparent),color-mix(in srgb,var(--card) 42%,transparent));
   -webkit-backdrop-filter:blur(var(--ui-blur-lg)) saturate(1.6);backdrop-filter:blur(var(--ui-blur-lg)) saturate(1.6);
   box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 60%,transparent),0 8px 22px -12px color-mix(in srgb,var(--ops-shadow-ink,var(--foreground)) 20%,transparent);
-  transition:transform .35s cubic-bezier(.25,.8,.35,1),box-shadow .35s}
-.ops-login-feature:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 70%,transparent),0 14px 30px -14px color-mix(in srgb,var(--ops-shadow-ink,var(--foreground)) 26%,transparent)}
+  transition:border-color .24s cubic-bezier(.25,.8,.35,1),box-shadow .24s}
+.ops-login-feature:hover{border-color:color-mix(in srgb,#fff 56%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 70%,transparent),0 10px 24px -14px color-mix(in srgb,var(--ops-shadow-ink,var(--foreground)) 22%,transparent)}
 .dark .ops-login-feature{border-color:color-mix(in srgb,#fff 12%,transparent)}
 .ops-login-feature-icon{display:grid;place-items:center;width:2.15rem;height:2.15rem;flex-shrink:0;border-radius:11px;
   background:color-mix(in srgb,currentColor 11%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 45%,transparent)}
@@ -1051,20 +926,14 @@ html,body,#root{background:var(--background)}
 [data-collapsible='icon'] .ops-workspace-sidebar :is(.ops-navigation-link,.ops-navigation-sublink)::before{
   display:none}
 .ops-workspace-sidebar :is(.ops-navigation-link,.ops-navigation-sublink) > span:first-child{
-  transition:background-color .2s cubic-bezier(.22,1,.36,1),
-    color .2s cubic-bezier(.22,1,.36,1),
-    box-shadow .2s cubic-bezier(.22,1,.36,1),
-    transform .26s cubic-bezier(.22,1.4,.36,1)}
+  transition:background-color .16s ease,color .16s ease,opacity .16s ease}
 .ops-workspace-sidebar :is(.ops-navigation-link,.ops-navigation-sublink):hover > span:first-child{
-  background:color-mix(in oklch,var(--ui-accent) 12%,transparent);
-  color:var(--ui-accent);
-  transform:scale(1.08)}
+  background:color-mix(in oklch,var(--ui-accent) 10%,transparent);
+  color:var(--ui-accent)}
 .ops-workspace-sidebar :is(.ops-navigation-link,.ops-navigation-sublink)[data-active='true'] > span:first-child,
 .ops-workspace-sidebar .ops-navigation-link[data-parent-active='true'] > span:first-child{
   background:color-mix(in oklch,var(--ui-accent) 14%,var(--card));
   color:var(--ui-accent)}
-.ops-workspace-sidebar :is(.ops-navigation-link,.ops-navigation-sublink):active > span:first-child{
-  transform:scale(.96)}
 
 @media (hover:none),(prefers-reduced-motion:reduce){
   :is(.ops-login-card,.ops-login-feature,.ops-chart-detail,.ops-workspace-header,.ops-sidebar-dock)::after,
@@ -1200,28 +1069,37 @@ html,body,#root{background:var(--background)}
 .ui-theme .ui-dialog[data-placement='right'] .ui-dialog-footer{
   margin-top:auto}
 /* 浮层内次要文字：不再用淡 muted，压到可读对比 */
-.ui-theme :is([data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],
+.ui-theme :is([data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],.ui-dialog,
   [data-slot='dropdown-menu-content'],[data-slot='select-content'],[data-slot='popover-content']) .text-muted-foreground,
-.ui-theme :is([data-slot='dialog-content'],[data-slot='dropdown-menu-content'],[data-slot='popover-content']) [class*='text-muted-foreground/']{
+.ui-theme :is([data-slot='dialog-content'],.ui-dialog,[data-slot='dropdown-menu-content'],[data-slot='popover-content']) [class*='text-muted-foreground/']{
   color:color-mix(in srgb,var(--foreground) 74%,transparent)}
-.ui-theme[data-ui-mode='dark'] :is([data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],
+.ui-theme[data-ui-mode='dark'] :is([data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],.ui-dialog,
   [data-slot='dropdown-menu-content'],[data-slot='select-content'],[data-slot='popover-content']) .text-muted-foreground{
   color:color-mix(in srgb,var(--foreground) 80%,transparent)}
-.ui-theme :is([data-slot='dialog-content'],[data-slot='popover-content']) input::placeholder{
+.ui-theme :is([data-slot='dialog-content'],.ui-dialog,[data-slot='popover-content']) input::placeholder{
   color:color-mix(in srgb,var(--foreground) 58%,transparent);opacity:1}
-/* 命令面板：去冰川蓝（图标/高亮/徽章中性化），选中行中性底衬 */
-[aria-label='全局命令面板'] .text-brand{color:color-mix(in srgb,var(--foreground) 78%,transparent)}
+/* 命令面板：瓷白/深曜石可读底衬下恢复克制品牌高亮点，聚焦行带左缘丝线 */
 [aria-label='全局命令面板'] mark{
-  background:color-mix(in srgb,var(--foreground) 14%,transparent);
-  color:var(--foreground)}
+  background:color-mix(in srgb,var(--brand) 16%,transparent);
+  color:var(--brand)}
 [aria-label='全局命令面板'] [role='option'][aria-selected='true']{
-  background:color-mix(in srgb,var(--foreground) 8%,transparent);
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--foreground) 14%,transparent)}
+  background:color-mix(in srgb,var(--brand) 9%,transparent);
+  box-shadow:inset 2px 0 0 var(--brand),inset 0 0 0 1px color-mix(in srgb,var(--brand) 16%,transparent)}
 .dark [aria-label='全局命令面板'] [role='option'][aria-selected='true']{
-  background:color-mix(in srgb,#fff 11%,transparent);
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 16%,transparent)}
+  background:color-mix(in srgb,var(--brand) 16%,transparent);
+  box-shadow:inset 2px 0 0 var(--brand),inset 0 0 0 1px color-mix(in srgb,var(--brand) 24%,transparent)}
 [aria-label='全局命令面板'] [role='option']:hover{
   background:color-mix(in srgb,var(--foreground) 5%,transparent)}
+/* 撤销 Toast 底部倒计时细条（悬停暂停） */
+@keyframes ops-undo-shrink{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.ops-undo-toast{position:relative;overflow:hidden}
+.ops-undo-toast::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:2.5px;pointer-events:none;
+  background:color-mix(in srgb,var(--brand) 78%,transparent);
+  transform-origin:left center;
+  animation:ops-undo-shrink var(--ops-undo-dur,5500ms) linear forwards}
+.ops-undo-toast:hover::after{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.ops-undo-toast::after{animation:none;opacity:.4}}
 
 html.ui-theme[data-ops-base] body{background:var(--ops-base)}
 html.ui-theme[data-ops-base] .ops-shell{background:var(--ops-base)}
@@ -1255,8 +1133,9 @@ html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header :is([da
   animation:ops-chart-bar-in var(--ops-chart-in-dur) var(--ops-chart-in-ease) both}
 /* 环弧：淡入（描边 dash 由组件控制，不抢） */
 .ops-shell .ops-ring-arc{animation:ops-chart-arc-in .7s var(--ops-chart-in-ease) both}
-/* 占比条段：宽度生长 + 悬停亮度 */
-.ops-shell .ops-share-seg{transition:width var(--ops-chart-in-dur) var(--ops-chart-in-ease),opacity var(--ops-dur-fast) var(--ops-ease),filter var(--ops-dur-fast) var(--ops-ease)}
+/* 占比条段：宽度生长 + 悬停亮度；深色模式下加深色块背板保白字对比度 >= 4.5:1 */
+.ops-shell .ops-share-seg{background-color:color-mix(in srgb,var(--ops-seg-color,var(--brand)) 78%,#07193a);transition:width var(--ops-chart-in-dur) var(--ops-chart-in-ease),opacity var(--ops-dur-fast) var(--ops-ease),filter var(--ops-dur-fast) var(--ops-ease)}
+.dark .ops-shell .ops-share-seg{background-color:color-mix(in srgb,var(--ops-seg-color,var(--brand)) 52%,#07152c)}
 .ops-shell .ops-share-seg:hover{filter:brightness(1.07)}
 /* 趋势线：描边画入（pathLength=1 由组件标注时生效） */
 .ops-shell .ops-trend-line{stroke-dasharray:1;animation:ops-chart-line-in 1.1s var(--ops-chart-in-ease) both}
@@ -1284,16 +1163,16 @@ html.ui-theme.dark[data-ops-base]:is([data-ui-palette='ios'],[data-ui-palette='g
 /* 深色导航与控件：描边按钮/输入框统一单层哑光底衬（含弹窗 Portal） */
 html.ui-theme.dark[data-ops-base] .ops-navigation-link:hover{background:rgba(255,255,255,.06)}
 html.ui-theme.dark[data-ops-base] .ops-navigation-sublink[data-active='true']{background:rgba(255,255,255,.08)}
-html.ui-theme.dark[data-ops-base] :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) [data-slot='button'][data-variant='outline']{
+html.ui-theme.dark[data-ops-base] :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content'],.ui-dialog) [data-slot='button'][data-variant='outline']{
   background:rgba(255,255,255,.05);
   border-color:rgba(255,255,255,.11);color:var(--foreground);
   box-shadow:0 1px 2px rgba(0,0,0,.28)}
-html.ui-theme.dark[data-ops-base] :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) [data-slot='button'][data-variant='outline']:hover:not(:disabled){
+html.ui-theme.dark[data-ops-base] :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content'],.ui-dialog) [data-slot='button'][data-variant='outline']:hover:not(:disabled){
   background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.18)}
-html.ui-theme.dark[data-ops-base] .ops-shell :is([data-slot='input'],[data-slot='textarea'],[data-slot='select-trigger']){
+html.ui-theme.dark[data-ops-base] :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],.ui-dialog) :is([data-slot='input'],[data-slot='textarea'],[data-slot='select-trigger']){
   background:rgba(0,0,0,.28);border-color:rgba(255,255,255,.15);color:var(--foreground);
   box-shadow:inset 0 1px 3px rgba(0,0,0,.35)}
-html.ui-theme.dark[data-ops-base] .ops-shell :is([data-slot='input'],[data-slot='textarea'])::placeholder{color:#8b93a1}
+html.ui-theme.dark[data-ops-base] :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],.ui-dialog) :is([data-slot='input'],[data-slot='textarea'])::placeholder{color:#8b93a1}
 /* 表格深色：表头分层、行线可见、悬停玻璃扫光 */
 html.ui-theme.dark[data-ops-base] .ops-shell thead th{background:transparent;color:var(--ops-text-muted)}
 html.ui-theme.dark[data-ops-base] .ops-shell tbody tr{border-color:rgba(255,255,255,.08)}

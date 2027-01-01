@@ -1,13 +1,6 @@
 import { useEffect, useState } from "react"
 import { Loader2, RefreshCw } from "lucide-react"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { UiDrawer } from "@ai-design-system/react/primitives"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import {
@@ -85,6 +78,10 @@ export function ChannelSubscriptionUsageMetricTiles({ channel }: { channel: Chan
   const subscriptionText = !supported ? "不支持" : !enabled ? "未启用" : loading && !usage ? "加载中" : `${items.length} 个`
   const usageText = !supported || !enabled ? "—" : loading && !usage ? "加载中" : lowest ? `${decimal(lowest.remaining_percent, 0)}%` : "不限"
   const hasSubscriptions = items.length > 0
+
+  if (!supported) {
+    return null
+  }
 
   return (
     <>
@@ -189,12 +186,34 @@ export function ChannelSubscriptionUsageDialog({
     : "查看 Sub2API 当前订阅的日、周、月用量。"
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>订阅用量</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
+    <UiDrawer
+      side="right"
+      open={open}
+      onOpenChange={onOpenChange}
+      title="订阅用量"
+      description={description}
+      className="w-[min(42rem,95vw)]"
+      headerActions={
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={loading}
+          onClick={() => setReloadTick((v) => v + 1)}
+          className={cn("h-8 gap-1.5 text-xs", loading && "opacity-80")}
+        >
+          <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
+          刷新
+        </Button>
+      }
+      footer={
+        <div className="flex w-full justify-end">
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            关闭
+          </Button>
+        </div>
+      }
+    >
 
         {loading ? (
           <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/20 px-3 py-4 text-sm text-muted-foreground">
@@ -267,23 +286,6 @@ export function ChannelSubscriptionUsageDialog({
             })}
           </div>
         )}
-
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={loading}
-            onClick={() => setReloadTick((v) => v + 1)}
-            className={cn(loading && "opacity-80")}
-          >
-            <RefreshCw className={cn("mr-1 size-3.5", loading && "animate-spin")} />
-            刷新
-          </Button>
-          <Button type="button" onClick={() => onOpenChange(false)}>
-            关闭
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </UiDrawer>
   )
 }

@@ -130,7 +130,6 @@ export const HomeHealthSummary = memo(function HomeHealthSummary({
         >
           <Server className="size-3.5" />
           状态监控
-          <ArrowRight className="size-3" />
         </Link>
       </div>
     </div>

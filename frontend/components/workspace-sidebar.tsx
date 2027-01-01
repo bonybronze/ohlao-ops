@@ -140,7 +140,9 @@ export function WorkspaceSidebar() {
               title="点击检测更新"
               className="inline-flex cursor-pointer items-center gap-1 font-mono text-[0.65rem] font-medium leading-none text-muted-foreground transition-colors hover:text-foreground disabled:text-muted-foreground/65"
             >
-              <span className="size-1.5 shrink-0 rounded-full bg-success" aria-hidden="true" />
+              {version.data?.update_available ? (
+                <span className="size-1.5 shrink-0 rounded-full bg-success" aria-hidden="true" />
+              ) : null}
               <span>
                 {checkingVersion
                   ? "检测中…"
@@ -217,11 +219,6 @@ export function WorkspaceSidebar() {
                             <item.icon className="size-3.5" strokeWidth={matchedChild ? 2 : 1.8} />
                           </span>
                           <span className="flex-1 truncate group-data-[collapsible=icon]:hidden">{item.label}</span>
-                          {hasChildren && !isOpen ? (
-                            <span className="mr-4 font-mono text-[11px] text-muted-foreground/65 tabular-nums group-data-[collapsible=icon]:hidden">
-                              {item.visibleChildren!.length}
-                            </span>
-                          ) : null}
                           {item.path === "/autopilot" && pendingAutopilotCount > 0 ? (
                             <>
                               <span

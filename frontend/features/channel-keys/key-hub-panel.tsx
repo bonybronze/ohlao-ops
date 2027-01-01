@@ -39,6 +39,7 @@ import type {
   OHLaoKeyHubOverview,
   OHLaoKeyHubSyncResult,
 } from "@/lib/api-types"
+import { toastWithUndo } from "@/lib/undo-stack"
 import { money, relativeTime } from "@/lib/format"
 import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
 import { useManualRefreshTick } from "@/lib/refresh-context"
@@ -225,13 +226,10 @@ export function KeyHubPanel({
           ? `已将 ${item.key_name || `#${item.upstream_key_id}`} 核准加入自动补位预备池`
           : `已将 ${item.key_name || `#${item.upstream_key_id}`} 移出预备池`
         if (allowUndo) {
-          toast.success(message, {
+          toastWithUndo(message, {
             duration: 5000,
-            action: {
-              label: "撤销",
-              onClick: () => {
-                void handleToggleStandby({ ...item, standby_approved: next }, prevApproved, false)
-              },
+            undo: () => {
+              void handleToggleStandby({ ...item, standby_approved: next }, prevApproved, false)
             },
           })
         } else {
@@ -701,8 +699,12 @@ export function KeyHubPanel({
                             {newAPI ? <Button size="sm" variant="outline" onClick={onSupply}>{item.standby_ready ? "备用审批" : "接入销售组"}</Button> : <Button
                               type="button"
                               size="sm"
-                              variant={item.standby_approved ? "default" : "outline"}
-                              className="h-8 ops-radius px-2.5 text-xs"
+                              variant={item.standby_approved ? "secondary" : "outline"}
+                              aria-pressed={item.standby_approved}
+                              className={cn(
+                                "h-8 ops-radius px-2.5 text-xs",
+                                item.standby_approved && "border-success/35 bg-success/10 text-success hover:bg-success/15 dark:border-success/40 dark:bg-success/18 dark:text-success",
+                              )}
                               disabled={!sub2Enabled || togglingStandbyKey === busyKey}
                               onClick={() => void handleToggleStandby(item)}
                             >

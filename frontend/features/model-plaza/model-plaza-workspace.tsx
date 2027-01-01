@@ -598,8 +598,8 @@ export function ModelPlazaPage() {
   }, [failedErrorEntries, channels.data])
 
   const secondaryFilterCount = useMemo(
-    () => [category, billing, linkageFilter].filter(Boolean).length,
-    [category, billing, linkageFilter],
+    () => [group, priceCheckFilter, category, billing, linkageFilter].filter(Boolean).length,
+    [group, priceCheckFilter, category, billing, linkageFilter],
   )
 
   const activeFilterChips = useMemo(() => {
@@ -1016,11 +1016,11 @@ export function ModelPlazaPage() {
 
       <Card className="ops-surface gap-0 ops-panel-radius border py-0 shadow-none">
         <CardHeader className="flex flex-col gap-2.5 border-b border-border/60 px-4 py-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex min-w-0 max-w-full items-center gap-3">
             <CardTitle className="sr-only">上游模型标准价对照与异动视图</CardTitle>
             <Segmented<ModelPlazaViewMode>
               ariaLabel="上游模型广场视图切换"
-              className="shrink-0 whitespace-nowrap"
+              className="max-w-full whitespace-nowrap"
               value={viewMode}
               onValueChange={(next) => {
                 setViewMode(next)
@@ -1099,26 +1099,6 @@ export function ModelPlazaPage() {
             {viewMode !== "changes" ? (
               <>
                 <Select
-                  value={group || ALL_VALUE}
-                  onValueChange={(val) => {
-                    setGroup(val === ALL_VALUE ? "" : val)
-                    setPage(1)
-                  }}
-                >
-                  <SelectTrigger size="sm" className="h-8 max-w-[168px] min-w-[108px] ops-radius text-xs" aria-label="按上游分组筛选">
-                    <SelectValue placeholder="全部分组" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL_VALUE}>全部分组</SelectItem>
-                    {groupOptions.map(([name, count]) => (
-                      <SelectItem key={name} value={name}>
-                        {name}（{count}）
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                <Select
                   open={vendorSelectOpen}
                   onOpenChange={setVendorSelectOpen}
                   value={vendor || ALL_VALUE}
@@ -1137,24 +1117,6 @@ export function ModelPlazaPage() {
                         {item.vendor}（{item.distinct_models ?? item.models}）
                       </SelectItem>
                     ))}
-                  </SelectContent>
-                </Select>
-
-                <Select
-                  value={priceCheckFilter || ALL_VALUE}
-                  onValueChange={(val) => {
-                    setPriceCheckFilter(val === ALL_VALUE ? "" : val)
-                    setPage(1)
-                  }}
-                >
-                  <SelectTrigger size="sm" className="h-8 min-w-[108px] ops-radius text-xs" aria-label="按官价核验状态筛选">
-                    <SelectValue placeholder="全部官价态" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL_VALUE}>全部官价态</SelectItem>
-                    <SelectItem value="mismatch">偏离官价（标红）</SelectItem>
-                    <SelectItem value="default_official">未单标（默认官价）</SelectItem>
-                    <SelectItem value="cn_model">仅看国产模型</SelectItem>
                   </SelectContent>
                 </Select>
 
@@ -1214,17 +1176,61 @@ export function ModelPlazaPage() {
                           type="button"
                           className="cursor-pointer text-xs text-muted-foreground hover:text-foreground"
                           onClick={() => {
+                            setGroup("")
+                            setPriceCheckFilter("")
                             setCategory("")
                             setBilling("")
                             setLinkageFilter("")
                             setPage(1)
                           }}
                         >
-                          清空这 3 项
+                          清空高级筛选
                         </button>
                       ) : null}
                     </div>
                     <div className="space-y-2">
+                      <div className="space-y-1">
+                        <span className="text-[0.72rem] text-muted-foreground">上游分组</span>
+                        <Select
+                          value={group || ALL_VALUE}
+                          onValueChange={(val) => {
+                            setGroup(val === ALL_VALUE ? "" : val)
+                            setPage(1)
+                          }}
+                        >
+                          <SelectTrigger size="sm" className="h-8 w-full ops-radius text-xs" aria-label="按上游分组筛选">
+                            <SelectValue placeholder="全部分组" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={ALL_VALUE}>全部分组</SelectItem>
+                            {groupOptions.map(([name, count]) => (
+                              <SelectItem key={name} value={name}>
+                                {name}（{count}）
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <span className="text-[0.72rem] text-muted-foreground">官价核验态</span>
+                        <Select
+                          value={priceCheckFilter || ALL_VALUE}
+                          onValueChange={(val) => {
+                            setPriceCheckFilter(val === ALL_VALUE ? "" : val)
+                            setPage(1)
+                          }}
+                        >
+                          <SelectTrigger size="sm" className="h-8 w-full ops-radius text-xs" aria-label="按官价核验状态筛选">
+                            <SelectValue placeholder="全部官价态" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={ALL_VALUE}>全部官价态</SelectItem>
+                            <SelectItem value="mismatch">偏离官价（标红）</SelectItem>
+                            <SelectItem value="default_official">未单标（默认官价）</SelectItem>
+                            <SelectItem value="cn_model">仅看国产模型</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                       <div className="space-y-1">
                         <span className="text-[0.72rem] text-muted-foreground">模型分类</span>
                         <Select
@@ -1374,7 +1380,7 @@ export function ModelPlazaPage() {
                 }
               />
             ) : (
-              <div className={cn("transition-[opacity,filter] duration-[var(--ops-dur-fast)]", isRevalidating && "pointer-events-none opacity-80")}>
+              <div className={cn("min-w-0 overflow-x-auto transition-[opacity,filter] duration-[var(--ops-dur-fast)]", isRevalidating && "pointer-events-none opacity-80")}>
                 <AggregatedModelsTable
                   items={aggRows}
                   expandedKeys={expandedKeys}
@@ -1414,7 +1420,7 @@ export function ModelPlazaPage() {
                 }
               />
             ) : (
-              <div className={cn("transition-[opacity,filter] duration-[var(--ops-dur-fast)]", isRevalidating && "pointer-events-none opacity-80")}>
+              <div className={cn("min-w-0 overflow-x-auto transition-[opacity,filter] duration-[var(--ops-dur-fast)]", isRevalidating && "pointer-events-none opacity-80")}>
                 <DetailOffersTable
                   items={detailRows}
                   onOpenCalculator={openCalculator}

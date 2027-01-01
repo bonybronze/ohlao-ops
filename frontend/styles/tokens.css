@@ -437,7 +437,7 @@
   --ops-ios-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 42%, rgba(255, 255, 255, 0.06) 100%);
   --ops-ios-card-fill: color-mix(in srgb, var(--ops-ios-base) var(--ops-ios-gt), transparent);
   --ops-ios-chrome-fill: color-mix(in srgb, var(--ops-ios-base) clamp(6%, calc(var(--ops-ios-gt) + 4%), 94%), transparent);
-  --ops-ios-overlay-fill: color-mix(in srgb, var(--ops-ios-base) clamp(56%, calc(56% + var(--ui-glass-tint, 14%) * 0.4), 96%), transparent);
+  --ops-ios-overlay-fill: color-mix(in srgb, var(--ops-ios-base) clamp(88%, calc(88% + var(--ui-glass-tint, 14%) * 0.1), 98%), transparent);
   --ui-section-fill: var(--ops-ios-sheen), var(--ops-ios-card-fill);
 }
 
@@ -447,7 +447,7 @@
   --ops-ios-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.01) 42%, rgba(255, 255, 255, 0.03) 100%);
   --ops-ios-card-fill: color-mix(in srgb, var(--ops-ios-base) var(--ops-ios-gt), transparent);
   --ops-ios-chrome-fill: color-mix(in srgb, var(--ops-ios-base) clamp(12%, calc(var(--ops-ios-gt) + 6%), 95%), transparent);
-  --ops-ios-overlay-fill: color-mix(in srgb, var(--ops-ios-base) clamp(62%, calc(62% + var(--ui-glass-tint, 14%) * 0.34), 96%), transparent);
+  --ops-ios-overlay-fill: color-mix(in srgb, var(--ops-ios-base) clamp(90%, calc(90% + var(--ui-glass-tint, 14%) * 0.08), 98%), transparent);
   --ui-section-fill: var(--ops-ios-sheen), var(--ops-ios-card-fill);
 }
 

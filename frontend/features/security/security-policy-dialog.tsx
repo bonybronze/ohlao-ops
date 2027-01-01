@@ -3,6 +3,7 @@ import { Bell } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -46,8 +47,8 @@ export function SecurityPolicyDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
+      <DialogContent placement="top" stickyLayout className="w-[calc(100vw-2rem)] sm:max-w-2xl">
+        <DialogHeader className="shrink-0 border-b border-border/65 px-5 py-4 pr-10">
           <DialogTitle className="flex items-center gap-2">
             <Bell className="size-4" />
             安全防护阈值与多渠道报警策略
@@ -57,8 +58,9 @@ export function SecurityPolicyDialog({
           </DialogDescription>
         </DialogHeader>
 
+        <DialogBody>
         {draft ? (
-          <div className="space-y-4 py-1 text-xs">
+          <div className="space-y-4 text-xs">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex items-center justify-between rounded-lg border border-border p-3">
                 <div>
@@ -66,6 +68,7 @@ export function SecurityPolicyDialog({
                   <p className="text-xs text-muted-foreground">每 2 分钟只读检查全部风险维度</p>
                 </div>
                 <Switch
+                  aria-label="启用定时安全巡检"
                   checked={draft.enabled}
                   onCheckedChange={(v) => setDraft({ ...draft, enabled: v })}
                 />
@@ -76,6 +79,7 @@ export function SecurityPolicyDialog({
                   <p className="text-xs text-muted-foreground">发现高危风险主动向手机发通知</p>
                 </div>
                 <Switch
+                  aria-label="自动多渠道推送报警"
                   checked={draft.auto_notify}
                   onCheckedChange={(v) => setDraft({ ...draft, auto_notify: v })}
                 />
@@ -185,8 +189,9 @@ export function SecurityPolicyDialog({
             </div>
           </div>
         ) : null}
+        </DialogBody>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0 border-t border-border/65 px-5 py-3">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             取消
           </Button>

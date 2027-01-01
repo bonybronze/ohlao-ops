@@ -1,15 +1,8 @@
 import { deferredDelete } from "@/lib/undo-stack"
 import { useEffect, useId, useState, type FormEvent } from "react"
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react"
+import { ArrowLeft, Loader2, Pencil, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { UiDrawer } from "@ai-design-system/react/primitives"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
 import { DataPagination } from "@/components/ui/data-pagination"
@@ -34,7 +27,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { useConfirm } from "@/components/ui/confirm-dialog"
 import { apiFetch } from "@/lib/api"
 import { copyText } from "@/lib/clipboard"
 import { dateTime, decimal, formatChannelDisplayName, formatRatio } from "@/lib/format"
@@ -183,7 +175,6 @@ export function ChannelAPIKeysDialog({
   onOpenChange,
   channel,
 }: ChannelAPIKeysDialogProps) {
-  const { confirm, dialog: confirmDialog } = useConfirm()
   const [mode, setMode] = useState<Mode>("list")
   const [editing, setEditing] = useState<ChannelAPIKey | null>(null)
   const [form, setForm] = useState<KeyForm>(emptyForm)
@@ -199,8 +190,9 @@ export function ChannelAPIKeysDialog({
   const [error, setError] = useState<string | null>(null)
   const [revealingID, setRevealingID] = useState<number | null>(null)
   const [revealedKeys, setRevealedKeys] = useState<Record<number, string>>({})
+  const [pendingDeletedKeyIDs, setPendingDeletedKeyIDs] = useState<number[]>([])
 
-  const items = data?.items ?? []
+  const items = (data?.items ?? []).filter((item) => !pendingDeletedKeyIDs.includes(item.id))
   const isNewAPI = channel?.type === "newapi"
   const groupByName = new Map(groups.map((g) => [g.name, g]))
   const groupByID = new Map(groups.filter((g) => g.id != null).map((g) => [String(g.id), g]))
@@ -216,6 +208,7 @@ export function ChannelAPIKeysDialog({
     setError(null)
     setRevealingID(null)
     setRevealedKeys({})
+    setPendingDeletedKeyIDs([])
   }, [open, channel?.id])
 
   useEffect(() => {
@@ -421,19 +414,23 @@ export function ChannelAPIKeysDialog({
     }
   }
 
-  async function deleteKey(key: ChannelAPIKey) {
+  function deleteKey(key: ChannelAPIKey) {
     if (!channel) return
-    const ok = await confirm({
-      title: `删除密钥 ${key.name || key.id}？`,
-      description: "删除后该上游密钥将不可恢复。",
-      confirmLabel: "删除",
-      destructive: true,
-    })
-    if (!ok) return
+    setPendingDeletedKeyIDs((prev) => (prev.includes(key.id) ? prev : [...prev, key.id]))
     deferredDelete({
-      label: "密钥已删除",
+      label: `已删除密钥「${key.name || `#${key.id}`}」`,
       execute: async () => { await apiFetch(`/channels/${channel.id}/api-keys/${key.id}`, { method: "DELETE" }) },
-      onDone: () => reload(),
+      onUndo: () => {
+        setPendingDeletedKeyIDs((prev) => prev.filter((id) => id !== key.id))
+      },
+      onError: (err) => {
+        setPendingDeletedKeyIDs((prev) => prev.filter((id) => id !== key.id))
+        toast.error(err instanceof Error ? err.message : "删除密钥失败")
+      },
+      onDone: () => {
+        setPendingDeletedKeyIDs((prev) => prev.filter((id) => id !== key.id))
+        reload()
+      },
     })
   }
 
@@ -442,13 +439,33 @@ export function ChannelAPIKeysDialog({
     : "管理上游 API 密钥。"
 
   return (
-    <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-5xl">
-          <DialogHeader>
-            <DialogTitle>API 密钥管理</DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
-          </DialogHeader>
+    <UiDrawer
+      side="right"
+      open={open}
+      onOpenChange={onOpenChange}
+      title={mode === "create" ? "新建 API 密钥" : mode === "edit" ? `编辑密钥 · ${editing?.name || ""}` : "API 密钥管理"}
+      description={description}
+      className="w-[min(64rem,96vw)]"
+      headerActions={
+        mode !== "list" ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 gap-1.5 text-xs"
+            disabled={submitting}
+            onClick={() => {
+              setMode("list")
+              setEditing(null)
+              setError(null)
+            }}
+          >
+            <ArrowLeft className="size-3.5" />
+            返回列表
+          </Button>
+        ) : undefined
+      }
+    >
 
           {mode === "list" ? (
             <div className="space-y-4">
@@ -488,7 +505,7 @@ export function ChannelAPIKeysDialog({
                 </Button>
               </div>
 
-              <div className="overflow-hidden ops-radius border border-border">
+              <div className="overflow-x-auto ops-radius border border-border">
                 <Table>
                   <TableHeader className="bg-muted/35">
                     <TableRow>
@@ -683,7 +700,7 @@ export function ChannelAPIKeysDialog({
                 </p>
               ) : null}
 
-              <DialogFooter>
+              <div className="flex items-center justify-end gap-2 border-t border-border/70 pt-3">
                 <Button
                   type="button"
                   variant="outline"
@@ -699,13 +716,10 @@ export function ChannelAPIKeysDialog({
                 <Button type="submit" disabled={submitting}>
                   {submitting ? "保存中…" : mode === "create" ? "创建" : "保存"}
                 </Button>
-              </DialogFooter>
+              </div>
             </form>
           )}
-        </DialogContent>
-      </Dialog>
-      {confirmDialog}
-    </>
+    </UiDrawer>
   )
 }
 

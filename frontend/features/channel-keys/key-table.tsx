@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import {
+  ChevronDown,
   Eye,
   EyeOff,
   Layers,
@@ -14,6 +15,7 @@ import {
   Send,
   SlidersHorizontal,
   Trash2,
+  Wrench,
   X,
 } from "lucide-react"
 import { UiBadge } from "@ai-design-system/react/core"
@@ -25,6 +27,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog"
 import { CopyButton } from "@/components/ui/copy-button"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -415,6 +418,34 @@ export function ChannelKeysTableCard({
   const showRatioCol = !hiddenCols.includes("ratio")
   const showGroupsCol = !hiddenCols.includes("groups")
 
+  const colWidths = useMemo(() => {
+    const base = {
+      select: 4,
+      name: 15,
+      secret: showSecretCol ? 12 : 0,
+      upGroup: 14,
+      ratio: showRatioCol ? 8 : 0,
+      account: 13,
+      groups: showGroupsCol ? 14 : 0,
+      actions: 20,
+    }
+    const hiddenWeight = (showSecretCol ? 0 : 12) + (showRatioCol ? 0 : 8) + (showGroupsCol ? 0 : 14)
+    if (hiddenWeight === 0) return base
+    const flexibleKeys = ["name", "upGroup", "account", "actions"] as const
+    const flexSum = flexibleKeys.reduce((sum, k) => sum + base[k], 0)
+    const result = { ...base }
+    let assigned = 0
+    flexibleKeys.forEach((k, idx) => {
+      const extra =
+        idx === flexibleKeys.length - 1
+          ? hiddenWeight - assigned
+          : Math.round((hiddenWeight * base[k]) / flexSum)
+      result[k] += extra
+      assigned += extra
+    })
+    return result
+  }, [showSecretCol, showRatioCol, showGroupsCol])
+
   const isFiltered = search.trim() !== "" || syncFilter !== "all"
   const totalCount = workspace?.items.length ?? filteredItems.length
 
@@ -536,75 +567,120 @@ export function ChannelKeysTableCard({
         </div>
       </div>
 
-      {!newAPI && channel && workspace ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-4 py-2 text-xs">
-          <span className="text-muted-foreground">
-            Key 维护：同组重复 {workspace.summary.duplicate_group_keys ?? 0} · 缺 Key 分组 {workspace.summary.missing_group_count ?? 0} · 失效/孤儿 Key {workspace.summary.orphan_group_keys ?? 0} · 待同步名称 {workspace.summary.renameable_keys ?? 0} · 失效本地账号 {workspace.summary.stale_accounts ?? 0}
-          </span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-7 gap-1 ops-radius px-2.5 text-xs"
-              disabled={!workspace.can_write || maintenanceBusy !== null || (workspace.summary.missing_group_count ?? 0) === 0}
-              title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "为上游有分组但没有 Key 的分组自动补建密钥，并可选一步推送到 Sub2API"}
-              onClick={() => void openFillMissingDialog()}
+      {!newAPI && channel && workspace ? (() => {
+        const missingCount = workspace.summary.missing_group_count ?? 0
+        const dupCount = workspace.summary.duplicate_group_keys ?? 0
+        const orphanCount = workspace.summary.orphan_group_keys ?? 0
+        const renameCount = workspace.summary.renameable_keys ?? 0
+        const staleCount = workspace.summary.stale_accounts ?? 0
+        const maintenanceTotal = missingCount + dupCount + orphanCount + renameCount + staleCount
+        const maintenanceParts = [
+          missingCount > 0 ? `缺 Key ${missingCount}` : "",
+          dupCount > 0 ? `同组重复 ${dupCount}` : "",
+          orphanCount > 0 ? `失效 Key ${orphanCount}` : "",
+          renameCount > 0 ? `待改名 ${renameCount}` : "",
+          staleCount > 0 ? `失效账号 ${staleCount}` : "",
+        ].filter(Boolean)
+        return (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-4 py-2 text-xs">
+            <span className="min-w-0 truncate text-muted-foreground tabular-nums">
+              Key 维护：{maintenanceParts.length > 0 ? maintenanceParts.join(" · ") : "全部健康，暂无待维护项"}
+            </span>
+            <UiPopover
+              label="Key 维护操作"
+              align="end"
+              trigger={
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 shrink-0 gap-1.5 ops-radius px-2.5 text-xs"
+                  disabled={maintenanceBusy !== null}
+                  title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "查看并执行上游 Key 与本地账号维护动作"}
+                >
+                  {maintenanceBusy !== null ? <Loader2 className="size-3.5 animate-spin" /> : <Wrench className="size-3.5" />}
+                  <span className="tabular-nums">维护 ({maintenanceTotal})</span>
+                  <ChevronDown className="size-3 text-muted-foreground" />
+                </Button>
+              }
             >
-              {maintenanceBusy === "fill_missing" ? <Loader2 className="size-3 animate-spin" /> : null}
-              补齐缺 Key ({workspace.summary.missing_group_count ?? 0})
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-7 gap-1 ops-radius px-2.5 text-xs"
-              disabled={!workspace.can_write || maintenanceBusy !== null || (workspace.summary.duplicate_group_keys ?? 0) === 0}
-              title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "同一上游分组只保留一个优先 Key（已接入且启用优先）"}
-              onClick={() => void runKeyMaintenance("dedupe", "同组重复 Key 去重")}
-            >
-              {maintenanceBusy === "dedupe" ? <Loader2 className="size-3 animate-spin" /> : null}
-              重复去重 ({workspace.summary.duplicate_group_keys ?? 0})
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-7 gap-1 ops-radius border-danger/35 px-2.5 text-xs text-danger hover:bg-danger/10 hover:text-danger"
-              disabled={!workspace.can_write || maintenanceBusy !== null || (workspace.summary.orphan_group_keys ?? 0) === 0}
-              title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "清理上游分组已删除的失效密钥，并停用解绑对应账号"}
-              onClick={() => void runKeyMaintenance("cleanup_orphans", "清理失效/孤儿 Key")}
-            >
-              {maintenanceBusy === "cleanup_orphans" ? <Loader2 className="size-3 animate-spin" /> : null}
-              清理失效 Key ({workspace.summary.orphan_group_keys ?? 0})
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-7 gap-1 ops-radius px-2.5 text-xs"
-              disabled={!workspace.can_write || maintenanceBusy !== null || (workspace.summary.renameable_keys ?? 0) === 0}
-              title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "将上游 Key 名称同步为当前分组名，并同步本地账号显示名"}
-              onClick={() => void runKeyMaintenance("sync_key_names", "同步 Key 名称")}
-            >
-              {maintenanceBusy === "sync_key_names" ? <Loader2 className="size-3 animate-spin" /> : null}
-              同步 Key 名 ({workspace.summary.renameable_keys ?? 0})
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-7 gap-1 ops-radius border-danger/35 px-2.5 text-xs text-danger hover:bg-danger/10 hover:text-danger"
-              disabled={!workspace.can_write || maintenanceBusy !== null || (workspace.summary.stale_accounts ?? 0) === 0}
-              title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "确认后直接从 Sub2API 删除上游 Key 已不存在的 OPS 归属失效账号"}
-              onClick={() => void runKeyMaintenance("cleanup_deleted_accounts", "清理失效本地账号")}
-            >
-              {maintenanceBusy === "cleanup_deleted_accounts" ? <Loader2 className="size-3 animate-spin" /> : null}
-              清理失效账号 ({workspace.summary.stale_accounts ?? 0})
-            </Button>
+              {({ close }) => (
+                <div className="min-w-[248px] space-y-1 p-1.5 text-xs">
+                  <div className="px-2 py-1 text-[11px] font-medium text-muted-foreground">
+                    {workspace.can_write ? "一键维护动作" : workspace.write_disabled_reason || "只读保护"}
+                  </div>
+                  <button
+                    type="button"
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded px-2 py-1.5 text-left text-foreground transition-colors hover:bg-[var(--ops-state-hover)] disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-transparent"
+                    disabled={!workspace.can_write || maintenanceBusy !== null || missingCount === 0}
+                    title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "为上游有分组但没有 Key 的分组自动补建密钥，并可选一步推送到 Sub2API"}
+                    onClick={() => {
+                      close()
+                      void openFillMissingDialog()
+                    }}
+                  >
+                    <span>补齐缺 Key ({missingCount})</span>
+                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{missingCount}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded px-2 py-1.5 text-left text-foreground transition-colors hover:bg-[var(--ops-state-hover)] disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-transparent"
+                    disabled={!workspace.can_write || maintenanceBusy !== null || dupCount === 0}
+                    title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "同一上游分组只保留一个优先 Key（已接入且启用优先）"}
+                    onClick={() => {
+                      close()
+                      void runKeyMaintenance("dedupe", "同组重复 Key 去重")
+                    }}
+                  >
+                    <span>重复去重 ({dupCount})</span>
+                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{dupCount}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded px-2 py-1.5 text-left text-foreground transition-colors hover:bg-[var(--ops-state-hover)] disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-transparent"
+                    disabled={!workspace.can_write || maintenanceBusy !== null || renameCount === 0}
+                    title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "将上游 Key 名称同步为当前分组名，并同步本地账号显示名"}
+                    onClick={() => {
+                      close()
+                      void runKeyMaintenance("sync_key_names", "同步 Key 名称")
+                    }}
+                  >
+                    <span>同步 Key 名 ({renameCount})</span>
+                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{renameCount}</span>
+                  </button>
+                  <div className="my-1 border-t border-border/60" />
+                  <button
+                    type="button"
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded px-2 py-1.5 text-left text-danger transition-colors hover:bg-danger/10 disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-transparent"
+                    disabled={!workspace.can_write || maintenanceBusy !== null || orphanCount === 0}
+                    title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "清理上游分组已删除的失效密钥，并停用解绑对应账号"}
+                    onClick={() => {
+                      close()
+                      void runKeyMaintenance("cleanup_orphans", "清理失效/孤儿 Key")
+                    }}
+                  >
+                    <span>清理失效 Key ({orphanCount})</span>
+                    <span className="font-mono text-[11px] tabular-nums">{orphanCount}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded px-2 py-1.5 text-left text-danger transition-colors hover:bg-danger/10 disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-transparent"
+                    disabled={!workspace.can_write || maintenanceBusy !== null || staleCount === 0}
+                    title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "确认后直接从 Sub2API 删除上游 Key 已不存在的 OPS 归属失效账号"}
+                    onClick={() => {
+                      close()
+                      void runKeyMaintenance("cleanup_deleted_accounts", "清理失效本地账号")
+                    }}
+                  >
+                    <span>清理失效账号 ({staleCount})</span>
+                    <span className="font-mono text-[11px] tabular-nums">{staleCount}</span>
+                  </button>
+                </div>
+              )}
+            </UiPopover>
           </div>
-        </div>
-      ) : null}
+        )
+      })() : null}
 
       {selectedVisibleItems.length > 0 ? (
         <div
@@ -767,14 +843,14 @@ export function ChannelKeysTableCard({
           <div>
             <Table className="w-full min-w-[780px] table-fixed" ariaLabel="渠道上游密钥与本站绑定列表">
               <colgroup>
-                <col className="w-[4%]" />
-                <col className="w-[16%]" />
-                {showSecretCol ? <col className="w-[14%]" /> : null}
-                <col className="w-[17%]" />
-                {showRatioCol ? <col className="w-[9%]" /> : null}
-                <col className="w-[13%]" />
-                {showGroupsCol ? <col className="w-[11%]" /> : null}
-                <col className="w-[16%]" />
+                <col style={{ width: `${colWidths.select}%` }} />
+                <col style={{ width: `${colWidths.name}%` }} />
+                {showSecretCol ? <col style={{ width: `${colWidths.secret}%` }} /> : null}
+                <col style={{ width: `${colWidths.upGroup}%` }} />
+                {showRatioCol ? <col style={{ width: `${colWidths.ratio}%` }} /> : null}
+                <col style={{ width: `${colWidths.account}%` }} />
+                {showGroupsCol ? <col style={{ width: `${colWidths.groups}%` }} /> : null}
+                <col style={{ width: `${colWidths.actions}%` }} />
               </colgroup>
               <TableHeader sticky className="bg-muted/35">
                 <TableRow>
@@ -791,7 +867,7 @@ export function ChannelKeysTableCard({
                   {showRatioCol ? <TableHead className="text-right">上游倍率</TableHead> : null}
                   <TableHead>{newAPI ? "NewAPI 渠道" : "我方 Sub2API 账号"}</TableHead>
                   {showGroupsCol ? <TableHead>{newAPI ? "销售组" : "我方分组"}</TableHead> : null}
-                  <TableHead className="text-right">操作</TableHead>
+                  <TableHead className="pr-4 text-right">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1013,7 +1089,7 @@ export function ChannelKeysTableCard({
                                   {(acc.groups ?? []).map((g) => (
                                     <span
                                       key={g.id}
-                                      className="inline-flex items-center gap-1 rounded bg-muted/65 px-2 py-0.5 text-xs text-foreground"
+                                      className="inline-flex items-center gap-1 whitespace-nowrap rounded bg-muted/65 px-2 py-0.5 text-xs text-foreground"
                                     >
                                       <span>{g.name}</span>
                                       <span className="font-mono text-muted-foreground tabular-nums">
@@ -1038,7 +1114,7 @@ export function ChannelKeysTableCard({
                         </TableCell>
                       ) : null}
 
-                      <TableCell className="text-right align-middle">
+                      <TableCell className="pr-4 text-right align-middle">
                         <div className="inline-flex items-center justify-end gap-0.5">
                           <Button
                             type="button"
@@ -1325,20 +1401,25 @@ export function ChannelKeysTableCard({
                   <p className="text-muted-foreground">尚未接入 Sub2API</p>
                 )}
               </div>
+
+              <p className="text-xs text-muted-foreground">
+                快捷键：<kbd className="rounded border border-border px-1 py-0.5 font-mono text-[11px]">[</kbd> 上一条 ·{" "}
+                <kbd className="rounded border border-border px-1 py-0.5 font-mono text-[11px]">]</kbd> 下一条 · 筛选条件保持不变
+              </p>
             </div>
           )
         })() : null}
       </UiDrawer>
 
       <Dialog open={fillDialogOpen} onOpenChange={(next) => !fillSubmitting && setFillDialogOpen(next)}>
-        <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
+        <DialogContent stickyLayout className="max-h-[88vh] sm:max-w-lg">
+          <DialogHeader className="shrink-0 border-b border-border/70 px-4 py-3.5 sm:px-6">
             <DialogTitle>补齐缺 Key 分组（{fillPreviewGroups.length} 组）</DialogTitle>
             <DialogDescription>
               为以下上游新分组自动创建密钥，并可一步推送到我方 Sub2API 销售分组。
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 text-xs">
+          <DialogBody className="space-y-3 text-xs">
             <div className="flex flex-wrap gap-1.5 ops-radius border border-border bg-muted/20 p-2.5">
               {fillPreviewGroups.map((g) => (
                 <UiBadge key={g} variant="quiet" mono>
@@ -1474,12 +1555,12 @@ export function ChannelKeysTableCard({
                 </details>
               </div>
             ) : null}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" disabled={fillSubmitting} onClick={() => setFillDialogOpen(false)}>
+          </DialogBody>
+          <DialogFooter className="shrink-0 border-t border-border/70 px-4 py-3 sm:px-6">
+            <Button type="button" size="sm" variant="outline" disabled={fillSubmitting} onClick={() => setFillDialogOpen(false)}>
               取消
             </Button>
-            <Button type="button" disabled={fillSubmitting} onClick={() => void submitFillMissing()}>
+            <Button type="button" size="sm" disabled={fillSubmitting} onClick={() => void submitFillMissing()}>
               {fillSubmitting ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <Send className="mr-1.5 size-3.5" />}
               {fillPushSub2 ? "补建 Key 并推送 Sub2API" : "仅在上游补建 Key"}
             </Button>

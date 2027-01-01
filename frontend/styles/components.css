@@ -511,9 +511,8 @@
     box-shadow: var(--ops-shadow-destructive);
   }
 
-  /* 次按钮与外框按钮：方案 A 轻瓷键帽（纯净表面 + 10.5% 极细清透边线 + 底缘微唇影 + 克制 500 字重） */
-  :is([data-slot="button"], .ops-btn)[data-variant="outline"],
-  :is([data-slot="button"], .ops-btn)[data-variant="secondary"] {
+  /* 外框按钮：方案 A 轻瓷键帽（纯净表面 + 10.5% 极细清透边线 + 底缘微唇影 + 克制 500 字重） */
+  :is([data-slot="button"], .ops-btn)[data-variant="outline"] {
     border-color: var(--ui-btn-border, color-mix(in srgb, var(--ops-text-default) 11%, transparent));
     background-color: var(--ops-surface-panel);
     background-image: var(--ui-btn-bg);
@@ -522,28 +521,55 @@
     box-shadow: var(--ui-btn-shadow, var(--ops-shadow-control));
   }
 
-  :is([data-slot="button"], .ops-btn)[data-variant="outline"]:hover:not(:disabled),
-  :is([data-slot="button"], .ops-btn)[data-variant="secondary"]:hover:not(:disabled) {
+  :is([data-slot="button"], .ops-btn)[data-variant="outline"]:hover:not(:disabled) {
     border-color: var(--ui-btn-border-hover, color-mix(in srgb, var(--ops-text-default) 17%, transparent));
     background-color: var(--ops-surface-panel);
     background-image: var(--ui-btn-bg-hover);
     box-shadow: var(--ui-btn-shadow-hover, var(--ui-btn-shadow));
   }
 
-  .dark :is([data-slot="button"], .ops-btn)[data-variant="outline"],
-  .dark :is([data-slot="button"], .ops-btn)[data-variant="secondary"] {
+  /* 次按钮（secondary）：柔和底衬区分于描边 outline，用于次级/激活切换态 */
+  :is([data-slot="button"], .ops-btn)[data-variant="secondary"] {
+    border-color: color-mix(in srgb, var(--brand) 22%, var(--border));
+    background-color: color-mix(in srgb, var(--brand) 10%, var(--ops-surface-panel));
+    background-image: none;
+    color: var(--ops-text-strong);
+    font-weight: 500;
+    box-shadow: none;
+  }
+
+  :is([data-slot="button"], .ops-btn)[data-variant="secondary"]:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--brand) 32%, var(--border));
+    background-color: color-mix(in srgb, var(--brand) 14%, var(--ops-surface-panel));
+    background-image: none;
+  }
+
+  .dark :is([data-slot="button"], .ops-btn)[data-variant="outline"] {
     border-color: var(--ui-btn-border, rgba(255, 255, 255, 0.11));
     background-color: var(--ops-surface-raised);
     background-image: var(--ui-btn-bg);
     box-shadow: var(--ui-btn-shadow, 0 1px 2px rgba(0, 0, 0, 0.36));
   }
 
-  .dark :is([data-slot="button"], .ops-btn)[data-variant="outline"]:hover:not(:disabled),
-  .dark :is([data-slot="button"], .ops-btn)[data-variant="secondary"]:hover:not(:disabled) {
+  .dark :is([data-slot="button"], .ops-btn)[data-variant="outline"]:hover:not(:disabled) {
     border-color: var(--ui-btn-border-hover, rgba(255, 255, 255, 0.18));
     background-color: var(--ops-surface-raised);
     background-image: var(--ui-btn-bg-hover);
     box-shadow: var(--ui-btn-shadow-hover, 0 2px 4px rgba(0, 0, 0, 0.44));
+  }
+
+  .dark :is([data-slot="button"], .ops-btn)[data-variant="secondary"] {
+    border-color: color-mix(in srgb, var(--brand) 30%, rgba(255, 255, 255, 0.12));
+    background-color: color-mix(in srgb, var(--brand) 18%, var(--ops-surface-raised));
+    background-image: none;
+    color: var(--foreground);
+    box-shadow: none;
+  }
+
+  .dark :is([data-slot="button"], .ops-btn)[data-variant="secondary"]:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--brand) 40%, rgba(255, 255, 255, 0.18));
+    background-color: color-mix(in srgb, var(--brand) 24%, var(--ops-surface-raised));
+    background-image: none;
   }
 
   [data-slot="input"],
@@ -860,6 +886,33 @@
 
   [data-sidebar="content"]:hover::-webkit-scrollbar-thumb {
     background: var(--ops-scrollbar-thumb);
+  }
+
+  /* 默认卡片内边距与间距下沉至 @layer components，避免 @layer app 压过 Tailwind py-0 / p-2.5 / p-0 等 utilities */
+  [data-slot="card"] {
+    gap: 1rem;
+    padding-top: var(--ops-style-card-py, 1rem);
+    padding-bottom: var(--ops-style-card-py, 1rem);
+  }
+
+  [data-slot="card-header"],
+  [data-slot="card-content"],
+  [data-slot="card-footer"] {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  [data-ui-density="compact"] [data-slot="card"] {
+    gap: 0.625rem;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+
+  [data-ui-density="compact"] [data-slot="card-header"],
+  [data-ui-density="compact"] [data-slot="card-content"],
+  [data-ui-density="compact"] [data-slot="card-footer"] {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
   }
 
   [data-slot="table-container"]::-webkit-scrollbar {

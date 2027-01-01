@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from "react"
+import { memo, useEffect, useMemo, useState, type CSSProperties } from "react"
 import { money } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { KineticCard, RollingNumber } from "./kinetic-primitives"
@@ -121,9 +121,9 @@ export const UiShareBar = memo(function UiShareBar({
                     className="ops-share-seg relative flex min-w-[10px] cursor-pointer items-center justify-center overflow-hidden rounded-[7px] border-0 p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)]"
                     style={{
                       width: mounted ? `${cat.pct}%` : "0%",
-                      backgroundColor: cat.color,
-                      opacity: dimmed ? 0.32 : 0.92,
-                    }}
+                      "--ops-seg-color": cat.color,
+                      opacity: dimmed ? 0.32 : 1,
+                    } as CSSProperties}
                   >
                     {cat.pct >= 16 ? (
                       <span className="pointer-events-none truncate px-2 font-mono text-xs font-semibold text-white tabular-nums">

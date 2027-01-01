@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowUpRight } from "lucide-react"
 import { UiRollingNumber } from "@ai-design-system/react/core"
 import { Card, CardContent } from "@/components/ui/card"
@@ -39,18 +39,28 @@ function isRollableKpiValue(value: ReactNode): value is string | number {
 }
 
 function KpiRollingValue({ value }: { value: string }) {
-  const [reduced, setReduced] = useState(true)
+  const initialRef = useRef(value)
+  const [hasUpdated, setHasUpdated] = useState(false)
+  const [reduced, setReduced] = useState(() =>
+    typeof window === "undefined" ? true : prefersReducedMotion(),
+  )
 
   useEffect(() => {
     setReduced(prefersReducedMotion())
   }, [])
 
-  if (reduced) {
+  useEffect(() => {
+    if (value !== initialRef.current) {
+      setHasUpdated(true)
+    }
+  }, [value])
+
+  if (reduced || !hasUpdated) {
     return <>{value}</>
   }
 
   return (
-    <span className="inline-flex h-[1.12em] items-center align-top tabular-nums">
+    <span className="inline-flex h-[1.12em] items-center align-top leading-[1.12] tabular-nums">
       <span className="sr-only tabular-nums">{value}</span>
       <UiRollingNumber value={value} />
     </span>

@@ -2,15 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { UiBadge } from "@ai-design-system/react/core"
+import { UiDrawer } from "@ai-design-system/react/primitives"
 import { Button } from "@/components/ui/button"
 import { useConfirm } from "@/components/ui/confirm-dialog"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { PlatformBadge } from "@/components/ui/platform-badge"
@@ -226,14 +220,16 @@ export function LocalGroupManagerDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>本地 Sub2API 分组管理</DialogTitle>
-          <DialogDescription>
-            在 OPS 中直接查询、新建、修改名称/倍率/状态及删除本地销售分组。“未分组”不是本地分组实体，只代表尚未加入任何启用分组的账号，请到分组运营的“未分组”卡片处理。
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <UiDrawer
+        side="right"
+        open={open}
+        onOpenChange={onOpenChange}
+        title="本地 Sub2API 分组管理"
+        description="查询、新建、编辑或删除本地销售分组。"
+        className="w-[min(50rem,96vw)]"
+      >
+        <div className="space-y-4">
 
         {!canWrite ? (
           <p className="ops-radius border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning">
@@ -421,8 +417,9 @@ export function LocalGroupManagerDialog({
             </div>
           )}
         </div>
-      </DialogContent>
+        </div>
+      </UiDrawer>
       {confirmDialog}
-    </Dialog>
+    </>
   )
 }

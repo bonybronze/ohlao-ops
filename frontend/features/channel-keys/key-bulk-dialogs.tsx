@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -85,15 +86,15 @@ export function BulkGroupsDialog({
 }: BulkGroupsDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(next) => !running && onOpenChange(next)}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent stickyLayout className="max-h-[90vh] sm:max-w-lg">
+        <DialogHeader className="shrink-0 border-b border-border/70 px-4 py-3.5 sm:px-6">
           <DialogTitle>批量修改我方 Sub2API 分组</DialogTitle>
           <DialogDescription>
             将对 {accounts.length} 个关联 Sub2API 账号执行分组变更
             {platforms.size > 1 ? "（检测到多平台混选，保存时各账号仅应用同平台分组）" : ""}
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-3 text-xs">
+        <DialogBody className="space-y-3 text-xs">
           <RadioGroup
             value={mode}
             onValueChange={(v) => setMode(v as BulkGroupMode)}
@@ -208,13 +209,14 @@ export function BulkGroupsDialog({
               ) : null}
             </div>
           ) : null}
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" disabled={running} onClick={() => onOpenChange(false)}>
+        </DialogBody>
+        <DialogFooter className="shrink-0 border-t border-border/70 px-4 py-3 sm:px-6">
+          <Button type="button" size="sm" variant="outline" disabled={running} onClick={() => onOpenChange(false)}>
             关闭
           </Button>
           <Button
             type="button"
+            size="sm"
             disabled={running || (mode !== "replace" && groupIDs.length === 0)}
             onClick={() => onRun(false)}
           >
@@ -287,14 +289,14 @@ export function BulkSyncDialog({
 }: BulkSyncDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(next) => !running && onOpenChange(next)}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent stickyLayout className="max-h-[90vh] sm:max-w-lg">
+        <DialogHeader className="shrink-0 border-b border-border/70 px-4 py-3.5 sm:px-6">
           <DialogTitle>批量发送到我方 Sub2API</DialogTitle>
           <DialogDescription>
             将为 {items.length} 把未接入密钥自动创建我方 Sub2API 账号（名称默认「渠道名 · 上游分组」）
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-3 text-xs">
+        <DialogBody className="space-y-3 text-xs">
           <div className="space-y-1">
             <Label htmlFor="bsync-plat">目标平台策略</Label>
             <Select
@@ -422,12 +424,12 @@ export function BulkSyncDialog({
               ) : null}
             </div>
           ) : null}
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" disabled={running} onClick={() => onOpenChange(false)}>
+        </DialogBody>
+        <DialogFooter className="shrink-0 border-t border-border/70 px-4 py-3 sm:px-6">
+          <Button type="button" size="sm" variant="outline" disabled={running} onClick={() => onOpenChange(false)}>
             关闭
           </Button>
-          <Button type="button" disabled={running || items.length === 0} onClick={() => onRun(false)}>
+          <Button type="button" size="sm" disabled={running || items.length === 0} onClick={() => onRun(false)}>
             {running ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <Send className="mr-1.5 size-3.5" />}
             开始批量发送
           </Button>

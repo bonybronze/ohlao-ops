@@ -136,12 +136,15 @@ export const KineticCard = forwardRef<HTMLDivElement, KineticCardProps>(function
 export function RollingNumber({
   value,
   instant = false,
+  showDelta = true,
   className,
   style,
 }: {
   value: string
   /** 指针连续划过追焦时设为 true，立即无抖动刷新，避免垂直滚轮位错 */
   instant?: boolean
+  /** 复合值（如 6 / 6）可关闭右上角增量小箭头，避免与右侧斜杠或单位重叠 */
+  showDelta?: boolean
   className?: string
   style?: CSSProperties
 }) {
@@ -157,7 +160,7 @@ export function RollingNumber({
   useEffect(() => {
     const prev = prevRef.current
     prevRef.current = value
-    if (prev === null || prev === value || instant) return
+    if (prev === null || prev === value || instant || !showDelta) return
     const num = (v: string) => Number(v.replace(/[^0-9.\-]/g, ""))
     const a = num(prev)
     const b = num(value)
@@ -174,7 +177,7 @@ export function RollingNumber({
         style={style}
       >
         {value}
-        {flash ? (
+        {showDelta && flash ? (
         <span aria-hidden="true" className={cn("ops-delta-badge", flash === "up" ? "ops-delta-up" : "ops-delta-down")}>
           {flash === "up" ? "↑" : "↓"}
         </span>
@@ -190,7 +193,7 @@ export function RollingNumber({
     >
       <span className="sr-only">{value}</span>
       <UiRollingNumber value={value} />
-      {flash ? (
+      {showDelta && flash ? (
         <span aria-hidden="true" className={cn("ops-delta-badge", flash === "up" ? "ops-delta-up" : "ops-delta-down")}>
           {flash === "up" ? "↑" : "↓"}
         </span>

@@ -1,6 +1,7 @@
 import { memo } from "react"
 import {
   Pause,
+  Play,
   Power,
   RefreshCw,
   ShieldCheck,
@@ -577,9 +578,6 @@ export const AccountTable = memo(function AccountTable({
                     compact
                     onDelete={onDeleteAccount}
                   />
-                  <span className={cn("text-xs", account.status === "active" ? "text-muted-foreground" : "text-danger")}>
-                    {account.status || "-"}
-                  </span>
                 </div>
               </TableCell>
               <TableCell>
@@ -878,7 +876,7 @@ export function AccountScheduleToggle({
   compact?: boolean
 }) {
   const willPause = account.schedulable
-  const Icon = saving ? RefreshCw : willPause ? Pause : Power
+  const Icon = saving ? RefreshCw : willPause ? Pause : Play
   return (
     <Button
       type="button"

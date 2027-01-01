@@ -1078,8 +1078,13 @@ export function AutopilotInboxPanel({
             ) : (
               <>
                 <div className="divide-y divide-border/60">
-                  {visiblePending.map((act) => {
+                  {(() => {
+                    const firstExecutableID = visiblePending.find(
+                      (a) => !(a.kind === "model_drift" || parseActionOp(a) === "sync_group_models") && isExecutableAutopilotAction(a),
+                    )?.id
+                    return visiblePending.map((act) => {
                     const isHighlighted = Boolean(highlightGroupID && act.group_id === highlightGroupID)
+                    const isPrimaryExecutable = act.id === firstExecutableID
                     const hasDetail = Boolean(act.group_name || act.channel_name || act.account_name || act.account_id)
                     const expanded = Boolean(expandedActionIDs[act.id])
                     return (
@@ -1171,6 +1176,7 @@ export function AutopilotInboxPanel({
                             <Button
                               type="button"
                               size="sm"
+                              variant={isPrimaryExecutable ? "default" : "outline"}
                               className="h-8 gap-1.5 ops-radius px-3 text-xs"
                               disabled={busyActionID === act.id || overview?.write_disabled}
                               title={overview?.write_disabled ? "当前已开启 Sub2API 只读保护，暂不可执行写回" : "采纳该建议"}
@@ -1251,7 +1257,8 @@ export function AutopilotInboxPanel({
                         </div>
                       </div>
                     )
-                  })}
+                  })
+                  })()}
                 </div>
                 <DataPagination
                   page={safePendingPage}

@@ -1,8 +1,14 @@
 import { useCallback, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
-import { RefreshCw, Send, ShieldCheck, SlidersHorizontal } from "lucide-react"
+import { ChevronDown, RefreshCw, Send, ShieldCheck, SlidersHorizontal } from "lucide-react"
 import { Link } from "react-router-dom"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { AutoRefreshCountdown } from "@/components/ui/countdown-timer"
 import { PageHeader } from "@/components/ui/page-header"
 import { Segmented } from "@/components/ui/segmented"
@@ -329,25 +335,39 @@ export default function SecurityPage() {
               <SlidersHorizontal className="size-3.5" />
               防护阈值
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 shrink-0 gap-1.5 ops-radius text-xs"
-              onClick={() => void triggerScan(false)}
-              disabled={scanning}
-            >
-              <RefreshCw className={cn("size-3.5", scanning && "animate-spin")} />
-              立即扫描
-            </Button>
-            <Button
-              size="sm"
-              className="h-8 shrink-0 gap-1.5 ops-radius text-xs"
-              onClick={() => void triggerScan(true)}
-              disabled={scanning}
-            >
-              <Send className="size-3.5" />
-              扫描并报警
-            </Button>
+            <div className="inline-flex shrink-0 items-center">
+              <Button
+                size="sm"
+                className="h-8 gap-1.5 rounded-r-none border-r border-primary-foreground/20 px-3 text-xs"
+                onClick={() => void triggerScan(false)}
+                disabled={scanning}
+              >
+                <RefreshCw className={cn("size-3.5", scanning && "animate-spin")} />
+                立即扫描
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    size="sm"
+                    className="h-8 rounded-l-none px-2 text-xs"
+                    disabled={scanning}
+                    aria-label="更多扫描选项"
+                  >
+                    <ChevronDown className="size-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuItem className="cursor-pointer gap-2 text-xs" onSelect={() => void triggerScan(false)}>
+                    <RefreshCw className="size-3.5" />
+                    立即扫描（静默）
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="cursor-pointer gap-2 text-xs" onSelect={() => void triggerScan(true)}>
+                    <Send className="size-3.5" />
+                    扫描并发送告警
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </>
         }
         onRefresh={() => void triggerRefresh()}

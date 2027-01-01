@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react"
 import { UiWorkspaceCustomizer, type WorkspaceSection } from "@ai-design-system/react/domain"
+import { PageHeader } from "@/components/ui/page-header"
 import { BalanceOverview } from "@/features/dashboard/balance-overview"
 import { BottomPanels } from "@/features/dashboard/bottom-panels"
 import { DetachedInstanceHome } from "@/features/dashboard/detached-instance-home"
@@ -197,10 +198,10 @@ function MainInstanceHome() {
   }
 
   return (
-    <div className={wsPrefs.density === "compact" ? "space-y-2" : "space-y-3"}>
-      <div className="flex items-center justify-between gap-2">
-        <OnboardingGuide />
-        <div className="ml-auto shrink-0">
+    <div className="space-y-3">
+      <PageHeader
+        title="工作台"
+        actions={
           <UiWorkspaceCustomizer
             sections={HOME_SECTIONS}
             visibleIds={wsPrefs.visibleIds}
@@ -209,13 +210,14 @@ function MainInstanceHome() {
             onOrderChange={(order) => updateWsPrefs({ order })}
             density={wsPrefs.density}
             onDensityChange={(density) => updateWsPrefs({ density })}
-            showDensity
+            showDensity={false}
             triggerLabel="自定义工作台"
             label="首页工作台布局配置"
             onReset={resetWsPrefs}
           />
-        </div>
-      </div>
+        }
+      />
+      <OnboardingGuide />
       {wsPrefs.order.filter((id) => visibleSet.has(id)).map((id) => sectionNodes[id])}
     </div>
   )

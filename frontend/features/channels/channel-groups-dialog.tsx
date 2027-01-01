@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { ArrowUpDown } from "lucide-react"
 import { UiBadge } from "@ai-design-system/react/core"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { UiDrawer } from "@ai-design-system/react/primitives"
 import { SearchInput } from "@/components/ui/search-input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -51,7 +50,8 @@ export function ChannelGroupsDialog({
         for (const item of results) {
           if (item.status === "fulfilled") {
             const { channel, rates } = item.value
-            for (const rate of rates) {
+            const list = Array.isArray(rates) ? rates : []
+            for (const rate of list) {
               nextRows.push({
                 key: `${channel.id}-${rate.id}`,
                 channel,
@@ -105,15 +105,15 @@ export function ChannelGroupsDialog({
   const channelCount = new Set(rows.map((row) => row.channel.id)).size
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-4xl">
-        <DialogHeader>
-          <DialogTitle className="text-base font-medium">{"分组"}</DialogTitle>
-          <DialogDescription className="text-xs">
-            {loading ? "正在加载全部渠道分组" : `${rows.length} 个分组 · ${channelCount} 个渠道`}
-          </DialogDescription>
-        </DialogHeader>
-
+    <UiDrawer
+      side="right"
+      open={open}
+      onOpenChange={onOpenChange}
+      title="分组"
+      description={loading ? "正在加载全部渠道分组" : `${rows.length} 个分组 · ${channelCount} 个渠道`}
+      className="w-[min(56rem,96vw)]"
+    >
+      <div className="space-y-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <SearchInput
             value={query}
@@ -141,7 +141,7 @@ export function ChannelGroupsDialog({
           </div>
         ) : null}
 
-        <ScrollArea className="h-[60vh] rounded-md border">
+        <div className="overflow-auto rounded-md border">
           <Table className="w-full min-w-[680px] table-fixed" ariaLabel="全渠道分组倍率列表">
             <colgroup>
               <col className="w-[18%]" />
@@ -212,9 +212,9 @@ export function ChannelGroupsDialog({
               )}
             </TableBody>
           </Table>
-        </ScrollArea>
-      </DialogContent>
-    </Dialog>
+        </div>
+      </div>
+    </UiDrawer>
   )
 }
 

@@ -2,7 +2,7 @@ import { deferredDelete } from "@/lib/undo-stack"
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
-import { Archive, CheckCircle2, CircleAlert, MonitorCog, RefreshCw, RotateCcw, Save } from "lucide-react"
+import { Archive, CheckCircle2, CircleAlert, Loader2, MonitorCog, RefreshCw, RotateCcw, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useConfirm, type ConfirmFn } from "@/components/ui/confirm-dialog"
 import { PageHeader } from "@/components/ui/page-header"
@@ -911,21 +911,25 @@ export function SettingsWorkspace({ renderProxyPools, renderStrategyPanel }: Set
                   <Button
                     size="sm"
                     variant={isDirty ? "default" : "outline"}
-                    className="gap-1.5"
+                    className="min-w-[6.75rem] gap-1.5"
                     onClick={() => void handleSave()}
                     disabled={saving || applying || !isDirty}
+                    aria-busy={saving}
                     title="快捷键 Ctrl+S / ⌘+S（保存并立即热重载生效）"
                   >
-                    {isDirty ? <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" /> : null}
+                    {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
                     {saving ? "保存并生效中..." : "保存并生效"}
                   </Button>
                   {configSavedPendingApply ? (
                     <Button
                       size="sm"
-                      variant="default"
+                      variant="outline"
+                      className="min-w-[5.75rem] gap-1.5"
                       onClick={() => void handleApply()}
                       disabled={saving || applying}
+                      aria-busy={applying}
                     >
+                      {applying ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
                       {applying ? "应用中..." : "重新应用"}
                     </Button>
                   ) : null}

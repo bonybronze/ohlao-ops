@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { useTheme } from "next-themes"
-import { toast } from "sonner"
 import { UiAppearancePicker } from "@ai-design-system/react/core"
 import { withThemeTransition } from "@/lib/theme-transition"
+import { toastWithUndo } from "@/lib/undo-stack"
 import {
   DEFAULT_FONT_SIZE,
   DENSITY_PRESETS,
@@ -121,24 +121,21 @@ export default function AppearancePickerPanel() {
             transparency,
           }
           resetAppearance()
-          toast.success("已恢复默认外观设置", {
+          toastWithUndo("已恢复默认外观设置", {
             duration: 5200,
-            action: {
-              label: "撤销",
-              onClick: () => {
-                withThemeTransition(() => {
-                  applyAppearanceBundle({
-                    design: prev.design,
-                    palette: prev.palette,
-                    pack: prev.pack,
-                    font: prev.font,
-                    glassVariant: prev.glassVariant,
-                    transparency: prev.transparency,
-                  })
-                  setFontSize(prev.fontSize)
-                  setDensity(prev.density)
+            undo: () => {
+              withThemeTransition(() => {
+                applyAppearanceBundle({
+                  design: prev.design,
+                  palette: prev.palette,
+                  pack: prev.pack,
+                  font: prev.font,
+                  glassVariant: prev.glassVariant,
+                  transparency: prev.transparency,
                 })
-              },
+                setFontSize(prev.fontSize)
+                setDensity(prev.density)
+              })
             },
           })
         }}

@@ -79,7 +79,7 @@ export function ChannelRedeemDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>兑换码</DialogTitle>
+          <DialogTitle>兑换卡密</DialogTitle>
           <DialogDescription>
             {channel ? formatChannelDisplayName(channel.name, channel.type) : "输入兑换码后立即在线兑换。"}
           </DialogDescription>

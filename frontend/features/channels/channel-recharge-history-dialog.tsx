@@ -1,12 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { CreditCard, RefreshCw } from "lucide-react"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { UiDrawer } from "@ai-design-system/react/primitives"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -94,61 +88,60 @@ export function ChannelRechargeHistoryDialog({
   if (!channel) return null
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-4xl">
-        <DialogHeader>
-          <DialogTitle className="text-base font-medium">{"余额与充值"}</DialogTitle>
-          <DialogDescription className="text-xs">
-            {channel.name}
-            {" · 余额、扣款和充值入口；订单明细取决于上游。"}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="grid flex-1 grid-cols-2 gap-2 lg:grid-cols-4">
-            <div className="rounded-md border border-border bg-muted/20 px-3 py-2">
-              <p className="text-xs text-muted-foreground">{"当前余额"}</p>
-              <p className="mt-1 text-sm font-semibold">{money(channel.last_balance, { precise: true })}</p>
-            </div>
-            <div className="rounded-md border border-border bg-muted/20 px-3 py-2">
-              <p className="text-xs text-muted-foreground">{"最近变化"}</p>
-              <p className={cn("mt-1 text-sm font-semibold", deltaTone(latestBalanceChange))}>
-                {deltaText(latestBalanceChange)}
-              </p>
-            </div>
-            <div className="rounded-md border border-border bg-muted/20 px-3 py-2">
-              <p className="text-xs text-muted-foreground">{"今日成本"}</p>
-              <p className="mt-1 text-sm font-semibold">{money(channel.today_cost, { precise: true })}</p>
-            </div>
-            <div className="rounded-md border border-border bg-muted/20 px-3 py-2">
-              <p className="text-xs text-muted-foreground">{"累计成本"}</p>
-              <p className="mt-1 text-sm font-semibold">{money(channel.total_cost, { precise: true })}</p>
-            </div>
+    <UiDrawer
+      side="right"
+      open={open}
+      onOpenChange={onOpenChange}
+      title="充值记录"
+      description={`${channel.name} · 余额变动与成本采样`}
+      className="w-[min(56rem,96vw)]"
+      headerActions={
+        <div className="flex shrink-0 gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 gap-1.5 text-xs"
+            disabled={loading}
+            onClick={() => setReloadKey((v) => v + 1)}
+          >
+            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
+            {"刷新"}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            className="h-8 gap-1.5 text-xs"
+            onClick={() => {
+              onOpenChange(false)
+              onOpenRecharge(channel)
+            }}
+          >
+            <CreditCard className="size-3.5" />
+            {"打开充值"}
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <div className="rounded-md border border-border bg-muted/20 px-3 py-2">
+            <p className="text-xs text-muted-foreground">{"当前余额"}</p>
+            <p className="mt-1 text-sm font-semibold tabular-nums">{money(channel.last_balance, { precise: true })}</p>
           </div>
-          <div className="flex shrink-0 gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="gap-1.5 text-xs"
-              disabled={loading}
-              onClick={() => setReloadKey((v) => v + 1)}
-            >
-              <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-              {"刷新"}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              className="gap-1.5 text-xs"
-              onClick={() => {
-                onOpenChange(false)
-                onOpenRecharge(channel)
-              }}
-            >
-              <CreditCard className="size-3.5" />
-              {"打开充值"}
-            </Button>
+          <div className="rounded-md border border-border bg-muted/20 px-3 py-2">
+            <p className="text-xs text-muted-foreground">{"最近变化"}</p>
+            <p className={cn("mt-1 text-sm font-semibold tabular-nums", deltaTone(latestBalanceChange))}>
+              {deltaText(latestBalanceChange)}
+            </p>
+          </div>
+          <div className="rounded-md border border-border bg-muted/20 px-3 py-2">
+            <p className="text-xs text-muted-foreground">{"今日成本"}</p>
+            <p className="mt-1 text-sm font-semibold tabular-nums">{money(channel.today_cost, { precise: true })}</p>
+          </div>
+          <div className="rounded-md border border-border bg-muted/20 px-3 py-2">
+            <p className="text-xs text-muted-foreground">{"累计成本"}</p>
+            <p className="mt-1 text-sm font-semibold tabular-nums">{money(channel.total_cost, { precise: true })}</p>
           </div>
         </div>
 
@@ -249,7 +242,7 @@ export function ChannelRechargeHistoryDialog({
             </ScrollArea>
           </section>
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </UiDrawer>
   )
 }

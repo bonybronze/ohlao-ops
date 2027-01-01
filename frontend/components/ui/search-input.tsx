@@ -119,6 +119,7 @@ export function SearchInput({
           window.setTimeout(() => setFocused(false), 120)
         }}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing || event.keyCode === 229) return
           if (event.key === "ArrowDown" && open) {
             event.preventDefault()
             setActiveIdx((i) => Math.min(options.length - 1, i + 1))
@@ -134,10 +135,15 @@ export function SearchInput({
               setHistory(loadHistory(key))
             }
           } else if (event.key === "Escape" && !disabled) {
-            event.preventDefault()
-            event.stopPropagation()
-            if (open) setFocused(false)
-            else if (value.length > 0) onChange("")
+            if (open) {
+              event.preventDefault()
+              event.stopPropagation()
+              setFocused(false)
+            } else if (value.length > 0) {
+              event.preventDefault()
+              event.stopPropagation()
+              onChange("")
+            }
           }
         }}
         placeholder={placeholder}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Keyboard } from "lucide-react"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -26,38 +27,41 @@ function buildShortcutGroups(isMac: boolean): Array<{ title: string; items: Shor
   const mod = isMac ? "⌘" : "Ctrl"
   return [
     {
-      title: "全局指令与快速搜索",
+      title: "全局指令与快速操作",
       items: [
-        { keys: [mod, "K"], label: "命令面板（上下文 + 意图直达）", description: "执行当前页操作、按意图跳转（止损/低价/排障）或直达渠道" },
-        { keys: ["/"], label: "一键聚焦当前页搜索框", description: "在密钥池、智能调控、毛利排行等列表页直接开搜" },
-        { keys: ["R"], label: "刷新当前视图数据", description: "即时重拉当前页最新快照（不拦截浏览器强刷）" },
-        { keys: [mod, "B"], label: "折叠 / 展开侧边栏", description: "切换桌面端侧栏与图标紧凑模式，偏好自动记忆" },
-        { keys: ["?"], label: "键盘快捷键速查", description: "打开或关闭本快捷键帮助面板" },
+        { keys: [mod, "K"], label: "命令面板", description: "意图直达、页内操作或切渠道" },
+        { keys: ["/"], label: "聚焦搜索框", description: "直达当前列表搜索" },
+        { keys: ["R"], label: "刷新视图", description: "重拉当前页最新快照" },
+        { keys: [mod, "Z"], label: "撤销操作", description: "回滚最近一次可撤销变更" },
+        { keys: [mod, "B"], label: "折叠侧边栏", description: "切换完整 / 图标模式" },
+        { keys: ["?"], label: "快捷键速查", description: "打开或关闭本面板" },
       ],
     },
     {
-      title: "弦键极速跳转（先按 G，再按次键）",
+      title: "弦键跳转（先按 G 再按次键）",
       items: [
-        { keys: ["G", "H"], label: "前往工作台首页", description: "查看全局余额、官方状态与待办态势" },
-        { keys: ["G", "A"], label: "前往智能调控", description: "处理止损待办、体检矩阵与一键回滚" },
-        { keys: ["G", "K"], label: "前往全网密钥池", description: "盘点跨渠道密钥、失效清理与低价预备池" },
-        { keys: ["G", "M"], label: "前往上游模型广场", description: "对照上游标准价与官价、跟踪 72h 异动与低价机会" },
-        { keys: ["G", "C"], label: "前往渠道列表", description: "管理上游渠道同步、倍率与余额" },
-        { keys: ["G", "P"], label: "前往倍率守卫", description: "核对上下游倍率倒挂、守卫暂停与人工豁免" },
-        { keys: ["G", "D"], label: "前往分组运营", description: "按分组管理账号启停、顺位锁定与倍率守卫" },
-        { keys: ["G", "L"], label: "前往经营账本", description: "核对冻结日结、充值台账与月度毛利" },
-        { keys: ["G", "R"], label: "前往运行总览", description: "查看实时流量、并发与延迟水位" },
-        { keys: ["G", "S"], label: "前往状态监控", description: "官方状态对照与分组实时心电图" },
-        { keys: ["G", ","], label: "前往系统设置", description: "全局运行、告警、代理池与备份恢复" },
+        { keys: ["G", "H"], label: "工作台", description: "全局余额与待办态势" },
+        { keys: ["G", "A"], label: "智能调控", description: "止损待办与体检矩阵" },
+        { keys: ["G", "K"], label: "全网密钥池", description: "跨渠道密钥与预备池" },
+        { keys: ["G", "M"], label: "模型广场", description: "比价与 72h 异动" },
+        { keys: ["G", "C"], label: "渠道列表", description: "渠道同步、倍率与余额" },
+        { keys: ["G", "P"], label: "倍率守卫", description: "倒挂暂停与豁免对照" },
+        { keys: ["G", "D"], label: "分组运营", description: "分组账号与顺位锁定" },
+        { keys: ["G", "B"], label: "经营总览", description: "消耗毛利与现金流双轨" },
+        { keys: ["G", "L"], label: "财务核账", description: "冻结日结与充值台账" },
+        { keys: ["G", "X"], label: "安全防护", description: "威胁雷达与白名单" },
+        { keys: ["G", "R"], label: "运行与异常", description: "实时水位与错误热态" },
+        { keys: ["G", "S"], label: "状态监控", description: "官方对照与心电图" },
+        { keys: ["G", ","], label: "系统设置", description: "调度、告警与备份" },
       ],
     },
     {
-      title: "配置保存与列表交互",
+      title: "表单、抽屉与列表",
       items: [
-        { keys: [mod, "S"], label: "保存当前设置修改", description: "在系统设置页直接写入修改，随后可点击「应用」热生效" },
-        { keys: ["←", "→"], label: "切换分段筛选与标签页", description: "在分段控件或 Tabs 上按方向键漫游切换" },
-        { keys: ["Home", "End"], label: "跳到首项 / 末项", description: "快速移动分段筛选或标签焦点" },
-        { keys: ["Esc"], label: "关闭浮层 / 清空输入或选中", description: "依次关闭面板、清空搜索词或取消表格批量勾选" },
+        { keys: [mod, "S"], label: "保存设置", description: "系统设置页即时写入" },
+        { keys: ["[", "]"], label: "抽屉翻页", description: "详情抽屉切换上 / 下一条" },
+        { keys: ["←", "→"], label: "切换分段", description: "分段控件与页签方向漫游" },
+        { keys: ["Esc"], label: "关闭 / 清空", description: "关闭浮层、清空搜索或选中" },
       ],
     },
   ]
@@ -99,36 +103,39 @@ export function ShortcutHelpDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-lg" aria-label="键盘快捷键速查">
-        <DialogHeader>
+      <DialogContent
+        placement="top"
+        stickyLayout
+        className="top-[13vh] translate-y-0 max-h-[80dvh] sm:top-[13vh] sm:max-h-[80dvh] sm:max-w-2xl"
+        aria-label="键盘快捷键速查"
+      >
+        <DialogHeader className="shrink-0 border-b border-border/70 px-4 py-3.5 sm:px-6">
           <DialogTitle className="flex items-center gap-2 text-base">
             <Keyboard className="size-4 text-brand" aria-hidden="true" />
             <span>键盘快捷键速查</span>
           </DialogTitle>
-          <DialogDescription>
-            使用键盘快捷键快速导航、切换视图与高效操作列表。
-          </DialogDescription>
+          <DialogDescription className="sr-only">键盘快捷键列表。</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <DialogBody className="space-y-3.5">
           {shortcutGroups.map((group) => (
-            <div key={group.title} className="space-y-2">
+            <div key={group.title} className="space-y-1.5">
               <p className="text-xs font-medium text-muted-foreground">{group.title}</p>
-              <div className="divide-y divide-border/70 ops-radius border border-border/70 bg-muted/15">
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                 {group.items.map((item) => (
                   <div
                     key={item.label}
-                    className="flex items-center justify-between gap-3 px-3 py-2.5"
+                    className="flex items-center justify-between gap-2 ops-radius border border-border/70 bg-muted/15 px-2.5 py-2"
                   >
                     <div className="min-w-0">
-                      <p className="text-[0.8125rem] font-medium text-foreground">{item.label}</p>
+                      <p className="truncate text-[0.8125rem] font-medium text-foreground">{item.label}</p>
                       <p className="truncate text-xs text-muted-foreground">{item.description}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
                       {item.keys.map((keyLabel) => (
                         <kbd
                           key={keyLabel}
-                          className="inline-flex h-6 min-w-6 items-center justify-center rounded-[max(0px,calc(var(--ui-radius)-4px))] border border-border bg-background px-1.5 font-mono ops-text-2xs font-medium text-foreground shadow-2xs"
+                          className="inline-flex h-5.5 min-w-5.5 items-center justify-center rounded-[max(0px,calc(var(--ui-radius)-4px))] border border-border bg-background px-1.5 font-mono ops-text-2xs font-medium text-foreground shadow-2xs"
                         >
                           {keyLabel}
                         </kbd>
@@ -139,7 +146,7 @@ export function ShortcutHelpDialog() {
               </div>
             </div>
           ))}
-        </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   )

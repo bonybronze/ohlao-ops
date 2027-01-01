@@ -186,7 +186,7 @@ describe('Accessibility, safe dialogs, and error resilience', () => {
     expect(passwordInput.type).toBe('text')
   })
 
-  it('renders native button filters with aria-pressed and uses AlertDialog instead of window.confirm on AccountPoolsPage', async () => {
+  it('renders Segmented button filters with aria-pressed and uses 0ms deferred undo instead of window.confirm on AccountPoolsPage', async () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockImplementation(() => true)
     mockApiFetch.mockResolvedValue({})
 
@@ -197,24 +197,21 @@ describe('Accessibility, safe dialogs, and error resilience', () => {
         </MemoryRouter>,
       )
 
-      const allFilter = screen.getByRole('button', { name: /全部 \(1\)/ })
+      const allFilter = screen.getByRole('button', { name: /全部\s*1/ })
       expect(allFilter).toHaveAttribute('aria-pressed', 'true')
 
-      const cpaFilter = screen.getByRole('button', { name: /CPA \/ CLIProxy 1/ })
+      const cpaFilter = screen.getByRole('button', { name: /CPA \/ CLIProxy\s*1/ })
       fireEvent.click(cpaFilter)
       expect(cpaFilter).toHaveAttribute('aria-pressed', 'true')
       expect(allFilter).toHaveAttribute('aria-pressed', 'false')
 
-      const deleteBtn = screen.getByRole('button', { name: /删除/ })
-      fireEvent.click(deleteBtn)
-
-      expect(confirmSpy).not.toHaveBeenCalled()
-      expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
-      expect(screen.getByText(/删除号池入口「CPA 号池甲」/)).toBeInTheDocument()
-
       vi.useFakeTimers()
       try {
-        fireEvent.click(screen.getByRole('button', { name: '删除' }))
+        const deleteBtn = screen.getByRole('button', { name: /删除/ })
+        fireEvent.click(deleteBtn)
+
+        expect(confirmSpy).not.toHaveBeenCalled()
+        expect(screen.queryByText('CPA 号池甲')).not.toBeInTheDocument()
         expect(mockApiFetch).not.toHaveBeenCalled()
         await vi.advanceTimersByTimeAsync(6100)
         expect(mockApiFetch).toHaveBeenCalledWith('/owned-sites/11', { method: 'DELETE' })

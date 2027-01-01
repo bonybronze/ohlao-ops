@@ -168,24 +168,39 @@ describe("MonitorHeader top-right migrated actions", () => {
     expect(screen.getByText("OPS", { selector: "a" })).toBeInTheDocument()
     expect(screen.getByText("Sub2API 未连接")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "系统设置" })).toHaveAttribute("href", "/settings")
-    expect(screen.getByRole("link", { name: "打开 GitHub 项目仓库" })).toHaveAttribute(
+    expect(screen.queryByRole("button", { name: "关闭窗口" })).not.toBeInTheDocument()
+    expect(screen.getAllByRole("link", { name: "系统设置" })).toHaveLength(1)
+    expect(screen.getByRole("button", { name: "v1.2.0" })).toBeInTheDocument()
+    expect(screen.getAllByTitle("点击检测更新")).toHaveLength(1)
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "更多顶栏操作" }), { key: "Enter" })
+    expect(screen.getByRole("menuitem", { name: "GitHub 项目仓库" })).toHaveAttribute(
       "href",
       "https://github.com/ohlao/ohlao-ops",
     )
-    expect(screen.queryByRole("button", { name: "关闭窗口" })).not.toBeInTheDocument()
-    expect(screen.getAllByRole("link", { name: "系统设置" })).toHaveLength(1)
-    expect(screen.getAllByRole("link", { name: "打开 GitHub 项目仓库" })).toHaveLength(1)
-    expect(screen.getByRole("button", { name: "v1.2.0" })).toBeInTheDocument()
-    expect(screen.getAllByTitle("点击检测更新")).toHaveLength(1)
   })
 
-  it("renders Sub2API connected status without window controls", () => {
+  it("renders Sub2API connected status without window controls on workspace routes and hides instance status on global settings", () => {
     mockUseSystemCapabilities.mockReturnValue({
       data: {
         sub2api_connected: true,
       },
       loading: false,
     })
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/"]}>
+        <TooltipProvider>
+          <SidebarProvider>
+            <MonitorHeader />
+          </SidebarProvider>
+        </TooltipProvider>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText("Sub2API 已连接")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "安全退出桌面端" })).not.toBeInTheDocument()
+    unmount()
 
     render(
       <MemoryRouter initialEntries={["/settings"]}>
@@ -197,8 +212,7 @@ describe("MonitorHeader top-right migrated actions", () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText("Sub2API 已连接")).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "安全退出桌面端" })).not.toBeInTheDocument()
+    expect(screen.queryByText("Sub2API 已连接")).not.toBeInTheDocument()
   })
 
   it("opens visual theme cards picker on click and updates font size via compact controls (no accent-color selector)", async () => {
@@ -340,10 +354,6 @@ describe("MonitorHeader top-right migrated actions", () => {
     // 危险协议链接不可渲染到 href
     expect(screen.queryByRole("link", { name: /新版本/ })).not.toBeInTheDocument()
     expect(screen.getByText("新版本 1.3.6")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "打开 GitHub 项目仓库" })).toHaveAttribute(
-      "href",
-      "https://github.com/ohlao/ohlao-ops",
-    )
 
     const trigger = screen.getByRole("button", { name: "外观与主题" })
     fireEvent.click(trigger)
@@ -359,6 +369,12 @@ describe("MonitorHeader top-right migrated actions", () => {
     })
     expect(trigger).toHaveAttribute("aria-expanded", "false")
     expect(document.activeElement).toBe(trigger)
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "更多顶栏操作" }), { key: "Enter" })
+    expect(screen.getByRole("menuitem", { name: "GitHub 项目仓库" })).toHaveAttribute(
+      "href",
+      "https://github.com/ohlao/ohlao-ops",
+    )
   })
 
   it("renders single leaf heading, instance trigger, and mobile overflow menu on nested routes", () => {
@@ -460,11 +476,9 @@ describe("MonitorHeader top-right migrated actions", () => {
     expect(mockSetTheme).toHaveBeenCalledWith("light")
     expect(screen.queryByRole("dialog", { name: "外观设置" })).not.toBeInTheDocument()
 
-    // 窄屏/移动端仅显示 + 图标时与相邻图标按钮等宽方正（size-8 px-0），宽屏再展开文字内边距
-    const addButton = screen.getByRole("button", { name: "添加实例" })
-    expect(addButton.className).toContain("size-8")
-    expect(addButton.className).toContain("px-0")
-    expect(addButton.className).toContain("xl:w-auto")
-    expect(addButton.className).toContain("xl:px-2.5")
+    // 顶栏不再保留常驻主按钮「添加实例」，改由实例切换下拉菜单承接，避免与页面主操作竞争焦点
+    expect(screen.queryByRole("button", { name: "添加实例" })).not.toBeInTheDocument()
+    fireEvent.keyDown(screen.getByRole("button", { name: /选择平台实例：/ }), { key: "Enter" })
+    expect(screen.getByRole("menuitem", { name: "添加实例" })).toBeInTheDocument()
   })
 })

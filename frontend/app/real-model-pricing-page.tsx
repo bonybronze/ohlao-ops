@@ -276,13 +276,14 @@ export function RealModelPricingPage() {
             />
 
             <label className="flex h-8 cursor-pointer items-center gap-1.5 ops-radius border bg-background px-2.5 text-xs">
-              <Switch id="only-abnormal-channels" checked={onlyAbnormal} onCheckedChange={setOnlyAbnormal} />
+              <Switch id="only-abnormal-channels" aria-label="仅看异常" checked={onlyAbnormal} onCheckedChange={setOnlyAbnormal} />
               <span>仅看异常</span>
             </label>
 
             <Button
               type="button"
               variant={showRatesConfig ? "secondary" : "outline"}
+              aria-pressed={showRatesConfig}
               size="sm"
               className="h-8 gap-1.5 ops-radius text-xs"
               onClick={() => setShowRatesConfig((v) => !v)}

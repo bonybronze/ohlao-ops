@@ -2,16 +2,10 @@ import { useEffect, useMemo, useState } from "react"
 import { Activity, Loader2, RotateCcw, Trash2, UserMinus, UserPlus } from "lucide-react"
 import { toast } from "sonner"
 import { UiBadge } from "@ai-design-system/react/core"
+import { UiDrawer } from "@ai-design-system/react/primitives"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useConfirm } from "@/components/ui/confirm-dialog"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { PlatformBadge, PlatformIcon } from "@/components/ui/platform-badge"
 import {
@@ -22,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { apiFetch } from "@/lib/api"
+import { toastWithUndo } from "@/lib/undo-stack"
 import type { OHLaoSchedulerAccount, OHLaoSchedulerGroup } from "@/lib/api-types"
 
 interface GroupAccountManagerDialogProps {
@@ -206,18 +201,28 @@ export function GroupAccountManagerDialog({
 
   async function removeAccount(account: OHLaoSchedulerAccount) {
     if (!group || isUngrouped || !canWrite) return
-    const ok = await confirm({
-      title: `将「${account.name}」移出「${group.name}」？`,
-      description: `账号 #${account.id} 将停止承接本组流量，但账号本身与其他分组绑定保持不变。`,
-      confirmLabel: "移出本组",
-    })
-    if (!ok) return
+    const targetGroupID = group.id
+    const targetGroupName = group.name
     setBusyKey(`remove:${account.id}`)
     try {
-      const res = await apiFetch<{ removed?: boolean }>(`/ohlao/scheduler/groups/${group.id}/accounts/${account.id}`, {
+      const res = await apiFetch<{ removed?: boolean }>(`/ohlao/scheduler/groups/${targetGroupID}/accounts/${account.id}`, {
         method: "DELETE",
       })
-      toast.success(res.removed ? `已将「${account.name}」移出本组` : "该账号已不在本组")
+      if (res.removed) {
+        toastWithUndo(`已将「${account.name}」移出「${targetGroupName}」`, {
+          undo: async () => {
+            await apiFetch(`/ohlao/scheduler/groups/${targetGroupID}/accounts`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ account_ids: [account.id], priority: 10, reason: "undo remove account from group" }),
+            })
+            await onChanged()
+            toast.success(`已恢复「${account.name}」到「${targetGroupName}」`)
+          },
+        })
+      } else {
+        toast.success("该账号已不在本组")
+      }
       await onChanged()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "移出账号失败")
@@ -248,19 +253,20 @@ export function GroupAccountManagerDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle className="flex flex-wrap items-center gap-2">
-            <span>{isUngrouped ? "处理未分组账号" : `管理分组账号 · ${group?.name || "—"}`}</span>
-            {!isUngrouped && group?.platform ? <PlatformBadge platform={group.platform} compact /> : null}
-          </DialogTitle>
-          <DialogDescription>
-            {isUngrouped
-              ? "“未分组”不是本地分组实体，只代表尚未加入任何启用分组的账号。可以在这里测活/恢复、把账号移入同平台分组，或直接删除账号。"
-              : "账号可同时属于多个分组。这里可以把已有账号直接添加到本组、从本组移出，或删除 Sub2API 账号。"}
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <UiDrawer
+        side="right"
+        open={open}
+        onOpenChange={onOpenChange}
+        title={isUngrouped ? "处理未分组账号" : `管理分组账号 · ${group?.name || "—"}`}
+        description={
+          isUngrouped
+            ? "测活、恢复、移入同平台分组或删除未分组账号。"
+            : "添加或移出本组账号，也可测活、恢复或删除账号。"
+        }
+        className="w-[min(52rem,96vw)]"
+        headerActions={!isUngrouped && group?.platform ? <PlatformBadge platform={group.platform} compact /> : undefined}
+      >
 
         {!group ? null : (
           <div className="space-y-4">
@@ -497,8 +503,8 @@ export function GroupAccountManagerDialog({
             ) : null}
           </div>
         )}
-      </DialogContent>
+      </UiDrawer>
       {confirmDialog}
-    </Dialog>
+    </>
   )
 }

@@ -6,6 +6,7 @@ import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -14,6 +15,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Segmented } from "@/components/ui/segmented"
 import {
   Select,
   SelectContent,
@@ -744,65 +746,39 @@ export function MediaPricingCalculatorDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[1120px]">
-        <DialogHeader>
+      <DialogContent placement="top" stickyLayout className="max-h-[90vh] sm:max-w-[1120px]">
+        <DialogHeader className="shrink-0 border-b border-border/70 px-4 py-3.5 pr-10 sm:px-6">
           <DialogTitle className="flex items-center gap-2">
             <Calculator className="h-5 w-5" />
             媒体计价换算器
           </DialogTitle>
           <DialogDescription>
-            覆盖视频、图片、音频：可直接关联渠道 / 分组 / 模型，也可查官方价格表。上游模型名不用规范，支持{" "}
-            <span className="font-medium text-foreground">Seedance / SD / TT / JJ / Dola</span>{" "}
-            等写法自动识别，并可手动纠正、记住映射；最终以实际账单 usage 为准。
+            支持关联渠道模型或官方价格表试算，最终以实际账单 usage 为准。
           </DialogDescription>
         </DialogHeader>
 
+        <DialogBody className="space-y-4">
         <div className="space-y-2.5 rounded-md border bg-muted/30 p-2.5">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-md border bg-background p-0.5 text-xs">
-              <button
-                type="button"
-                className={cn(
-                  "rounded px-2.5 py-1 font-medium transition-colors",
-                  mode === "linked"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-                onClick={() => switchMode("linked")}
-              >
-                关联渠道模型
-              </button>
-              <button
-                type="button"
-                className={cn(
-                  "rounded px-2.5 py-1 font-medium transition-colors",
-                  mode === "preset"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-                onClick={() => switchMode("preset")}
-              >
-                官方价格表 / 手动
-              </button>
-            </div>
+            <Segmented
+              ariaLabel="计价来源模式"
+              value={mode}
+              onValueChange={(next) => switchMode(next as "linked" | "preset")}
+              options={[
+                { value: "linked", label: "关联渠道模型" },
+                { value: "preset", label: "官方价格表 / 手动" },
+              ]}
+            />
 
-            <div className="inline-flex rounded-md border bg-background p-0.5 text-xs">
-              {ALL_MEDIA_TYPES.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  className={cn(
-                    "rounded px-2.5 py-1 font-medium transition-colors",
-                    activeMedia === item
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                  onClick={() => switchMedia(item)}
-                >
-                  {MEDIA_TYPE_LABELS[item]}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              ariaLabel="媒体类型"
+              value={activeMedia}
+              onValueChange={(next) => switchMedia(next as MediaType)}
+              options={ALL_MEDIA_TYPES.map((item) => ({
+                value: item,
+                label: MEDIA_TYPE_LABELS[item],
+              }))}
+            />
 
             {mode === "linked" ? (
               selectedRow ? (
@@ -1753,9 +1729,10 @@ export function MediaPricingCalculatorDialog({
             FLUX、可灵图片，以及豆包语音/Seed Audio、MiniMax Speech/Music、ElevenLabs、Suno、Lyria。
           </p>
         </div>
+        </DialogBody>
 
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+        <DialogFooter className="shrink-0 border-t border-border/70 px-4 py-3 sm:px-6">
+          <Button type="button" size="sm" variant="outline" onClick={() => onOpenChange(false)}>
             关闭
           </Button>
         </DialogFooter>

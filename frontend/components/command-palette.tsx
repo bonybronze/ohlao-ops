@@ -500,7 +500,12 @@ export function CommandPalette() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent showCloseButton={false} className="overflow-hidden p-0 sm:max-w-xl" aria-label="全局命令面板">
+      <DialogContent
+        placement="top"
+        showCloseButton={false}
+        className="top-[13vh] translate-y-0 max-h-[82dvh] overflow-hidden p-0 sm:top-[13vh] sm:max-h-[82dvh] sm:max-w-xl"
+        aria-label="全局命令面板"
+      >
         <DialogTitle className="sr-only">全局命令面板</DialogTitle>
         <DialogDescription className="sr-only">输入运维意图、页面名、渠道名或本页操作，按回车直达执行。</DialogDescription>
         <div className="flex items-center gap-2 border-b border-border px-3.5 py-2.5">

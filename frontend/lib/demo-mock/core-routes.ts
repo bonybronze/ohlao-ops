@@ -302,18 +302,24 @@ export function handleDemoCoreGet<T>(pathname: string, params: URLSearchParams):
     }
     return ws as T
   }
+  const demoRates = [
+    { id: 1, channel_id: 101, model_name: "claude-pro", description: "Claude 主力", ratio: 1.0, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
+    { id: 2, channel_id: 101, model_name: "openai-std", description: "OpenAI 标准", ratio: 0.9, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
+    { id: 3, channel_id: 102, model_name: "openai-vip", description: "OpenAI VIP", ratio: 0.8, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
+    { id: 4, channel_id: 102, model_name: "gpt-4o-mini", description: "轻量对话", ratio: 0.65, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
+    { id: 5, channel_id: 103, model_name: "claude-tier1", description: "Claude 优惠", ratio: 0.85, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
+    { id: 6, channel_id: 103, model_name: "gemini-direct", description: "Gemini 直连", ratio: 0.8, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
+    { id: 7, channel_id: 104, model_name: "cn-standard", description: "国模直连", ratio: 1.0, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
+    { id: 8, channel_id: 105, model_name: "codex-pool", description: "OpenAI 兼容", ratio: 0.88, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
+    { id: 9, channel_id: 106, model_name: "default", description: "备用主线", ratio: 1.13, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
+  ]
   if (pathname === "/channels/rates") {
-    return [
-      { id: 1, channel_id: 101, model_name: "claude-pro", description: "Claude 主力", ratio: 1.0, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
-      { id: 2, channel_id: 101, model_name: "openai-std", description: "OpenAI 标准", ratio: 0.9, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
-      { id: 3, channel_id: 102, model_name: "openai-vip", description: "OpenAI VIP", ratio: 0.8, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
-      { id: 4, channel_id: 102, model_name: "gpt-4o-mini", description: "轻量对话", ratio: 0.65, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
-      { id: 5, channel_id: 103, model_name: "claude-tier1", description: "Claude 优惠", ratio: 0.85, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
-      { id: 6, channel_id: 103, model_name: "gemini-direct", description: "Gemini 直连", ratio: 0.8, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
-      { id: 7, channel_id: 104, model_name: "cn-standard", description: "国模直连", ratio: 1.0, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
-      { id: 8, channel_id: 105, model_name: "codex-pool", description: "OpenAI 兼容", ratio: 0.88, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
-      { id: 9, channel_id: 106, model_name: "default", description: "备用主线", ratio: 1.13, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
-    ] as T
+    return demoRates as T
+  }
+  const channelRatesMatch = pathname.match(/^\/channels\/(\d+)\/rates$/)
+  if (channelRatesMatch) {
+    const targetID = Number(channelRatesMatch[1])
+    return demoRates.filter((r) => r.channel_id === targetID) as T
   }
   if (pathname === "/owned-sites") {
     return DEMO_OWNED_SITES as T

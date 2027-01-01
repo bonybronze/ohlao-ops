@@ -3,9 +3,9 @@ import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { CheckCircle2, Database, Layers3, Plus, SlidersHorizontal } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { useConfirm } from "@/components/ui/confirm-dialog"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { PageHeader } from "@/components/ui/page-header"
+import { Segmented } from "@/components/ui/segmented"
 import { checkOwnedSiteById, deleteOwnedSiteById } from "@/features/pools/api"
 import { useAddOwnedSite } from "@/lib/add-owned-site-context"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
@@ -31,7 +31,6 @@ export default function AccountPoolsPage() {
   const scheduler = useOHLaoSchedulerAccounts("", 200, queriesEnabled)
   const ownedSites = useOwnedSites()
   const { openAddPool, openEditPool } = useAddOwnedSite()
-  const { confirm, dialog: confirmDialog } = useConfirm()
   const [checking, setChecking] = useState<number | null>(null)
   const [kindFilter, setKindFilter] = useState<string>("all")
   const [countdownResetKey, setCountdownResetKey] = useState(0)
@@ -86,20 +85,13 @@ export default function AccountPoolsPage() {
     }
   }
 
-  async function deleteOwnedSite(site: OwnedSite) {
-    const ok = await confirm({
-      title: `删除号池入口「${site.name}」？`,
-      description: "删除后将不再聚合展示该号池的探测状态和账户账本。",
-      confirmLabel: "删除",
-      destructive: true,
-    })
-    if (!ok) return
+  function deleteOwnedSite(site: OwnedSite) {
     setPendingDeletedSiteIDs((prev) => (prev.includes(site.id) ? prev : [...prev, site.id]))
     const restore = () => {
       setPendingDeletedSiteIDs((prev) => prev.filter((id) => id !== site.id))
     }
     deferredDelete({
-      label: "号池入口已删除",
+      label: `已删除号池「${site.name}」`,
       execute: async () => { await deleteOwnedSiteById(site.id) },
       onDone: () => {
         void refreshLocalData().finally(restore)
@@ -129,42 +121,22 @@ export default function AccountPoolsPage() {
         refreshing={isBusy}
       />
 
-      {/* 协议筛选栏（独立于 KPI 指标条，职责清晰） */}
+      {/* 协议筛选栏（统一 Segmented 双弹簧滑块） */}
       <div className="ops-surface flex flex-wrap items-center justify-between gap-2 ops-panel-radius border px-3 py-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1.5 pr-1 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
             <SlidersHorizontal className="size-3.5" />
             <span>按号池协议筛选</span>
           </span>
-          <button
-            type="button"
-            aria-pressed={kindFilter === "all"}
-            className={cn(
-              "ops-radius cursor-pointer border px-2.5 py-0.5 text-xs font-medium transition-colors",
-              kindFilter === "all"
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border bg-muted/25 text-muted-foreground hover:text-foreground",
-            )}
-            onClick={() => setKindFilter("all")}
-          >
-            全部 ({accountPoolSites.length})
-          </button>
-          {kindBuckets.map(([label, cnt]) => (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={kindFilter === label}
-              className={cn(
-                "ops-radius cursor-pointer border px-2.5 py-0.5 text-xs font-medium transition-colors",
-                kindFilter === label
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-muted/25 text-muted-foreground hover:text-foreground",
-              )}
-              onClick={() => setKindFilter((prev) => (prev === label ? "all" : label))}
-            >
-              {label} {cnt}
-            </button>
-          ))}
+          <Segmented
+            ariaLabel="按号池协议筛选"
+            value={kindFilter}
+            onValueChange={setKindFilter}
+            options={[
+              { value: "all", label: "全部", count: accountPoolSites.length },
+              ...kindBuckets.map(([label, cnt]) => ({ value: label, label, count: cnt })),
+            ]}
+          />
         </div>
         <span className="font-mono text-xs text-muted-foreground tabular-nums">
           显示 {filteredPoolSites.length} / {accountPoolSites.length}
@@ -240,7 +212,6 @@ export default function AccountPoolsPage() {
         onCheck={checkOwnedSite}
         onDelete={deleteOwnedSite}
       />
-      {confirmDialog}
     </div>
   )
 }

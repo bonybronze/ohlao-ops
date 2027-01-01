@@ -11,6 +11,8 @@ interface TopbarPageSlotContextValue {
   setSlotEl: (el: HTMLDivElement | null) => void
   liftedMeta: TopbarLiftedMeta | null
   setLiftedMeta: Dispatch<SetStateAction<TopbarLiftedMeta | null>>
+  pageHasRefresh: boolean
+  setPageHasRefresh: Dispatch<SetStateAction<boolean>>
   isDesktop: boolean
 }
 
@@ -28,6 +30,7 @@ const TopbarPageSlotContext = createContext<TopbarPageSlotContextValue | null>(n
 export function TopbarPageSlotProvider({ children }: { children: ReactNode }) {
   const [slotEl, setSlotEl] = useState<HTMLDivElement | null>(null)
   const [liftedMeta, setLiftedMeta] = useState<TopbarLiftedMeta | null>(null)
+  const [pageHasRefresh, setPageHasRefresh] = useState<boolean>(false)
   const [isDesktop, setIsDesktop] = useState<boolean>(readIsDesktop)
 
   useEffect(() => {
@@ -44,8 +47,8 @@ export function TopbarPageSlotProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<TopbarPageSlotContextValue>(
-    () => ({ slotEl, setSlotEl, liftedMeta, setLiftedMeta, isDesktop }),
-    [slotEl, liftedMeta, isDesktop],
+    () => ({ slotEl, setSlotEl, liftedMeta, setLiftedMeta, pageHasRefresh, setPageHasRefresh, isDesktop }),
+    [slotEl, liftedMeta, pageHasRefresh, isDesktop],
   )
 
   return <TopbarPageSlotContext.Provider value={value}>{children}</TopbarPageSlotContext.Provider>

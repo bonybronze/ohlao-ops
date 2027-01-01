@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react"
 import { toast } from "sonner"
 
 interface UndoEntry {
@@ -73,6 +74,8 @@ export function toastWithUndo(
 
   return toast.success(message, {
     duration,
+    className: "ops-undo-toast",
+    style: { "--ops-undo-dur": `${duration}ms` } as CSSProperties,
     action: {
       label: options.label ?? "撤销 (⌘Z)",
       onClick: runOnce,

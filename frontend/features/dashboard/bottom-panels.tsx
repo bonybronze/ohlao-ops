@@ -1,6 +1,7 @@
 import { Fragment, memo, useEffect, useMemo, useState } from "react"
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowUpRight,
   Bell,
   Clock3,
@@ -12,13 +13,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { UiBadge } from "@ai-design-system/react/core"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { UiDrawer } from "@ai-design-system/react/primitives"
 import {
   useAnnouncements,
   useDashboardSummary,
@@ -182,16 +177,35 @@ export const AlertFeed = memo(function AlertFeed() {
         </CardContent>
       </Card>
 
-      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-h-[85vh] overflow-hidden sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>{"告警动态"}</DialogTitle>
-            <DialogDescription className="sr-only">按时间倒序查看工作台推送的告警历史记录。</DialogDescription>
-          </DialogHeader>
+      <UiDrawer
+        side="right"
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+        title="告警动态"
+        description={feedMeta.total > 0 ? `共 ${feedMeta.total} 条历史记录` : "按时间倒序查看告警历史"}
+        className="w-[min(46rem,95vw)]"
+        footer={
+          <div className="flex w-full items-center justify-between gap-2">
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {feedMeta.total > 0 ? `已加载 ${feed.length} / ${feedMeta.total} 条` : ""}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={feedLoading || page >= feedMeta.pages}
+              onClick={loadNextPage}
+            >
+              {feedLoading && page > 1 ? "加载中…" : "查看更多"}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          {feedError ? <p className="text-sm text-danger">{feedError}</p> : null}
           <div
-            className="max-h-[60vh] overflow-y-auto overscroll-contain rounded-md border border-border"
+            className="overflow-y-auto overscroll-contain rounded-md border border-border"
             onScroll={(e) => {
-              const target = e.target as HTMLElement
+              const target = e.currentTarget
               if (target.scrollTop + target.clientHeight >= target.scrollHeight - 32) {
                 loadNextPage()
               }
@@ -238,22 +252,8 @@ export const AlertFeed = memo(function AlertFeed() {
               ) : null}
             </ul>
           </div>
-          {feedError ? <p className="text-sm text-danger">{feedError}</p> : null}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-xs text-muted-foreground">
-              {feedMeta.total > 0 ? `已加载 ${feed.length} / ${feedMeta.total} 条` : ""}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={feedLoading || page >= feedMeta.pages}
-              onClick={loadNextPage}
-            >
-              {feedLoading && page > 1 ? "加载中…" : "查看更多"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+        </div>
+      </UiDrawer>
     </>
   )
 })
@@ -390,118 +390,142 @@ export const UpstreamAnnouncements = memo(function UpstreamAnnouncements() {
         </CardContent>
       </Card>
 
-      <Dialog open={active !== null} onOpenChange={(open) => !open && setActive(null)}>
-        <DialogContent className="max-h-[85vh] overflow-hidden sm:max-w-2xl">
-          {active ? (
-            <>
-              <DialogHeader>
-                <DialogTitle className="pr-8 leading-6">{announcementTitle(active)}</DialogTitle>
-                <DialogDescription className="sr-only">上游渠道发布的公告详情与正文内容。</DialogDescription>
-              </DialogHeader>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <UiBadge variant="quiet">
-                  {activeChannel
-                    ? formatChannelDisplayName(activeChannel.name, activeChannel.type)
-                    : `渠道 #${active.channel_id}`}
-                </UiBadge>
-                {active.type ? <UiBadge variant="quiet">{active.type}</UiBadge> : null}
-                <span>{dateTime(active.published_at || active.first_seen_at)}</span>
-              </div>
-              <div className="max-h-[56vh] overflow-y-auto overscroll-contain rounded-md border border-border">
-                <MarkdownContent content={active.content} />
-              </div>
-              {safeActiveLink ? (
-                <a
-                  href={safeActiveLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-brand hover:underline"
-                >
-                  {safeActiveLink}
-                </a>
-              ) : null}
-            </>
-          ) : null}
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-h-[85vh] overflow-hidden sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>{"上游公告"}</DialogTitle>
-            <DialogDescription className="sr-only">查看所有已采集的上游渠道公告列表。</DialogDescription>
-          </DialogHeader>
-          <div
-            className="max-h-[60vh] overflow-y-auto overscroll-contain rounded-md border border-border"
-            onScroll={(e) => {
-              const target = e.target as HTMLElement
-              if (target.scrollTop + target.clientHeight >= target.scrollHeight - 32) {
-                loadNextPage()
-              }
-            }}
-          >
-            <ul className="divide-y divide-border">
-              {feed.map((item) => {
-                const ch = channelByID.get(item.channel_id)
-                const when = item.published_at || item.first_seen_at
-                return (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      className="block w-full px-4 py-2.5 text-left transition-colors hover:bg-[var(--ops-state-hover)]"
-                      onClick={() => setActive(item)}
-                    >
-                      <div className="mb-1.5 flex min-w-0 items-start justify-between gap-3">
-                        <div className="flex min-w-0 flex-1 items-start gap-2">
-                          <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-                            {announcementTitle(item)}
-                          </span>
-                          {item.type ? (
-                            <UiBadge variant="quiet" className="shrink-0">
-                              {item.type}
-                            </UiBadge>
-                          ) : null}
-                        </div>
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          {relativeTime(when)}
-                        </span>
-                      </div>
-                      <div className="flex min-w-0">
-                        <span className="truncate text-xs text-muted-foreground">
-                          {ch ? formatChannelDisplayName(ch.name, ch.type) : `渠道 #${item.channel_id}`}
-                        </span>
-                      </div>
-                    </button>
-                  </li>
-                )
-              })}
-              {feedLoading && feed.length === 0 ? (
-                <li className="px-4 py-6 text-sm text-muted-foreground">{"加载中…"}</li>
-              ) : null}
-              {!feedLoading && feed.length === 0 ? (
-                <li className="px-4 py-6 text-sm text-muted-foreground">{"暂无上游公告"}</li>
-              ) : null}
-              {feedLoading && feed.length > 0 ? (
-                <li className="px-4 py-3 text-xs text-muted-foreground">{"加载更多中…"}</li>
-              ) : null}
-            </ul>
-          </div>
-          {feedError ? <p className="text-sm text-danger">{feedError}</p> : null}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-xs text-muted-foreground">
-              {feedMeta.total > 0 ? `已加载 ${feed.length} / ${feedMeta.total} 条` : ""}
-            </span>
+      <UiDrawer
+        side="right"
+        open={detailOpen || active !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setActive(null)
+            setDetailOpen(false)
+          }
+        }}
+        title={active ? announcementTitle(active) : "上游公告"}
+        description={
+          active
+            ? `${activeChannel ? formatChannelDisplayName(activeChannel.name, activeChannel.type) : `渠道 #${active.channel_id}`} · ${dateTime(active.published_at || active.first_seen_at)}`
+            : feedMeta.total > 0
+              ? `共 ${feedMeta.total} 条上游公告`
+              : "已采集的上游渠道公告列表"
+        }
+        className="w-[min(48rem,95vw)]"
+        headerActions={
+          active && detailOpen ? (
             <Button
+              type="button"
               variant="outline"
               size="sm"
-              disabled={feedLoading || page >= feedMeta.pages}
-              onClick={loadNextPage}
+              className="h-8 gap-1.5 text-xs"
+              onClick={() => setActive(null)}
             >
-              {feedLoading && page > 1 ? "加载中…" : "查看更多"}
+              <ArrowLeft className="size-3.5" />
+              {"返回列表"}
             </Button>
+          ) : undefined
+        }
+        footer={
+          !active ? (
+            <div className="flex w-full items-center justify-between gap-2">
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {feedMeta.total > 0 ? `已加载 ${feed.length} / ${feedMeta.total} 条` : ""}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={feedLoading || page >= feedMeta.pages}
+                onClick={loadNextPage}
+              >
+                {feedLoading && page > 1 ? "加载中…" : "查看更多"}
+              </Button>
+            </div>
+          ) : undefined
+        }
+      >
+        {active ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <UiBadge variant="quiet">
+                {activeChannel
+                  ? formatChannelDisplayName(activeChannel.name, activeChannel.type)
+                  : `渠道 #${active.channel_id}`}
+              </UiBadge>
+              {active.type ? <UiBadge variant="quiet">{active.type}</UiBadge> : null}
+              <span>{dateTime(active.published_at || active.first_seen_at)}</span>
+            </div>
+            <div className="rounded-md border border-border">
+              <MarkdownContent content={active.content} />
+            </div>
+            {safeActiveLink ? (
+              <a
+                href={safeActiveLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-block text-xs text-brand hover:underline"
+              >
+                {safeActiveLink}
+              </a>
+            ) : null}
           </div>
-        </DialogContent>
-      </Dialog>
+        ) : (
+          <div className="space-y-3">
+            {feedError ? <p className="text-sm text-danger">{feedError}</p> : null}
+            <div
+              className="overflow-y-auto overscroll-contain rounded-md border border-border"
+              onScroll={(e) => {
+                const target = e.currentTarget
+                if (target.scrollTop + target.clientHeight >= target.scrollHeight - 32) {
+                  loadNextPage()
+                }
+              }}
+            >
+              <ul className="divide-y divide-border">
+                {feed.map((item) => {
+                  const ch = channelByID.get(item.channel_id)
+                  const when = item.published_at || item.first_seen_at
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        className="block w-full px-4 py-2.5 text-left transition-colors hover:bg-[var(--ops-state-hover)]"
+                        onClick={() => setActive(item)}
+                      >
+                        <div className="mb-1.5 flex min-w-0 items-start justify-between gap-3">
+                          <div className="flex min-w-0 flex-1 items-start gap-2">
+                            <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                              {announcementTitle(item)}
+                            </span>
+                            {item.type ? (
+                              <UiBadge variant="quiet" className="shrink-0">
+                                {item.type}
+                              </UiBadge>
+                            ) : null}
+                          </div>
+                          <span className="shrink-0 text-xs text-muted-foreground">
+                            {relativeTime(when)}
+                          </span>
+                        </div>
+                        <div className="flex min-w-0">
+                          <span className="truncate text-xs text-muted-foreground">
+                            {ch ? formatChannelDisplayName(ch.name, ch.type) : `渠道 #${item.channel_id}`}
+                          </span>
+                        </div>
+                      </button>
+                    </li>
+                  )
+                })}
+                {feedLoading && feed.length === 0 ? (
+                  <li className="px-4 py-6 text-sm text-muted-foreground">{"加载中…"}</li>
+                ) : null}
+                {!feedLoading && feed.length === 0 ? (
+                  <li className="px-4 py-6 text-sm text-muted-foreground">{"暂无上游公告"}</li>
+                ) : null}
+                {feedLoading && feed.length > 0 ? (
+                  <li className="px-4 py-3 text-xs text-muted-foreground">{"加载更多中…"}</li>
+                ) : null}
+              </ul>
+            </div>
+          </div>
+        )}
+      </UiDrawer>
     </>
   )
 })

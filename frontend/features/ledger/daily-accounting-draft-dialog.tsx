@@ -12,7 +12,7 @@ import {
 import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { money, relativeTime } from "@/lib/format"
 import { cn, safeExternalURL } from "@/lib/utils"
@@ -81,8 +81,8 @@ export function DailyAccountingDraftDialog({
 
   return (
     <Dialog open={Boolean(draft)} onOpenChange={(open) => { if (!open && !saving) onClose() }}>
-      <DialogContent className="w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] overflow-x-hidden sm:max-w-6xl">
-        <DialogHeader>
+      <DialogContent stickyLayout className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] sm:max-w-6xl">
+        <DialogHeader className="shrink-0 border-b border-border/70 px-4 py-3.5 sm:px-6">
           <DialogTitle>
             {draft?.mode === "create" ? "确认每日账目" : draft?.mode === "edit" ? "修改已结账日账" : "查看已结账日账"}
           </DialogTitle>
@@ -91,7 +91,8 @@ export function DailyAccountingDraftDialog({
           </DialogDescription>
         </DialogHeader>
         {draft ? (
-          <div className="min-w-0 space-y-4">
+          <>
+          <DialogBody className="min-w-0 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
               <div>
                 <p className="font-semibold">{displayDate(draft.businessDate)}</p>
@@ -300,29 +301,33 @@ export function DailyAccountingDraftDialog({
                     className="min-h-16 resize-y ops-radius border border-input bg-background px-2 py-2 text-sm disabled:bg-muted/50 disabled:text-muted-foreground"
                   />
                 </label>
-
-                <div className="flex min-w-0 flex-col gap-2 pt-1 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-xs text-muted-foreground">
-                    {draft.mode === "edit"
-                      ? "点击「最终确认」将按以上数字更新当天已结账日账（版本号 +1），原始账保持不变。"
-                      : "仅对有活动且成本待确认的渠道逐条校准；0 成本无活动渠道不会发起采集。确认入账后数据不会自动改写。"}
-                  </p>
-                  <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:shrink-0">
-                    {draft.mode === "view" ? (
-                      <Button variant="outline" size="sm" className="gap-1.5" onClick={() => onDraftChange({ ...draft, mode: "edit" })} disabled={upstreamCollecting}>
-                        <Pencil className="size-3.5" />手动调整
-                      </Button>
-                    ) : null}
-                    {draft.mode !== "view" ? (
-                      <Button size="sm" className="gap-1.5" onClick={onSaveDraft} disabled={saving || upstreamCollecting || editingChannelID != null}>
-                        <Save className="size-3.5" />{saving ? "保存中" : draft.mode === "edit" ? "最终确认" : "确认入账"}
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
               </>
             )}
-          </div>
+          </DialogBody>
+          <DialogFooter className="shrink-0 flex-col gap-2 border-t border-border/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <p className="text-xs text-muted-foreground">
+              {draft.mode === "edit"
+                ? "点击「最终确认」将按以上数字更新当天已结账日账（版本号 +1），原始账保持不变。"
+                : "仅对有活动且成本待确认的渠道逐条校准；0 成本无活动渠道不会发起采集。确认入账后数据不会自动改写。"}
+            </p>
+            <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:shrink-0">
+              <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={saving}>
+                {draft.mode === "view" ? "关闭" : "取消"}
+              </Button>
+              {!collecting && draft.mode === "view" ? (
+                <Button variant="outline" size="sm" className="gap-1.5" onClick={() => onDraftChange({ ...draft, mode: "edit" })} disabled={upstreamCollecting}>
+                  <Pencil className="size-3.5" />手动调整
+                </Button>
+              ) : null}
+              {!collecting && draft.mode !== "view" ? (
+                <Button size="sm" className="min-w-[5.75rem] gap-1.5" onClick={onSaveDraft} disabled={saving || upstreamCollecting || editingChannelID != null} aria-busy={saving}>
+                  {saving ? <LoaderCircle className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+                  {saving ? "保存中" : draft.mode === "edit" ? "最终确认" : "确认入账"}
+                </Button>
+              ) : null}
+            </div>
+          </DialogFooter>
+          </>
         ) : null}
       </DialogContent>
     </Dialog>

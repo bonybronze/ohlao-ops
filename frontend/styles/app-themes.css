@@ -38,13 +38,11 @@ html.ui-theme[data-ui-design='astryx'],
 html.ui-theme[data-ui-design='bento']{--ops-style-card-py:1.125rem}
 html.ui-theme[data-ui-design='brutal']{--ops-style-border:var(--ops-style-ink)}
 
-/* --- 通用落点：风格变量进组件（压过氛围统一层）--- */
+/* --- 通用落点：风格变量进组件（压过氛围统一层；默认卡片垂直内边距由 @layer components 承接以免覆盖 utilities）--- */
 html.ui-theme[data-ops-base] .ops-shell [data-slot='card'],
 html.ui-theme.dark[data-ops-base] .ops-shell [data-slot='card']{
   border:var(--ops-style-border-width) solid var(--ops-style-border);
   border-radius:var(--ui-panel-radius);box-shadow:var(--ops-style-card-shadow)}
-html.ui-theme:not([data-ui-density='compact']) .ops-shell [data-slot='card']{
-  padding-top:var(--ops-style-card-py);padding-bottom:var(--ops-style-card-py)}
 html.ui-theme[data-ops-base] .ops-workspace-sidebar [data-slot='sidebar-inner'],
 html.ui-theme.dark[data-ops-base] .ops-workspace-sidebar [data-slot='sidebar-inner']{
   border:var(--ops-style-border-width) solid var(--ops-style-border);
@@ -254,8 +252,19 @@ html.ui-theme[data-ui-design='ios'] .ui-ap-panel{
   background:var(--ops-ios-sheen),var(--ops-ios-chrome-fill);
   -webkit-backdrop-filter:blur(var(--ops-ios-blur,14px)) saturate(var(--ops-ios-sat,1.45)) brightness(var(--ops-ios-bri,1.04));
   backdrop-filter:blur(var(--ops-ios-blur,14px)) saturate(var(--ops-ios-sat,1.45)) brightness(var(--ops-ios-bri,1.04))}
+html.ui-theme:is([data-ui-design='ios'],[data-ui-design='glass']) :is(
+  [data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],.ui-dialog){
+  background:color-mix(in srgb,var(--ops-ios-base,var(--popover)) 94%,#ffffff);
+  border-color:color-mix(in srgb,var(--foreground) 12%,transparent);
+  -webkit-backdrop-filter:blur(min(var(--ops-ios-blur,14px),12px)) saturate(1.18);
+  backdrop-filter:blur(min(var(--ops-ios-blur,14px),12px)) saturate(1.18);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.88),var(--ops-shadow-overlay)}
+html.ui-theme.dark:is([data-ui-design='ios'],[data-ui-design='glass']) :is(
+  [data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],.ui-dialog){
+  background:color-mix(in srgb,var(--ops-ios-base,var(--popover)) 94%,#0b1322);
+  border-color:rgba(148,197,255,.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),var(--ops-shadow-overlay)}
 html.ui-theme[data-ui-design='ios'] :is(
-  [data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],
   [data-slot='dropdown-menu-content'],[data-slot='dropdown-menu-sub-content'],
   [data-slot='select-content'],[data-slot='popover-content']:not(.ops-appearance-popover),
   [data-slot='tooltip-content']){
@@ -263,7 +272,7 @@ html.ui-theme[data-ui-design='ios'] :is(
   border-color:var(--ops-surface-border);
   -webkit-backdrop-filter:blur(var(--ops-ios-blur,14px)) saturate(var(--ops-ios-sat,1.45)) brightness(var(--ops-ios-bri,1.04));
   backdrop-filter:blur(var(--ops-ios-blur,14px)) saturate(var(--ops-ios-sat,1.45)) brightness(var(--ops-ios-bri,1.04))}
-html.ui-theme[data-ui-glass-dragging='true'] :is(.ops-workspace-header,.ops-workspace-sidebar [data-slot='sidebar-inner'],.ops-sidebar-dock,.ops-surface,.ops-panel,.ops-group-section,[data-slot='card'],.ui-craft-card-inner,.ui-ap-panel,[data-slot='dialog-content'],[data-slot='popover-content'],[data-slot='sheet-content']){
+html.ui-theme[data-ui-glass-dragging='true'] :is(.ops-workspace-header,.ops-workspace-sidebar [data-slot='sidebar-inner'],.ops-sidebar-dock,.ops-surface,.ops-panel,.ops-group-section,[data-slot='card'],.ui-craft-card-inner,.ui-ap-panel,[data-slot='dialog-content'],.ui-dialog,[data-slot='popover-content'],[data-slot='sheet-content']){
   transition-duration:0ms}
 html.ui-theme[data-ui-design='ios'] .ops-appearance-popover{
   background:transparent;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;animation:none;transform:none}
@@ -287,7 +296,7 @@ html.ui-theme.dark[data-ops-base]:not([data-ui-palette='ios']):not([data-ui-pale
 html.ui-theme.dark[data-ops-base]:is([data-ui-palette='ios'],[data-ui-palette='glacier']){
   --brand:var(--ui-accent); --primary:var(--ui-accent);
   --brand-foreground:#ffffff; --primary-foreground:#ffffff}
-html.ui-theme.dark[data-ops-base]:is([data-ui-palette='ios'],[data-ui-palette='glacier']) :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='default']{
+html.ui-theme.dark[data-ops-base]:is([data-ui-palette='ios'],[data-ui-palette='glacier']) :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content'],.ui-dialog) :is([data-slot='button'],.ops-btn)[data-variant='default']{
   background:color-mix(in srgb,var(--ui-accent) 44%,#0b2e6e)}
 /* 深色状态：fg/bg/solid 已拆 token（见 @layer tokens .dark），
    实心白字走 --ops-status-*-solid，不再把 --danger 压深牺牲小字对比 */
@@ -310,33 +319,42 @@ html.ui-theme .ops-shell :is(.text-\[10px\],.text-\[11px\],.text-\[0\.65rem\],.t
   font-size:0.78125rem;line-height:1.4}
 html.ui-theme .ops-shell :is(.ops-navigation-link,.ops-navigation-sublink){
   border-radius:min(var(--ops-style-nav-radius,var(--ops-radius-control)),18px)}
-/* 主按钮与危险按钮：全站（含顶栏与弹窗 Portal，兼容 TooltipTrigger asChild）统一单源精工实色，无白内框杂影 */
-html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='default']{
+/* 主按钮与危险按钮：全站（含顶栏与弹窗/CraftUI 抽屉 Portal，兼容 TooltipTrigger asChild）统一单源精工实色，无白内框杂影 */
+html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content'],.ui-dialog) :is([data-slot='button'],.ops-btn)[data-variant='default']{
   background:var(--primary);color:var(--primary-foreground);font-weight:600;border:1px solid transparent;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.16),var(--ops-shadow-primary),0 4px 12px -4px color-mix(in srgb,var(--primary) 34%,transparent);
   transition:background-color .15s ease,box-shadow .15s ease,opacity .15s ease}
-html.ui-theme[data-ui-design='brutal'] :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='default']{
+html.ui-theme[data-ui-design='brutal'] :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content'],.ui-dialog) :is([data-slot='button'],.ops-btn)[data-variant='default']{
   box-shadow:var(--ops-shadow-primary),var(--ops-style-button-shadow)}
-html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='default']:hover:not(:disabled){
+html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content'],.ui-dialog) :is([data-slot='button'],.ops-btn)[data-variant='default']:hover:not(:disabled){
   background:color-mix(in oklch,var(--primary) 90%,#000000 10%);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.20),0 2px 6px color-mix(in srgb,var(--ops-shadow-ink,var(--foreground)) 14%,transparent),0 6px 16px -4px color-mix(in srgb,var(--primary) 40%,transparent)}
-html.ui-theme.dark :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='default']:hover:not(:disabled){
+html.ui-theme.dark :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content'],.ui-dialog) :is([data-slot='button'],.ops-btn)[data-variant='default']:hover:not(:disabled){
   background:color-mix(in oklch,var(--primary) 88%,#ffffff 12%)}
-html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='default']:active:not(:disabled){
+html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content'],.ui-dialog) :is([data-slot='button'],.ops-btn)[data-variant='default']:active:not(:disabled){
   background:color-mix(in oklch,var(--primary) 84%,#000000 16%);
   box-shadow:var(--ops-shadow-primary)}
-html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='destructive']{
+html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content'],.ui-dialog) :is([data-slot='button'],.ops-btn)[data-variant='destructive']{
   background:var(--destructive);color:#ffffff;font-weight:600;border:1px solid transparent;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.2),var(--ops-shadow-destructive);
   transition:background-color .15s ease,box-shadow .15s ease,opacity .15s ease}
-html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='destructive']:hover:not(:disabled){
+html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content'],.ui-dialog) :is([data-slot='button'],.ops-btn)[data-variant='destructive']:hover:not(:disabled){
   background:color-mix(in oklch,var(--destructive) 90%,#000000 10%)}
-html.ui-theme.dark :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is([data-slot='button'],.ops-btn)[data-variant='destructive']:hover:not(:disabled){
+html.ui-theme.dark :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content'],.ui-dialog) :is([data-slot='button'],.ops-btn)[data-variant='destructive']:hover:not(:disabled){
   background:color-mix(in oklch,var(--destructive) 88%,#ffffff 12%)}
+/* 禁用态主/危按钮明确降阶，禁止维持 100% 饱和亮色误导点击 */
+html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content'],.ui-dialog) :is([data-slot='button'],.ops-btn):is([data-variant='default'],[data-variant='destructive']):disabled{
+  opacity:.46;box-shadow:none;filter:saturate(.7)}
+/* 全站通用轻按压触感（波普 stamp 走位移，其余主题克制 0.985 微回弹，遵守 reduced-motion） */
+html.ui-theme:not([data-ui-button-feel='stamp']) :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content'],.ui-dialog) :is([data-slot='button'],.ops-btn):active:not(:disabled){
+  transform:scale(.985)}
+@media (prefers-reduced-motion:reduce){
+  html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content'],.ui-dialog) :is([data-slot='button'],.ops-btn):active:not(:disabled){transform:none}
+}
 
-/* 残留圆角收尾：全站及弹窗 Portal 的 .ops-radius 与交互控件统一走单源阶梯 */
-html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) .ops-radius{border-radius:var(--ops-radius-control)}
-html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content']) :is(button:not([data-slot='switch']):not([data-slot='checkbox']):not([data-slot='card']):not(.ops-back-to-top):not(.ops-panel-radius):not(.ops-badge-radius):not([data-ui-shape='circle']),a:not(.ops-badge-radius):not(.ops-panel-radius),[role='button']:not(.ops-panel-radius):not(.ops-badge-radius),[data-slot='button']:not(.ops-back-to-top):not([data-ui-shape='circle']),[data-slot='sidebar-trigger'],[data-slot='input'],[data-slot='select-trigger']){border-radius:var(--ops-radius-control)}
+/* 残留圆角收尾：全站及弹窗/CraftUI 抽屉 Portal 的 .ops-radius 与交互控件统一走单源阶梯 */
+html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content'],.ui-dialog) .ops-radius{border-radius:var(--ops-radius-control)}
+html.ui-theme :is(.ops-shell,[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],[data-slot='popover-content'],.ui-dialog) :is(button:not([data-slot='switch']):not([data-slot='checkbox']):not([data-slot='card']):not(.ops-back-to-top):not(.ops-panel-radius):not(.ops-badge-radius):not([data-ui-shape='circle']),a:not(.ops-badge-radius):not(.ops-panel-radius),[role='button']:not(.ops-panel-radius):not(.ops-badge-radius),[data-slot='button']:not(.ops-back-to-top):not([data-ui-shape='circle']),[data-slot='sidebar-trigger'],[data-slot='input'],[data-slot='select-trigger']){border-radius:var(--ops-radius-control)}
 html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{border-radius:var(--ops-style-topbar-radius,var(--ops-radius-track))}
 html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header :is(button,a,[data-slot='button']){border-radius:var(--ops-radius-control)}
 

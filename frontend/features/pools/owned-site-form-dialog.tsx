@@ -5,6 +5,7 @@ import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -440,17 +441,17 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? (isPool ? "编辑号池" : "编辑站点") : (isPool ? "新增号池" : "添加站点")}</DialogTitle>
+      <DialogContent placement="top" stickyLayout className="w-[calc(100vw-2rem)] sm:max-w-2xl">
+        <DialogHeader className="shrink-0 border-b border-border/65 px-5 py-4 pr-10">
+          <DialogTitle>{isEdit ? (isPool ? "编辑号池" : "编辑实例") : (isPool ? "新增号池" : "添加实例")}</DialogTitle>
           <DialogDescription>
             {isPool
-              ? "登记独立授权池或独立出口池。号池监控会单独展示，不再混入实例下拉。"
-              : "添加需要监控的部署实例。站点负责切换视图；连接器负责同步余额、公告和分组价格。"}
+              ? "登记独立授权池或独立出口池，号池监控将单独展示。"
+              : "添加部署实例用于切换工作区视图与同步上游数据。"}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-2">
+        <DialogBody className="space-y-4">
           <div className="grid gap-2">
             <Label>纳管用途</Label>
             <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-border bg-muted/35 p-1">
@@ -917,9 +918,9 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
               onCheckedChange={(checked) => setForm((next) => ({ ...next, enabled: checked }))}
             />
           </div>
-        </div>
+        </DialogBody>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0 border-t border-border/65 px-5 py-3">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             取消
           </Button>

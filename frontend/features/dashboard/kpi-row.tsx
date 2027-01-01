@@ -71,7 +71,7 @@ export const KpiRow = memo(function KpiRow() {
       title: failed > 0 ? "直达异常渠道列表排查报错" : "查看全部上游渠道监控卡片",
       value: (
         <span className="inline-flex items-baseline gap-1 font-mono">
-          <RollingNumber value={String(active)} />
+          <RollingNumber value={String(active)} showDelta={false} />
           <span className="text-sm font-normal text-muted-foreground">/ {total}</span>
         </span>
       ),
@@ -98,7 +98,7 @@ export const KpiRow = memo(function KpiRow() {
       value: (
         <RollingNumber
           value={String(todayChangeCount)}
-          className={cn(todayChangeCount > 0 ? "text-danger" : "text-foreground")}
+          className={cn(todayChangeCount > 0 ? "text-brand" : "text-foreground")}
         />
       ),
       icon: ArrowUpRight,
@@ -121,7 +121,7 @@ export const KpiRow = memo(function KpiRow() {
         />
       ) : (
         <span className="inline-flex items-baseline gap-1">
-          <RollingNumber value={String(total)} />
+          <RollingNumber value={String(total)} showDelta={false} />
           <span className="font-sans text-sm font-medium text-muted-foreground">个上游</span>
         </span>
       ),
@@ -149,7 +149,7 @@ export const KpiRow = memo(function KpiRow() {
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold text-[var(--ops-on-inverse-muted)]">当前总余额</span>
               <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ops-on-inverse-muted)]">
-                <span className={cn("size-1.5 rounded-full", failed > 0 ? "bg-warning" : total > 0 ? "bg-success" : "bg-muted-foreground/40")} />
+                <span className={cn("size-1.5 rounded-full", failed > 0 ? "bg-[var(--ops-status-warning-on-inverse)]" : total > 0 ? "bg-[var(--ops-status-success-on-inverse)]" : "bg-[var(--ops-on-inverse-muted)]")} />
                 {total} 渠道快照
               </span>
             </div>

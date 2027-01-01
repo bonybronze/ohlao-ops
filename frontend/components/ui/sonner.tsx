@@ -4,7 +4,7 @@ import { Toaster as Sonner, ToasterProps } from 'sonner'
 const Toaster = ({
   position = 'top-center',
   offset = { top: 68 },
-  mobileOffset = { top: 68 },
+  mobileOffset = { top: 84 },
   duration = 2500,
   visibleToasts = 3,
   ...props

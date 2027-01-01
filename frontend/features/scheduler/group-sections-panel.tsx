@@ -201,7 +201,7 @@ export function SchedulerGroupSectionsPanel({
           />
         </div>
         <form
-          className="flex w-full gap-2 2xl:w-96"
+          className="flex w-full sm:w-64 lg:w-72"
           onSubmit={(e) => {
             e.preventDefault()
             onSearchSubmit(input.trim())
@@ -211,14 +211,12 @@ export function SchedulerGroupSectionsPanel({
             value={input}
             onChange={(next) => {
               onInputChange(next)
+              onSearchSubmit(next.trim())
               if (!next && query) onSearchClear()
             }}
             className="min-w-0 flex-1"
             placeholder="搜索账号、平台、状态"
           />
-          <Button type="submit" variant="outline" size="sm" className="h-8 ops-radius text-xs">
-            搜索
-          </Button>
         </form>
       </CardHeader>
       <CardContent className="px-4 pb-4">

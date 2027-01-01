@@ -51,6 +51,15 @@ export function PageHeader({
     !hasFilters && !description && hasRight && topbarSlot?.slotEl && topbarSlot.isDesktop,
   )
   const setLiftedMeta = topbarSlot?.setLiftedMeta
+  const setPageHasRefresh = topbarSlot?.setPageHasRefresh
+
+  useEffect(() => {
+    if (!setPageHasRefresh || !hasRefresh) return
+    setPageHasRefresh(true)
+    return () => {
+      setPageHasRefresh(false)
+    }
+  }, [setPageHasRefresh, hasRefresh])
 
   useEffect(() => {
     if (!setLiftedMeta || !canLiftToTopbar) return

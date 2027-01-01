@@ -1,16 +1,10 @@
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { Bell, CheckCheck, ExternalLink, X } from "lucide-react"
+import { ArrowLeft, Bell, CheckCheck, ExternalLink, X } from "lucide-react"
 import { UiBadge } from "@ai-design-system/react/core"
+import { UiDrawer } from "@ai-design-system/react/primitives"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { formatChannelDisplayName, relativeTime } from "@/lib/format"
 import { toastWithUndo } from "@/lib/undo-stack"
 import { cn, safeExternalURL, safeStorageGet, safeStorageSet } from "@/lib/utils"
@@ -165,6 +159,7 @@ export function UpstreamActivityCard({
               size="icon"
               className="size-6 text-muted-foreground/75 hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100"
               title="关闭这条公告"
+              aria-label={`关闭公告：${item.title || "上游公告"}`}
               onClick={(event) => {
                 event.stopPropagation()
                 dismissAnnouncement(item)
@@ -265,64 +260,80 @@ export function UpstreamActivityCard({
         </CardContent>
       </Card>
 
-      <Dialog open={showAllAnnouncements} onOpenChange={setShowAllAnnouncements}>
-        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>全部上游公告</DialogTitle>
-            <DialogDescription className="sr-only">浏览并管理所有上游渠道采集到的公告历史。</DialogDescription>
-          </DialogHeader>
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs text-muted-foreground">共 {announcements.length} 条，右侧列表隐藏 {dismissedAnnouncements.length} 条。</p>
+      <UiDrawer
+        side="right"
+        open={showAllAnnouncements || selectedAnnouncement != null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setSelectedAnnouncement(null)
+            setShowAllAnnouncements(false)
+          }
+        }}
+        title={selectedAnnouncement ? selectedAnnouncement.title || "上游公告" : "全部上游公告"}
+        description={
+          selectedAnnouncement
+            ? `${selectedSource} · ${relativeTime(selectedAnnouncement.published_at || selectedAnnouncement.first_seen_at)}`
+            : `共 ${announcements.length} 条，右侧列表隐藏 ${dismissedAnnouncements.length} 条`
+        }
+        className="w-[min(52rem,95vw)]"
+        headerActions={
+          selectedAnnouncement ? (
+            showAllAnnouncements ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 text-xs"
+                onClick={() => setSelectedAnnouncement(null)}
+              >
+                <ArrowLeft className="size-3.5" />
+                返回列表
+              </Button>
+            ) : undefined
+          ) : (
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" className="h-8" onClick={dismissAllRead}>
+              <Button variant="outline" size="sm" className="h-8 text-xs" onClick={dismissAllRead}>
                 关闭已读
               </Button>
-              <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={markAllRead}>
+              <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={markAllRead}>
                 <CheckCheck className="size-3.5" />
                 全部已读
               </Button>
             </div>
+          )
+        }
+      >
+        {selectedAnnouncement ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <UiBadge variant="quiet">{selectedSource}</UiBadge>
+              <span>{relativeTime(selectedAnnouncement.published_at || selectedAnnouncement.first_seen_at)}</span>
+            </div>
+            <p className="whitespace-pre-wrap text-sm leading-7 text-foreground">{selectedAnnouncement.content}</p>
+            {(() => {
+              const safeAnnouncementLink = safeExternalURL(selectedAnnouncement.link)
+              return safeAnnouncementLink ? (
+                <a
+                  href={safeAnnouncementLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm text-brand hover:underline"
+                >
+                  打开原公告
+                  <ExternalLink className="size-3.5" />
+                </a>
+              ) : null
+            })()}
           </div>
-          <div className="max-h-[64vh] space-y-2 overflow-y-auto pr-1">
+        ) : (
+          <div className="space-y-2">
             {announcements.map((item) => renderAnnouncement(item, false))}
             {announcements.length === 0 ? (
               <p className="rounded-lg border border-dashed border-border px-3 py-8 text-center text-sm text-muted-foreground">暂无公告。</p>
             ) : null}
           </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={selectedAnnouncement != null} onOpenChange={(open) => !open && setSelectedAnnouncement(null)}>
-        <DialogContent className="max-h-[85vh] w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>{selectedAnnouncement?.title || "上游公告"}</DialogTitle>
-            <DialogDescription className="sr-only">查看所选上游公告的发布时间与详细正文。</DialogDescription>
-          </DialogHeader>
-          {selectedAnnouncement ? (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <UiBadge variant="quiet">{selectedSource}</UiBadge>
-                <span>{relativeTime(selectedAnnouncement.published_at || selectedAnnouncement.first_seen_at)}</span>
-              </div>
-              <p className="whitespace-pre-wrap text-sm leading-7 text-foreground">{selectedAnnouncement.content}</p>
-              {(() => {
-                const safeAnnouncementLink = safeExternalURL(selectedAnnouncement.link)
-                return safeAnnouncementLink ? (
-                  <a
-                    href={safeAnnouncementLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-sm text-brand hover:underline"
-                  >
-                    打开原公告
-                    <ExternalLink className="size-3.5" />
-                  </a>
-                ) : null
-              })()}
-            </div>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+        )}
+      </UiDrawer>
     </>
   )
 }

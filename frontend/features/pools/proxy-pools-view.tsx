@@ -147,6 +147,7 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
             </Button>
             <Button
               size="sm"
+              variant={list.length === 0 ? "default" : "outline"}
               className="h-8 gap-1.5 ops-radius text-xs"
               onClick={() => setPoolDialog({ open: true, pool: null })}
             >
@@ -162,6 +163,7 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
           actions={
             <Button
               size="sm"
+              variant={list.length === 0 ? "default" : "outline"}
               className="h-8 gap-1.5 ops-radius text-xs"
               onClick={() => setPoolDialog({ open: true, pool: null })}
             >
@@ -219,7 +221,7 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
                 <p className="mt-1.5 max-w-[240px] text-xs leading-5 text-muted-foreground text-balance break-words">
                   请先新增 Resin 或自定义代理池，再添加节点。
                 </p>
-                <Button className="mt-3 gap-1.5" size="sm" onClick={() => setPoolDialog({ open: true, pool: null })}>
+                <Button variant="outline" className="mt-3 gap-1.5" size="sm" onClick={() => setPoolDialog({ open: true, pool: null })}>
                   <Plus className="size-3.5" />
                   新增代理池
                 </Button>
@@ -253,6 +255,7 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
             </div>
             <Button
               size="sm"
+              variant={activePool ? "default" : "outline"}
               className="h-8 gap-1.5 ops-radius text-xs"
               disabled={!activePool}
               onClick={() => setOutletDialog({ open: true, outlet: null })}

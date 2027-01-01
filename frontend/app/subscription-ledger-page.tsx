@@ -130,7 +130,6 @@ export default function SubscriptionLedgerPage() {
           label="在线订单数"
           value={summary ? `${summary.orders} 笔` : "—"}
           hint="已完成在线支付订单"
-          active={tableView === "orders"}
           title="点击查看已完成在线订单列表"
           onClick={() => setTableView("orders")}
         />
@@ -138,7 +137,6 @@ export default function SubscriptionLedgerPage() {
           label="套餐请求数"
           value={summary ? `${summary.usage_requests}` : "—"}
           hint="仅做用量追踪"
-          active={tableView === "days"}
           title="点击查看每日用量与请求明细"
           onClick={() => setTableView("days")}
         />

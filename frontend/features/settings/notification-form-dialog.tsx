@@ -3,6 +3,7 @@ import { Loader2, Plus, Send } from "lucide-react"
 import { toast } from "sonner"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -238,8 +239,8 @@ export function NotificationFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
+      <DialogContent placement="top" stickyLayout className="max-h-[88vh] w-[calc(100vw-2rem)] sm:max-w-3xl">
+        <DialogHeader className="shrink-0 border-b border-border/70 px-4 py-3.5 sm:px-6">
           <DialogTitle>
             {showSubscriptions
               ? `${channel?.name ?? "通知渠道"} · 消息订阅`
@@ -254,7 +255,8 @@ export function NotificationFormDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <DialogBody className="space-y-3">
           {showDelivery ? (
             <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -390,12 +392,13 @@ export function NotificationFormDialog({
           ) : null}
 
           {error ? (
-            <p className="text-sm text-destructive" role="alert">
+            <p className="text-sm text-danger" role="alert">
               {error}
             </p>
           ) : null}
+          </DialogBody>
 
-          <DialogFooter className="gap-2 sm:justify-between">
+          <DialogFooter className="shrink-0 gap-2 border-t border-border/70 px-4 py-3 sm:justify-between sm:px-6">
             {showDelivery ? (
               <Button
                 type="button"

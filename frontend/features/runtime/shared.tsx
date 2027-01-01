@@ -239,18 +239,18 @@ export function ResourceRingGaugeCard({
         <p className="mt-1 whitespace-nowrap font-mono text-sm font-bold leading-tight tabular-nums">{valueText}</p>
       </div>
       <UiKineticRing
-        feel="fluid"
+        feel="crisp"
         slices={ringSlices}
         centerLabel=""
         centerValue={`${Math.round(safePct)}`}
         centerSub=""
         className={cn(
-          "pointer-events-none w-10 shrink-0 gap-0 select-none",
+          "pointer-events-none w-11 shrink-0 gap-0 select-none",
           "[&_.ui-kring-legend]:hidden",
-          "[&_.ui-kring-visual]:size-10 [&_.ui-kring-visual]:shrink-0",
+          "[&_.ui-kring-visual]:size-11 [&_.ui-kring-visual]:shrink-0",
           "[&_.ui-kring-center]:p-0",
           "[&_.ui-kring-center>span]:hidden",
-          "[&_.ui-kring-center-val]:mt-0 [&_.ui-kring-center-val]:text-xs [&_.ui-kring-center-val]:font-semibold [&_.ui-kring-center-val]:text-foreground",
+          "[&_.ui-kring-center-val]:mt-0 [&_.ui-kring-center-val]:text-[11px] [&_.ui-kring-center-val]:leading-[1.12] [&_.ui-kring-center-val]:font-semibold [&_.ui-kring-center-val]:text-foreground",
         )}
       />
     </UiCraftCard>

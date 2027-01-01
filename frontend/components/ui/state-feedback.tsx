@@ -79,7 +79,7 @@ export function ErrorAlert({
     <div
       role="alert"
       className={cn(
-        "flex flex-wrap items-center justify-between gap-2 ops-radius border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive",
+        "flex flex-wrap items-center justify-between gap-2 ops-radius border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-xs text-danger",
         className,
       )}
     >
@@ -94,7 +94,7 @@ export function ErrorAlert({
         <CopyButton
           size="icon"
           variant="ghost"
-          className="size-7 text-destructive/80 hover:bg-destructive/15 hover:text-destructive"
+          className="size-7 text-danger/80 hover:bg-danger/15 hover:text-danger"
           title="复制错误详情用于排查"
           copiedTitle="已复制错误详情"
           ariaLabel="复制错误详情"
@@ -107,7 +107,7 @@ export function ErrorAlert({
             size="sm"
             disabled={retrying}
             onClick={onRetry}
-            className="h-7 shrink-0 gap-1 ops-radius border-destructive/30 bg-background/80 px-2.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+            className="h-7 shrink-0 gap-1 ops-radius border-danger/30 bg-background/80 px-2.5 text-xs text-danger hover:bg-danger/10 hover:text-danger"
           >
             <RefreshCw className={cn("size-3", retrying && "animate-spin")} aria-hidden="true" />
             重试

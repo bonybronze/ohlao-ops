@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
-import { Check, ChevronDown, ExternalLink, Loader2, LogOut, Moon, MoreHorizontal, Palette, Pencil, Plus, RefreshCw, Settings, Sun, Wifi } from "lucide-react"
+import { Check, ChevronDown, Loader2, LogOut, Moon, MoreHorizontal, Palette, Pencil, Plus, RefreshCw, Settings, Sun, Wifi } from "lucide-react"
 import { useTheme } from "next-themes"
 import { withThemeTransition } from "@/lib/theme-transition"
 import { SidebarTrigger } from "@/components/ui/sidebar"
@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -264,6 +265,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
 
   const poolPage = location.pathname === "/pools" || location.pathname === "/status"
   const globalPage = workspaceSection(location.pathname) === "/settings"
+  const hideGlobalRefresh = Boolean(topbarPageSlot?.pageHasRefresh || liftedMeta?.hasRefresh || liftedMeta?.hasStatus)
 
   return (
     <header
@@ -273,7 +275,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
     >
       <SidebarTrigger
         title={`切换侧边栏 (${isMac ? "⌘B" : "Ctrl+B"})`}
-        className="size-7.5 shrink-0 ops-radius text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground"
+        className="size-8 shrink-0 ops-radius text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground"
       />
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:max-w-[220px] xl:max-w-[260px]">
         <nav aria-label="当前位置" className="flex min-w-0 items-center text-[0.875rem]">
@@ -317,13 +319,18 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
       {globalPage ? (
         <div className="hidden sm:block sm:flex-1" />
       ) : (
-        <div className="order-last flex w-full items-center border-t border-border/45 pt-1.5 sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 sm:overflow-hidden sm:border-t-0 sm:pt-0 sm:pl-1">
+        <div
+          className={cn(
+            "order-last flex w-full items-center border-t border-border/45 pt-1.5 sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 sm:overflow-hidden sm:border-t-0 sm:pt-0 sm:pl-1",
+            scrolled && "hidden sm:flex",
+          )}
+        >
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7.5 w-full min-w-0 max-w-full shrink justify-between gap-1.5 ops-radius px-2 text-left text-foreground hover:bg-[var(--ops-state-hover)] sm:w-auto sm:min-w-0 sm:max-w-[250px] sm:justify-start xl:max-w-[290px]"
+                className="h-8 w-full min-w-0 max-w-full shrink justify-between gap-1.5 ops-radius px-2 text-left text-foreground hover:bg-[var(--ops-state-hover)] sm:w-auto sm:min-w-0 sm:max-w-[250px] sm:justify-start xl:max-w-[290px]"
                 disabled={!selectedInstance}
                 aria-label={`选择平台实例：${selectedInstance?.name ?? "读取中"}`}
               >
@@ -361,6 +368,14 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                   {item.id === selectedInstanceID ? <Check className="mt-0.5 size-4 shrink-0" /> : null}
                 </DropdownMenuItem>
               ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="cursor-pointer gap-2 text-xs font-medium text-brand"
+                onSelect={poolPage ? openAddPool : openAddSite}
+              >
+                <Plus className="size-3.5" />
+                {poolPage ? "新增监控项" : "添加实例"}
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -380,13 +395,13 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
         {liftedMeta ? (
           <span aria-hidden="true" className="mx-0.5 hidden h-3.5 w-px bg-border lg:inline-block" />
         ) : null}
-        {!globalPage && !(liftedMeta?.hasRefresh || liftedMeta?.hasStatus) ? (
+        {!globalPage && !hideGlobalRefresh ? (
           <span className="hidden shrink-0 items-center gap-1 text-xs text-muted-foreground 2xl:inline-flex">
             <span>上次采集</span>
             <span className="text-foreground">{relativeTime(lastCollectedAt)}</span>
           </span>
         ) : null}
-        {!(liftedMeta?.hasRefresh || liftedMeta?.hasStatus) ? (
+        {!hideGlobalRefresh ? (
           <Tooltip delayDuration={200}>
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon" className="size-8 ops-radius" onClick={() => void handleRefresh()} disabled={syncing} aria-label="刷新视图">
@@ -398,31 +413,14 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
             </TooltipContent>
           </Tooltip>
         ) : null}
-        {!(poolPage && liftedMeta?.hasActions) ? (
+        {!globalPage && !liftedMeta?.hasStatus ? (
           <Tooltip delayDuration={200}>
             <TooltipTrigger asChild>
-              <Button
-                variant="default"
-                size="sm"
-                className="size-8 gap-1.5 ops-radius px-0 text-xs xl:w-auto xl:px-2.5"
-                onClick={poolPage ? openAddPool : openAddSite}
-                aria-label={poolPage ? "新增监控项" : "添加实例"}
-              >
-                <Plus className="size-3.5" />
-                <span className="hidden xl:inline">{poolPage ? "新增监控项" : "添加实例"}</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" className="text-xs xl:hidden">
-              {poolPage ? "新增监控项" : "添加实例"}
-            </TooltipContent>
-          </Tooltip>
-        ) : null}
-        {!liftedMeta?.hasStatus ? (
-          <Tooltip delayDuration={200}>
-            <TooltipTrigger asChild>
-              <div
-                className="hidden h-7.5 items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground xl:inline-flex"
-                aria-label={statusText}
+              <button
+                type="button"
+                onClick={editCurrentInstance}
+                className="hidden h-8 cursor-pointer items-center gap-1.5 ops-radius px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground xl:inline-flex"
+                aria-label={`${statusText}，点击配置实例连接`}
               >
                 <span
                   className={cn(
@@ -434,10 +432,10 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                 <span className="whitespace-nowrap">
                   {statusText}
                 </span>
-              </div>
+              </button>
             </TooltipTrigger>
             <TooltipContent side="bottom" className="text-xs">
-              {statusText}
+              {statusText} · 点击查看或测试实例连接
             </TooltipContent>
           </Tooltip>
         ) : null}
@@ -456,21 +454,6 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
             </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom" className="text-xs">系统设置</TooltipContent>
-        </Tooltip>
-        <Tooltip delayDuration={200}>
-          <TooltipTrigger asChild>
-            <Button asChild variant="ghost" size="icon" className="hidden size-7.5 text-muted-foreground/75 hover:text-foreground sm:inline-flex">
-              <a
-                href={repoURL}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="打开 GitHub 项目仓库"
-              >
-                <GitHubMark />
-              </a>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" className="text-xs">GitHub 项目仓库</TooltipContent>
         </Tooltip>
         <Tooltip delayDuration={200}>
           <TooltipTrigger asChild>
@@ -543,18 +526,22 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
-            <DropdownMenuLabel className="flex items-center gap-2 text-xs text-muted-foreground">
+            <DropdownMenuItem className="cursor-pointer gap-2 text-xs" onSelect={editCurrentInstance}>
               <span
                 className={cn(
                   "size-2 shrink-0 rounded-full",
-                  sub2apiConnected ? "bg-success" : "bg-muted-foreground/50",
+                  connected ? "bg-success" : "bg-muted-foreground/50",
                 )}
                 aria-hidden="true"
               />
               <span className="truncate">
                 {statusText}
               </span>
-            </DropdownMenuLabel>
+            </DropdownMenuItem>
+            <DropdownMenuItem className="cursor-pointer gap-2 text-xs" onSelect={poolPage ? openAddPool : openAddSite}>
+              <Plus className="size-3.5" />
+              {poolPage ? "新增监控项" : "添加实例"}
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild className="cursor-pointer gap-2 text-xs">
               <Link to="/settings">
@@ -564,7 +551,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
             </DropdownMenuItem>
             <DropdownMenuItem asChild className="cursor-pointer gap-2 text-xs">
               <a href={repoURL} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="size-3.5" />
+                <GitHubMark />
                 GitHub 项目仓库
               </a>
             </DropdownMenuItem>
@@ -578,14 +565,14 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
         </DropdownMenu>
       </div>
       <Dialog open={mainInstanceDialogOpen} onOpenChange={setMainInstanceDialogOpen}>
-        <DialogContent className="max-h-[88vh] w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
+        <DialogContent placement="top" stickyLayout className="w-[calc(100vw-2rem)] sm:max-w-2xl">
+          <DialogHeader className="shrink-0 border-b border-border/65 px-5 py-4 pr-10">
             <DialogTitle>编辑主实例</DialogTitle>
             <DialogDescription>
-              直接填写 Sub2API 地址、Admin API Key 与只读 PostgreSQL 连接串即可生效，无需重启容器。
+              填写 Sub2API 地址、Admin API Key 与只读 PostgreSQL 连接串，保存后热生效。
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 py-2">
+          <DialogBody className="grid gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-2">
                 <Label htmlFor="main-instance-name">实例名称</Label>
@@ -736,7 +723,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                   {mainInstanceTestResult.ok ? "连接测试通过" : "连接测试发现问题"}
                 </div>
                 {mainInstanceTestResult.db_configured ? (
-                  <p className={mainInstanceTestResult.db_ok && mainInstanceTestResult.db_tables_ok !== false ? "text-success" : "text-destructive"}>
+                  <p className={mainInstanceTestResult.db_ok && mainInstanceTestResult.db_tables_ok !== false ? "text-success" : "text-danger"}>
                     PostgreSQL 读通道：
                     {mainInstanceTestResult.db_ok
                       ? mainInstanceTestResult.db_tables_ok === false
@@ -752,7 +739,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                 )}
                 {mainInstanceTestResult.api_configured ? (
                   <div className="space-y-1">
-                    <p className={mainInstanceTestResult.api_ok ? "text-success" : "text-destructive"}>
+                    <p className={mainInstanceTestResult.api_ok ? "text-success" : "text-danger"}>
                       Admin API 写通道：
                       {mainInstanceTestResult.api_ok
                         ? `鉴权通过（读取到 ${mainInstanceTestResult.group_count ?? 0} 个本地分组）`
@@ -786,23 +773,26 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                 )}
               </div>
             ) : null}
-          </div>
-          <DialogFooter className="gap-2 sm:justify-between">
+          </DialogBody>
+          <DialogFooter className="shrink-0 gap-2 border-t border-border/65 px-5 py-3 sm:justify-between">
             <Button
               type="button"
               variant="outline"
-              className="gap-1.5"
+              size="sm"
+              className="min-w-[5.75rem] gap-1.5"
               onClick={() => void testMainInstance()}
               disabled={savingMainInstance || testingMainInstance}
+              aria-busy={testingMainInstance}
             >
               {testingMainInstance ? <Loader2 className="size-3.5 animate-spin" /> : <Wifi className="size-3.5" />}
               {testingMainInstance ? "测试中..." : "测试连接"}
             </Button>
             <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={() => setMainInstanceDialogOpen(false)} disabled={savingMainInstance || testingMainInstance}>
+              <Button variant="outline" size="sm" onClick={() => setMainInstanceDialogOpen(false)} disabled={savingMainInstance || testingMainInstance}>
                 取消
               </Button>
-              <Button onClick={saveMainInstance} disabled={savingMainInstance || testingMainInstance}>
+              <Button size="sm" className="min-w-[6.5rem] gap-1.5" onClick={saveMainInstance} disabled={savingMainInstance || testingMainInstance} aria-busy={savingMainInstance}>
+                {savingMainInstance ? <Loader2 className="size-3.5 animate-spin" /> : null}
                 {savingMainInstance ? "保存中..." : "保存并生效"}
               </Button>
             </div>

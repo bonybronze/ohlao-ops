@@ -126,7 +126,7 @@ export function SecurityDetailTabs({
             统计周期：{data?.window_label ?? "近 1 小时"} · 每 2 分钟后台静默巡检并按规则冷却推送
           </span>
           <label className="flex cursor-pointer items-center gap-2 text-muted-foreground">
-            <Switch checked={showAcked} onCheckedChange={onShowAckedChange} />
+            <Switch aria-label="显示已标记处理的历史告警" checked={showAcked} onCheckedChange={onShowAckedChange} />
             <span>显示已标记处理的历史告警</span>
           </label>
         </div>
