@@ -158,18 +158,26 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ steps.channel.outputs.release_tag }}
           RELEASE_KIND: ${{ steps.channel.outputs.kind }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
+          git fetch --tags --force >/dev/null 2>&1 || true
+          NOTES_FILE="$(mktemp)"
+          python3 scripts/extract-release-notes.py \
+            --tag "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --kind "$RELEASE_KIND" \
+            --output "$NOTES_FILE"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "GitHub Release ${RELEASE_TAG} already exists."
+            gh release edit "$RELEASE_TAG" --notes-file "$NOTES_FILE"
           elif [[ "$RELEASE_KIND" == "prerelease" ]]; then
             gh release create "$RELEASE_TAG" \
               --title "$RELEASE_TAG" \
-              --generate-notes \
+              --notes-file "$NOTES_FILE" \
               --prerelease
           else
             gh release create "$RELEASE_TAG" \
               --title "$RELEASE_TAG" \
-              --generate-notes \
+              --notes-file "$NOTES_FILE" \
               --latest
           fi
