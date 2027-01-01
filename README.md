@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v26.1229.2](https://img.shields.io/badge/Release-v26.1229.2-059669.svg)](https://github.com/ohlao/ohlao-ops/releases/tag/v26.1229.2)
+[![Release: v27.101.1](https://img.shields.io/badge/Release-v27.101.1-059669.svg)](https://github.com/ohlao/ohlao-ops/releases/tag/v27.101.1)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://ohlao.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/ohlao/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ohlao/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/ohlao/ohlao-ops/pkgs/container/ohlao-ops)
@@ -96,7 +96,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/ohlao/ohlao-ops:v26.1229.2`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/ohlao/ohlao-ops:v27.101.1`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -140,8 +140,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
 
-### 近期重要更新（v1.12.0 ~ v26.1229.2）
+### 近期重要更新（v1.12.0 ~ v27.101.1）
 
+- **v27.101.1**　**全站交互与视觉体系大精修（Craft UI `v26.1231.2` + 顶栏极简方案 A + 瓷白弹窗与右侧抽屉体系统一）**：① 升级 `@ai-design-system/*` 至 `v26.1231.2`，接入工作台模块化自定义、可展开综合总览与按键翻页详情抽屉；② 落地顶栏方案 A，将 `+ 添加实例` 收进左侧「实例切换下拉菜单」，页面自带刷新时自动去重顶栏刷新按钮，首页「自定义工作台」上提顶栏消除孤立空行，并将全站各视图实心主按钮严格收口至 `<= 1` 个；③ 修复 `app-surfaces.css` `:is()` 权重泄漏彻底还原浅色高可读瓷白弹窗，补齐主/危险按钮禁用态降透明、区分 `secondary` 与 `outline` 层级，并修复经营总览占比条明暗 WCAG AA 对比度；④ `CommandPalette` 与动态长表单弹窗统一采用偏顶锚定 `placement="top"` 与三段粘性布局（搜索 `0px` 零跳动），告警/公告/分组/充值/API 密钥/分组账号等详情视图全面迁入单层右侧 `UiDrawer` 消除「弹窗套弹窗」，并将可逆移除与延迟删除统一为 `0ms` 乐观隐藏 + 悬停暂停 6s 撤销（`⌘Z`）；⑤ 修复运行态 KPI 滚轮半截错位、`390px` 模型广场横向溢出与演示模式 `ChannelGroupsDialog` 报错，通过 `design_audit` / `design_optimize` 双 `clean` 与全站 22 路由无头 Chromium 复验。
 - **v26.1229.2**　**精修渠道列表双栏布局、统一顶部命令面板与全站实心主按钮高光**：① 移除 `app-surfaces.css` 中遗留的 Tailwind v3 `.space-y-3` `margin-top: 1rem` 覆盖，消除全站 Flex 列双重外边距空白，并将渠道页 `PageHeader` 与状态筛选/搜索/排序收口至同一张 `.ops-surface` 玻璃命令面板，顶边与右侧「上游动态」卡片严格齐平；② 渠道页双栏由 `items-stretch` 切换为 `items-start`，右侧「上游动态」改为 `xl:sticky` 并限定视口内滚动，移除分页条 `mt-auto` 并将卡片网格由 `auto-fit` 改为 `auto-fill`，彻底消除卡片与分页条之间的底部大块留白及单卡筛选拉伸变形；③ 修复 `app-themes.css` 瓷面 `--ui-btn-shadow` 权重误覆盖实心蓝/红按钮导致顶缘刺眼纯白弧线的问题，并统一顶栏 `+` 按钮在窄屏（`32×32`）与触控端（`36×36`）的等比方正比例。
 - **v26.1229.1**　**切换日期版本号（`vYY.MDD.N`，严格 SemVer 2.0.0，1–9 月不补前导零如 `v27.101.1`）+ 默认更新源全面迁至 `ohlao/ohlao-ops` 与自动 Release 发行闭环**：① 正式启用日期版本规范（`v26.1229.1`，三段式兼容旧版 `v2.7.x` 宿主机一键更新）；② 后端默认更新仓库、GHCR 镜像与宿主机一键更新脚本全部迁至 `ohlao/ohlao-ops`，并自动兼容纠正已存 `margetrp-hub/ohlao-ops` 旧配置与旧 systemd 环境变量；③ `publish-image.yml` 新增自动创建 GitHub Release 步骤，每次打标推镜像后自动同步官方最新版本，彻底解决控制台检测不到新版问题；④ 拆分 `pages-demo.yml` 为 `build` / `deploy` 两阶段消除 Live Demo 部署偶发失败。
 - **v2.7.11**　**全站手写骨架、下拉硬编码底色与冷灰阴影彻底收口（`ui audit --downstream` 零违规）**：① 将 5 个页面模块共 17 处手写 `animate-pulse` 灰砖骨架全部迁至 `@ai-design-system/react/primitives` `<UiSkeleton />`；② 清除全站 19 处 `<SelectTrigger>` 遗留 `bg-background` 覆写与分页栏 `bg-muted/20` 灰带，让全部下拉控件透传方案 A 轻瓷质感；③ `app-surfaces.css` / `app-themes.css` 全部冷灰 `rgba(15,23,42,...)` 阴影与明暗表头底色全面令牌化（新增 `--ops-shadow-ink` 与透明表头，彻底消除暖色主题冷灰串色）。
