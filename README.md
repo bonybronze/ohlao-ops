@@ -3,7 +3,7 @@
 [简体中文](README.md) | [English](README.en.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v27.101.2](https://img.shields.io/badge/Release-v27.101.2-059669.svg)](https://github.com/ohlao/ohlao-ops/releases/tag/v27.101.2)
+[![Release: v27.101.3](https://img.shields.io/badge/Release-v27.101.3-059669.svg)](https://github.com/ohlao/ohlao-ops/releases/tag/v27.101.3)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://ohlao.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/ohlao/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ohlao/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/ohlao/ohlao-ops/pkgs/container/ohlao-ops)
@@ -104,7 +104,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 注释并指定稳定通道 `ghcr.io/ohlao/ohlao-ops:stable`（或固定版本 `ghcr.io/ohlao/ohlao-ops:v27.101.2`），首次接入建议开启 `SUB2API_SCHEDULER_WRITE_DISABLED=true` 只读观察。本机或反代访问建议 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 注释并指定稳定通道 `ghcr.io/ohlao/ohlao-ops:stable`（或固定版本 `ghcr.io/ohlao/ohlao-ops:v27.101.3`），首次接入建议开启 `SUB2API_SCHEDULER_WRITE_DISABLED=true` 只读观察。本机或反代访问建议 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -161,9 +161,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 ### 近期重要更新（最近 3 个版本 · 完整历史见 [CHANGELOG.md](CHANGELOG.md)）
 
+- **v27.101.3**　**上游 MIT 署名合规、管理员 TOTP 2FA / 只读观察员 / 操作审计 / 密钥轮换、双轨发布与 Go 大文件解耦**：① 新增 `NOTICE` 并在 `LICENSE`、`README.md` / `README.en.md` 完整声明 `worryzyy/upstream-hub → bejix/upstream-ops → ohlao/ohlao-ops` MIT 来源链与合规授权边界，将 `go.mod` 与全仓 229 个 Go 文件迁回 `github.com/ohlao/ohlao-ops`；② 补齐纯 Go RFC 6238 **TOTP 双因素认证**（扫码绑定 + 8 组一次性恢复码）、可选**只读观察员角色**（`VIEWER_USERNAME` / `VIEWER_PASSWORD`，拦截全部写操作与明文 Key/备份导出）、**脱敏操作审计日志**（安全防护 → OPS 操作审计）及 **`ohlao-ops rotate-secret`** 离线事务重加密命令；③ 拆分 `CHANGELOG.md`、补齐英文文档 `README.en.md` 与 5 分钟首账路径，升级 CI 为 `stable` / `prerelease` / `edge` 双轨发布；④ 按职责将 `connector/sub2api`、`connector/newapi` 与 `api/ohlao_autopilot` 三个 2k+ 行大文件拆解为 15 个高内聚模块（196–758 行，架构棘轮零增长）。
 - **v27.101.2**　**升级 Craft UI `v27.101.1` 上游底座**：同步 `@ai-design-system/*` 5 包至 `v27.101.1`，纳入 Toast 浮层层级防遮挡（`--ui-z-toast`）、`ios`/`glass` 抽屉贴边圆角保护、混排指标 `UiStepper(dots)` 单轴对齐与 `.ui-stagger-in` 动效原语，并通过全部 4 条下游静态守卫回归（`0` 违规）。
 - **v27.101.1**　**全站交互与视觉体系大精修（Craft UI `v26.1231.2` + 顶栏极简方案 A + 瓷白弹窗与右侧抽屉体系统一）**：① 升级 `@ai-design-system/*` 至 `v26.1231.2`，接入工作台模块化自定义、可展开综合总览与按键翻页详情抽屉；② 落地顶栏方案 A，将 `+ 添加实例` 收进左侧「实例切换下拉菜单」，页面自带刷新时自动去重顶栏刷新按钮，首页「自定义工作台」上提顶栏消除孤立空行，并将全站各视图实心主按钮严格收口至 `<= 1` 个；③ 修复 `app-surfaces.css` `:is()` 权重泄漏彻底还原浅色高可读瓷白弹窗，补齐主/危险按钮禁用态降透明、区分 `secondary` 与 `outline` 层级，并修复经营总览占比条明暗 WCAG AA 对比度；④ `CommandPalette` 与动态长表单弹窗统一采用偏顶锚定 `placement="top"` 与三段粘性布局（搜索 `0px` 零跳动），告警/公告/分组/充值/API 密钥/分组账号等详情视图全面迁入单层右侧 `UiDrawer` 消除「弹窗套弹窗」，并将可逆移除与延迟删除统一为 `0ms` 乐观隐藏 + 悬停暂停 6s 撤销（`⌘Z`）；⑤ 修复运行态 KPI 滚轮半截错位、`390px` 模型广场横向溢出与演示模式 `ChannelGroupsDialog` 报错，通过 `design_audit` / `design_optimize` 双 `clean` 与全站 22 路由无头 Chromium 复验。
-- **v26.1229.2**　**精修渠道列表双栏布局、统一顶部命令面板与全站实心主按钮高光**：① 移除 `app-surfaces.css` 中遗留的 Tailwind v3 `.space-y-3` `margin-top: 1rem` 覆盖，消除全站 Flex 列双重外边距空白，并将渠道页 `PageHeader` 与状态筛选/搜索/排序收口至同一张 `.ops-surface` 玻璃命令面板，顶边与右侧「上游动态」卡片严格齐平；② 渠道页双栏由 `items-stretch` 切换为 `items-start`，右侧「上游动态」改为 `xl:sticky` 并限定视口内滚动，移除分页条 `mt-auto` 并将卡片网格由 `auto-fit` 改为 `auto-fill`，彻底消除卡片与分页条之间的底部大块留白及单卡筛选拉伸变形；③ 修复 `app-themes.css` 瓷面 `--ui-btn-shadow` 权重误覆盖实心蓝/红按钮导致顶缘刺眼纯白弧线的问题，并统一顶栏 `+` 按钮在窄屏（`32×32`）与触控端（`36×36`）的等比方正比例。
 
 > 查看全部历史版本记录：[CHANGELOG.md](CHANGELOG.md) · 上游来源与许可声明：[NOTICE](NOTICE)
 

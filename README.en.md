@@ -3,7 +3,7 @@
 [English](README.en.md) | [简体中文](README.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v27.101.2](https://img.shields.io/badge/Release-v27.101.2-059669.svg)](https://github.com/ohlao/ohlao-ops/releases/tag/v27.101.2)
+[![Release: v27.101.3](https://img.shields.io/badge/Release-v27.101.3-059669.svg)](https://github.com/ohlao/ohlao-ops/releases/tag/v27.101.3)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://ohlao.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/ohlao/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ohlao/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/ohlao/ohlao-ops/pkgs/container/ohlao-ops)
@@ -36,7 +36,7 @@
    cd ohlao-ops
    cp .env.example .env
    ```
-   Edit `.env` to set unique random values for `APP_SECRET`, `ADMIN_PASSWORD`, and `OPS_DATABASE_PASSWORD`, then pin a stable image (`OPS_IMAGE=ghcr.io/ohlao/ohlao-ops:stable` or `v27.101.2`) and enable write protection for initial read-only onboarding (`SUB2API_SCHEDULER_WRITE_DISABLED=true`):
+   Edit `.env` to set unique random values for `APP_SECRET`, `ADMIN_PASSWORD`, and `OPS_DATABASE_PASSWORD`, then pin a stable image (`OPS_IMAGE=ghcr.io/ohlao/ohlao-ops:stable` or `v27.101.3`) and enable write protection for initial read-only onboarding (`SUB2API_SCHEDULER_WRITE_DISABLED=true`):
    ```sh
    docker compose pull
    docker compose up -d --no-build
