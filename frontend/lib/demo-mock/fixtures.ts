@@ -1438,7 +1438,7 @@ export const DEMO_SYSTEM_CONFIG_RESPONSE: SystemConfigResponse = {
     },
     upstream: {
       timeoutSeconds: 20,
-      userAgent: "OPS/27.101.1",
+      userAgent: "OPS/27.101.2",
     },
     backup: {
       objectLine: "ops-main",
